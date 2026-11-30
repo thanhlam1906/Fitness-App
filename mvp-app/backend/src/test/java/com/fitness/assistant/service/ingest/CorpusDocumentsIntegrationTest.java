@@ -114,6 +114,9 @@ class CorpusDocumentsIntegrationTest extends PostgresIntegrationTest {
 
 	private UUID message(UUID user, UUID thread, String role, String content, List<UUID> chunkIds, String at) {
 		String array = chunkIds.stream().map(UUID::toString).collect(Collectors.joining(",", "{", "}"));
+		// Tin trỏ tới assistant_threads (V23): tạo thread nếu chưa có.
+		jdbc.update("INSERT INTO assistant_threads (id, user_id, title) VALUES (?, ?, 't') ON CONFLICT DO NOTHING",
+				thread, user);
 		return jdbc.queryForObject("""
 				INSERT INTO assistant_messages (user_id, thread_id, role, content, chunk_ids, created_at)
 				VALUES (?, ?, ?, ?, ?::uuid[], ?::timestamptz) RETURNING id

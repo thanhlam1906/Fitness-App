@@ -3,7 +3,9 @@ package com.fitness.feedback.controller;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fitness.assistant.entity.AssistantMessage;
+import com.fitness.assistant.entity.AssistantThread;
 import com.fitness.assistant.repository.AssistantMessageRepository;
+import com.fitness.assistant.repository.AssistantThreadRepository;
 import com.fitness.auth.entity.Role;
 import com.fitness.support.PostgresIntegrationTest;
 import java.util.Map;
@@ -23,6 +25,8 @@ class FeedbackControllerIntegrationTest extends PostgresIntegrationTest {
 	private TestRestTemplate rest;
 	@Autowired
 	private AssistantMessageRepository messages;
+	@Autowired
+	private AssistantThreadRepository threads;
 	@Autowired
 	private JdbcTemplate jdbc;
 
@@ -83,8 +87,9 @@ class FeedbackControllerIntegrationTest extends PostgresIntegrationTest {
 	}
 
 	private UUID assistantAnswerOf(UUID userId) {
-		return messages.save(new AssistantMessage(userId, UUID.randomUUID(), "ASSISTANT", "Tuần này bạn có 3 buổi."))
-				.getId();
+		// Tin trỏ tới assistant_threads (V23): tạo thread trước.
+		UUID thread = threads.save(new AssistantThread(UUID.randomUUID(), userId, "hỏi lịch")).getId();
+		return messages.save(new AssistantMessage(userId, thread, "ASSISTANT", "Tuần này bạn có 3 buổi.")).getId();
 	}
 
 	private org.springframework.http.ResponseEntity<String> post(AuthedUser user, Map<String, Object> body) {

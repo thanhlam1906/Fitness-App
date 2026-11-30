@@ -48,6 +48,16 @@ public class AssistantMessage {
 	@Column(name = "created_at", nullable = false, updatable = false)
 	private Instant createdAt = Instant.now();
 
+	/** Khoá thẻ của tin (slug, exerciseId, requestId), không chụp nội dung: mở lại thì dựng thẻ từ DB, bài admin sửa
+	 *  thì hiện bản mới (design-cham-form-chat-v1 §5.5). */
+	@JdbcTypeCode(SqlTypes.JSON)
+	@Column(columnDefinition = "jsonb")
+	private String cards;
+
+	/** Tin nhận xét của một lần chấm; unique index V23 giữ mỗi lần chấm một tin. */
+	@Column(name = "review_request_id")
+	private UUID reviewRequestId;
+
 	protected AssistantMessage() {
 	}
 
@@ -99,5 +109,21 @@ public class AssistantMessage {
 
 	public Instant getCreatedAt() {
 		return createdAt;
+	}
+
+	public String getCards() {
+		return cards;
+	}
+
+	public void setCards(String cards) {
+		this.cards = cards;
+	}
+
+	public UUID getReviewRequestId() {
+		return reviewRequestId;
+	}
+
+	public void setReviewRequestId(UUID reviewRequestId) {
+		this.reviewRequestId = reviewRequestId;
 	}
 }

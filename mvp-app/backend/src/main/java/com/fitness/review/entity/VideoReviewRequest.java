@@ -7,6 +7,8 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.UUID;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 /**
  * Bảng video_review_requests, V1__init.sql — một yêu cầu chấm form (1–3 clip
@@ -49,12 +51,42 @@ public class VideoReviewRequest {
 	@Column(name = "finished_at")
 	private Instant finishedAt;
 
+	@Column(name = "thread_id")
+	private UUID threadId;
+
+	/** Lần chấm trước cùng bài khi người tập "Gửi thêm video": analyzer gộp video hợp lệ của lần đó. */
+	@Column(name = "parent_request_id")
+	private UUID parentRequestId;
+
+	/** Bộ số analyzer ghi; backend chỉ đọc để trả lý do từng video (design-cham-form-chat-v1 §5.4). */
+	@JdbcTypeCode(SqlTypes.JSON)
+	@Column(columnDefinition = "jsonb", insertable = false, updatable = false)
+	private String features;
+
 	protected VideoReviewRequest() {
 	}
 
 	public VideoReviewRequest(UUID userId, UUID exerciseId) {
 		this.userId = userId;
 		this.exerciseId = exerciseId;
+	}
+
+	public VideoReviewRequest(UUID userId, UUID exerciseId, UUID threadId, UUID parentRequestId) {
+		this(userId, exerciseId);
+		this.threadId = threadId;
+		this.parentRequestId = parentRequestId;
+	}
+
+	public UUID getThreadId() {
+		return threadId;
+	}
+
+	public UUID getParentRequestId() {
+		return parentRequestId;
+	}
+
+	public String getFeatures() {
+		return features;
 	}
 
 	public UUID getId() {

@@ -4,7 +4,9 @@ import com.fitness.assistant.dto.AskRequest;
 import com.fitness.assistant.dto.AskResponse;
 import com.fitness.assistant.dto.ExerciseCardResponse;
 import com.fitness.assistant.entity.AssistantMessage;
+import com.fitness.assistant.entity.AssistantThread;
 import com.fitness.assistant.repository.AssistantMessageRepository;
+import com.fitness.assistant.repository.AssistantThreadRepository;
 import com.fitness.assistant.service.retrieval.FtsRetriever;
 import com.fitness.assistant.service.retrieval.HybridRetriever;
 import com.fitness.assistant.service.tools.AssistantTools;
@@ -85,6 +87,7 @@ public class AssistantService {
 	private final ToolCallLog toolCallLog;
 	private final NumberGuard numberGuard;
 	private final AssistantMessageRepository messages;
+	private final AssistantThreadRepository threads;
 	private final RateLimits rateLimits;
 	private final Bulkhead bulkhead;
 	private final CircuitBreaker openAi;
@@ -92,14 +95,15 @@ public class AssistantService {
 	public AssistantService(
 			ChatClient.Builder chatClientBuilder, SafetyGate safetyGate, HybridRetriever retriever,
 			AssistantTools assistantTools, ToolCallLog toolCallLog, NumberGuard numberGuard,
-			AssistantMessageRepository messages, RateLimits rateLimits, BulkheadRegistry bulkheads,
-			CircuitBreakerRegistry circuitBreakers) {
+			AssistantMessageRepository messages, AssistantThreadRepository threads, RateLimits rateLimits,
+			BulkheadRegistry bulkheads, CircuitBreakerRegistry circuitBreakers) {
 		this.chatClient = chatClientBuilder.defaultSystem(SYSTEM_PROMPT).defaultTools(assistantTools).build();
 		this.safetyGate = safetyGate;
 		this.retriever = retriever;
 		this.toolCallLog = toolCallLog;
 		this.numberGuard = numberGuard;
 		this.messages = messages;
+		this.threads = threads;
 		this.rateLimits = rateLimits;
 		this.bulkhead = bulkheads.bulkhead("assistant");
 		this.openAi = circuitBreakers.circuitBreaker("openai");
@@ -123,10 +127,28 @@ public class AssistantService {
 	}
 
 	/**
+	 * Tin trỏ tới assistant_threads (khoá ngoại V23) nên thread phải có trước tin đầu. threadId của người khác thì 404,
+	 * không nói là có tồn tại.
+	 */
+	private void ensureThread(UUID userId, UUID threadId, String question) {
+		AssistantThread thread = threads.findById(threadId).orElse(null);
+		if (thread == null) {
+			threads.save(new AssistantThread(threadId, userId, question));
+			return;
+		}
+		if (!thread.getUserId().equals(userId)) {
+			throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy cuộc trò chuyện");
+		}
+		thread.touch();
+		threads.save(thread);
+	}
+
+	/**
 	 * userId đi qua tham số từ controller, không đọc từ LLM. Tool trợ lý (AssistantTools) vẫn tự đọc
 	 * CurrentUser vì LLM gọi chúng, không qua đây.
 	 */
 	Answer ask(UUID userId, UUID threadId, String question) {
+		ensureThread(userId, threadId, question);
 		messages.save(new AssistantMessage(userId, threadId, "USER", question));
 
 		if (safetyGate.isBlocked(question)) {

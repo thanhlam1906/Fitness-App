@@ -57,6 +57,10 @@ public class Exercise {
 	@Column(nullable = false)
 	private boolean analyzable;
 
+	/** SQUAT | PUSHUP | LUNGE | null: analyzer loại video rõ ràng là nhóm động tác khác (design-cham-form-chat-v1 §5.3). */
+	@Column(name = "movement_family")
+	private String movementFamily;
+
 	@Column(name = "is_active", nullable = false)
 	private boolean active = true;
 
@@ -175,6 +179,14 @@ public class Exercise {
 
 	public boolean isAnalyzable() {
 		return analyzable;
+	}
+
+	public String getMovementFamily() {
+		return movementFamily;
+	}
+
+	public void setMovementFamily(String movementFamily) {
+		this.movementFamily = movementFamily;
 	}
 
 	public boolean isActive() {

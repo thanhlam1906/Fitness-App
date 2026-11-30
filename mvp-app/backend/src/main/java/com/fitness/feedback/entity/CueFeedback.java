@@ -7,6 +7,8 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.UUID;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 /**
  * Bảng cue_feedback, V1__init.sql — nút "góp ý này sai". Dùng chung cho CẢ
@@ -40,6 +42,17 @@ public class CueFeedback {
 	@Column
 	private String note;
 
+	/** Chép lúc bấm để góp ý còn nguyên khi người tập xoá cuộc trò chuyện (design-cham-form-chat-v1 §8). */
+	@Column(name = "answer_snapshot")
+	private String answerSnapshot;
+
+	@Column(name = "question_snapshot")
+	private String questionSnapshot;
+
+	@JdbcTypeCode(SqlTypes.ARRAY)
+	@Column(name = "chunk_ids_snapshot", columnDefinition = "uuid[]")
+	private UUID[] chunkIdsSnapshot;
+
 	@Column(name = "created_at", nullable = false, updatable = false)
 	private Instant createdAt = Instant.now();
 
@@ -54,6 +67,16 @@ public class CueFeedback {
 		this.assistantMessageId = assistantMessageId;
 		this.wrong = wrong;
 		this.note = note;
+	}
+
+	public void snapshotAnswer(String question, String answer, UUID[] chunkIds) {
+		this.questionSnapshot = question;
+		this.answerSnapshot = answer;
+		this.chunkIdsSnapshot = chunkIds;
+	}
+
+	public String getAnswerSnapshot() {
+		return answerSnapshot;
 	}
 
 	public UUID getId() {

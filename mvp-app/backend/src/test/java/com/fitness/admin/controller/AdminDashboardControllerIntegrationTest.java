@@ -115,12 +115,16 @@ class AdminDashboardControllerIntegrationTest extends PostgresIntegrationTest {
 				admin, exercise);
 
 		UUID thread = UUID.randomUUID();
+		// Tin trỏ tới assistant_threads (V23): tạo thread trước.
+		jdbc.update("insert into assistant_threads (id, user_id, title) values (?, ?, 't')", thread, user);
+		UUID adminThread = UUID.randomUUID();
+		jdbc.update("insert into assistant_threads (id, user_id, title) values (?, ?, 't')", adminThread, admin);
 		jdbc.update("insert into assistant_messages (user_id, thread_id, role, content) values (?, ?, 'USER', 'hỏi')",
 				user, thread);
 		UUID answer = jdbc.queryForObject("insert into assistant_messages (user_id, thread_id, role, content) "
 				+ "values (?, ?, 'ASSISTANT', 'đáp') returning id", UUID.class, user, thread);
 		jdbc.update("insert into assistant_messages (user_id, thread_id, role, content) values (?, ?, 'USER', 'thử')",
-				admin, UUID.randomUUID());
+				admin, adminThread);
 		jdbc.update("insert into cue_feedback (user_id, assistant_message_id, is_wrong) values (?, ?, true)",
 				user, answer);
 		jdbc.update("insert into cue_feedback (user_id, assistant_message_id, is_wrong) values (?, ?, false)",
