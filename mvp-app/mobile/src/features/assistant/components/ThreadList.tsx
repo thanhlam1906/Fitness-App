@@ -25,6 +25,7 @@ export function ThreadList({
   const threads = useThreads()
   const remove = useDeleteThread()
   const [confirming, setConfirming] = useState<string | null>(null)
+  const list = threads.data?.pages.flat()
 
   return (
     <ScrollView className="px-4" contentContainerClassName="gap-1 pb-6 pt-1">
@@ -45,8 +46,8 @@ export function ThreadList({
         </View>
       )}
       {threads.isError && <IconText>{threads.error.message}</IconText>}
-      {threads.data?.length === 0 && <Text className="text-[13px] text-text-muted">Chưa có cuộc trò chuyện nào.</Text>}
-      {threads.data?.map((t) =>
+      {list?.length === 0 && <Text className="text-[13px] text-text-muted">Chưa có cuộc trò chuyện nào.</Text>}
+      {list?.map((t) =>
         confirming === t.id ? (
           <View key={t.id} className="rounded-md border border-border p-3.5">
             <Text className="font-bold text-text">Xoá cuộc trò chuyện này?</Text>
@@ -96,6 +97,17 @@ export function ThreadList({
             </Pressable>
           </View>
         ),
+      )}
+      {threads.hasNextPage && (
+        <Button
+          variant="ghost"
+          size="sm"
+          className="mt-1"
+          disabled={threads.isFetchingNextPage}
+          onPress={() => void threads.fetchNextPage()}
+        >
+          Xem cuộc cũ hơn
+        </Button>
       )}
     </ScrollView>
   )

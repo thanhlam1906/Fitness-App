@@ -25,6 +25,7 @@ export function ThreadList({
   const threads = useThreads()
   const remove = useDeleteThread()
   const [confirming, setConfirming] = useState<string | null>(null)
+  const list = threads.data?.pages.flat()
 
   return (
     <div className="flex min-h-0 flex-col overflow-y-auto px-4 pt-1 pb-6">
@@ -41,11 +42,11 @@ export function ThreadList({
         </div>
       )}
       {threads.isError && <IconText>{threads.error.message}</IconText>}
-      {threads.data?.length === 0 && (
+      {list?.length === 0 && (
         <p className="text-meta text-[var(--color-text-muted)]">Chưa có cuộc trò chuyện nào.</p>
       )}
       <ul className="flex flex-col gap-1">
-        {threads.data?.map((t) =>
+        {list?.map((t) =>
           confirming === t.id ? (
             <li key={t.id} className="rounded-[var(--radius-md)] border border-[var(--color-border)] p-3.5">
               <p className="font-bold">Xoá cuộc trò chuyện này?</p>
@@ -102,6 +103,17 @@ export function ThreadList({
           ),
         )}
       </ul>
+      {threads.hasNextPage && (
+        <Button
+          variant="ghost"
+          size="sm"
+          className="mt-1"
+          disabled={threads.isFetchingNextPage}
+          onClick={() => void threads.fetchNextPage()}
+        >
+          Xem cuộc cũ hơn
+        </Button>
+      )}
     </div>
   )
 }

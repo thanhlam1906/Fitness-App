@@ -67,8 +67,9 @@ public class AssistantThreadService {
 				cards.build(m.getCards(), userId), m.getCreatedAt())).toList();
 		Set<UUID> commented = rows.stream().map(AssistantMessage::getReviewRequestId).filter(Objects::nonNull)
 				.collect(Collectors.toSet());
+		// FAILED không bao giờ có tin nhận xét (API trả 409): để lại thì thẻ lỗi đứng mãi dưới mọi câu hỏi mới.
 		List<ReviewResponse> pending = reviews.forThread(userId, threadId).stream()
-				.filter(r -> !commented.contains(r.id())).toList();
+				.filter(r -> !commented.contains(r.id()) && !"FAILED".equals(r.status())).toList();
 		return new ThreadDetailResponse(thread.getId(), thread.getTitle(), out, pending);
 	}
 

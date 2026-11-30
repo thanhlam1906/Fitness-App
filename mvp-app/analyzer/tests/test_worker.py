@@ -261,9 +261,18 @@ def test_followup_merges_parent_valid_views():
     parent = run({"sagittal.mp4": side(), "cut.mp4": cut_feet(front_valgus())}).features
     db = run({"frontal.mp4": front_valgus()}, parent_features=parent, parent_request_id="r0")
     assert db.status == ("DONE",)
+    # Video vừa gửi đánh số trước: câu nhắc "Video 1 chưa chấm được" trỏ đúng video người tập vừa gửi.
     assert [(v["clip"], v["view"], v["valid"]) for v in db.features["views"]] == [
-        (1, "SAGITTAL", True), (2, "FRONTAL", True)]
+        (1, "FRONTAL", True), (2, "SAGITTAL", True)]
     assert verdicts(db) == {"depth": "PASS", "valgus": "FAIL"}
+
+
+def test_followup_bad_clip_numbered_as_sent():
+    # code-reviewer 11-30 #6: lần trước có 2 video hợp lệ, gửi thêm 1 video lỗi thì phải là "Video 1", không phải 3.
+    parent = run({"sagittal.mp4": side(), "frontal.mp4": front_valgus()}).features
+    db = run({"cut.mp4": cut_feet(front_valgus())}, parent_features=parent, parent_request_id="r0")
+    bad = [v for v in db.features["views"] if not v["valid"]]
+    assert [v["clip"] for v in bad] == [1]
 
 
 def test_followup_parent_of_other_user_ignored():
@@ -301,6 +310,14 @@ def test_clip_that_cannot_be_deleted_stays_unmarked():
 def test_request_without_exercise_fails():
     db = run({"sagittal.mp4": side()}, exercise_id=None)
     assert db.status == ("FAILED", "Bài này chưa có tiêu chí chấm.")
+
+
+def test_regrade_all_invalid_stays_rejected():
+    # code-reviewer 11-30 #4: analyzer chết sau save_features, job chạy lại từ bộ số đã lưu: vẫn REJECTED, không DONE.
+    first = run({"cut.mp4": cut_feet(side())})
+    again = FakeDb([])
+    process(job(features=first.features), again, None, FakeReader({}), CFG)
+    assert again.status == ("REJECTED", "ALL_CLIPS_INVALID")
 
 
 def test_regrade_from_stored_features_needs_no_clips():

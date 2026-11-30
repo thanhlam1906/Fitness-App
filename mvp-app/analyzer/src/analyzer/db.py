@@ -110,15 +110,16 @@ class Db:
         ]
 
     def load_parent_features(self, request_id: str) -> dict | None:
-        """Bộ số lần chấm trước khi người tập gửi thêm video. Chỉ khi cùng người và cùng bài với lần chấm đang trỏ
-        tới nó: backend đã kiểm lúc nhận, kiểm lại ở đây để một dòng sai không đọc được số của người khác."""
+        """Bộ số lần chấm trước của job `request_id` (lần gửi thêm video). Chỉ khi cùng người và cùng bài với CHÍNH job
+        này: backend đã kiểm lúc nhận, kiểm lại ở đây để một dòng sai không đọc được số của người khác. Lọc theo
+        job con, không theo lần chấm cha: lọc theo cha thì một lần gửi thêm khác của chủ cha cũng làm điều kiện khớp
+        (code-reviewer 11-30 #5)."""
         with self._conn.cursor() as cur:
             cur.execute(
                 """
-                SELECT p.features FROM video_review_requests p
-                  JOIN video_review_requests c ON c.parent_request_id = p.id
-                 WHERE p.id = %s AND p.user_id = c.user_id AND p.exercise_id = c.exercise_id
-                 LIMIT 1
+                SELECT p.features FROM video_review_requests c
+                  JOIN video_review_requests p ON p.id = c.parent_request_id
+                 WHERE c.id = %s AND p.user_id = c.user_id AND p.exercise_id = c.exercise_id
                 """,
                 (request_id,),
             )

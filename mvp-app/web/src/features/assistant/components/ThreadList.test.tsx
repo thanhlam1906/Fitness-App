@@ -44,6 +44,18 @@ describe("ThreadList", () => {
     await waitFor(() => expect(api.del).toHaveBeenCalledWith("/assistant/threads/t2"))
   })
 
+  it("đủ 20 cuộc một trang thì có nút xem cuộc cũ hơn, bấm tải trang sau", async () => {
+    // code-reviewer 11-30 #2: máy chủ trả 20 cuộc mỗi trang; không có nút này thì cuộc thứ 21 không mở, không xoá được.
+    const page = (from: number, n: number) =>
+      Array.from({ length: n }, (_, i) => ({ id: `t${from + i}`, title: `Cuộc ${from + i}`, updatedAt: "2026-11-30T08:00:00Z" }))
+    api.get.mockImplementation((path: string) => Promise.resolve(path.endsWith("page=1") ? page(20, 3) : page(0, 20)))
+    renderList()
+    fireEvent.click(await screen.findByRole("button", { name: "Xem cuộc cũ hơn" }))
+    expect(await screen.findByText("Cuộc 22")).toBeInTheDocument()
+    expect(api.get).toHaveBeenCalledWith("/assistant/threads?page=1")
+    expect(screen.queryByRole("button", { name: "Xem cuộc cũ hơn" })).not.toBeInTheDocument()
+  })
+
   it("Huỷ ở hộp xác nhận thì không xoá", async () => {
     renderList()
     fireEvent.click(await screen.findByRole("button", { name: "Xoá RPE là gì?" }))

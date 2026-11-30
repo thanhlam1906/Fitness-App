@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query"
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query"
 import type { Message, ThreadDetail, ThreadSummary } from "@/features/assistant/types"
 import type { Review } from "@/features/review/types"
 import { stillRunning } from "@/features/review/utils/reviewView"
@@ -11,8 +11,17 @@ export const threadKey = (id: string) => ["assistant", "thread", id] as const
 
 export const fetchThread = (id: string) => api.get<ThreadDetail>(`/assistant/threads/${id}`)
 
+// Khớp AssistantThreadService.PAGE_SIZE: trang đủ cỡ này thì có thể còn trang sau.
+const THREAD_PAGE = 20
+
+/** Máy chủ trả 20 cuộc mỗi trang, mới nhất trước; danh sách tải thêm trang khi người tập bấm "Xem cuộc cũ hơn". */
 export function useThreads() {
-  return useQuery({ queryKey: threadsKey, queryFn: () => api.get<ThreadSummary[]>("/assistant/threads") })
+  return useInfiniteQuery({
+    queryKey: threadsKey,
+    queryFn: ({ pageParam }) => api.get<ThreadSummary[]>(`/assistant/threads?page=${pageParam}`),
+    initialPageParam: 0,
+    getNextPageParam: (last, all) => (last.length === THREAD_PAGE ? all.length : undefined),
+  })
 }
 
 export function useThread(id: string | null) {

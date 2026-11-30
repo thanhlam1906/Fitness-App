@@ -58,6 +58,8 @@ class FormCheckChatIntegrationTest extends PostgresIntegrationTest {
 	@Autowired
 	private AssistantService assistantService;
 	@Autowired
+	private AssistantThreadService threadService;
+	@Autowired
 	private AssistantTools tools;
 	@Autowired
 	private ToolCallLog toolCallLog;
@@ -239,7 +241,12 @@ class FormCheckChatIntegrationTest extends PostgresIntegrationTest {
 		AuthedUser me = newAuthedUser(Role.USER);
 		UUID t = thread(me.userId(), "t", "now()");
 		UUID review = review(me.userId(), t, "DONE", ONE_VALID_ONE_CUT);
-		stubModelReply("Bạn chưa ngồi đủ sâu.");
+		// Model trả chậm như thật: hai request cùng thấy "chưa có tin" trong lúc chờ model (code-reviewer 11-30 #1).
+		when(chatModel.call(any(Prompt.class))).thenAnswer(inv -> {
+			Thread.sleep(400);
+			return new ChatResponse(List.of(new Generation(
+					new org.springframework.ai.chat.messages.AssistantMessage("Bạn chưa ngồi đủ sâu."))));
+		});
 		CountDownLatch go = new CountDownLatch(1);
 		ExecutorService pool = Executors.newFixedThreadPool(2);
 		try {
@@ -253,6 +260,20 @@ class FormCheckChatIntegrationTest extends PostgresIntegrationTest {
 		}
 		assertThat(jdbc.queryForObject("SELECT count(*) FROM assistant_messages WHERE review_request_id = ?",
 				Long.class, review)).isEqualTo(1);
+		verify(chatModel, times(1)).call(any(Prompt.class));
+	}
+
+	@Test
+	void lanChamLoi_khongNamMaiTrongDangCho() {
+		// FAILED không bao giờ có tin nhận xét: để trong pendingReviews thì thẻ lỗi đứng mãi dưới mọi câu hỏi mới.
+		AuthedUser me = newAuthedUser(Role.USER);
+		UUID t = thread(me.userId(), "t", "now()");
+		review(me.userId(), t, "FAILED", null);
+		UUID running = review(me.userId(), t, "PROCESSING", null);
+
+		var detail = threadService.detail(me.userId(), t);
+
+		assertThat(detail.pendingReviews()).extracting(r -> r.id()).containsExactly(running);
 	}
 
 	@Test

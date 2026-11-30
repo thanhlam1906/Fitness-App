@@ -17,6 +17,7 @@ import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.slf4j.Logger;
@@ -57,6 +58,9 @@ public class FormCheckCommentService {
 	private final NumberGuard numberGuard;
 	private final Bulkhead bulkhead;
 	private final CircuitBreaker openAi;
+	// ponytail: khoá trong một JVM, đủ khi backend chạy một instance; nhiều instance thì đổi sang pg_advisory_xact_lock.
+	// Không có khoá thì hai tab cùng thấy "chưa có tin" trong lúc chờ model và cùng gọi model (code-reviewer 11-30 #1).
+	private final ConcurrentHashMap<UUID, Object> commentLocks = new ConcurrentHashMap<>();
 
 	public FormCheckCommentService(ChatClient.Builder chatClientBuilder, AssistantThreadRepository threads,
 			AssistantMessageRepository messages, ReviewService reviews, FormCheckFacts facts, CardService cards,
@@ -85,11 +89,19 @@ public class FormCheckCommentService {
 		if (!List.of("DONE", "REJECTED").contains(review.status())) {
 			throw new ResponseStatusException(HttpStatus.CONFLICT, "Lần chấm chưa xong");
 		}
-		AssistantMessage existing = messages.findFirstByReviewRequestIdAndRole(requestId, "ASSISTANT").orElse(null);
-		if (existing != null) {
-			return toResponse(existing, review);
+		Object lock = commentLocks.computeIfAbsent(requestId, k -> new Object());
+		synchronized (lock) {
+			try {
+				AssistantMessage existing = messages.findFirstByReviewRequestIdAndRole(requestId, "ASSISTANT").orElse(null);
+				return existing != null ? toResponse(existing, review) : create(thread, userId, threadId, requestId, review);
+			} finally {
+				commentLocks.remove(requestId);
+			}
 		}
+	}
 
+	private MessageResponse create(AssistantThread thread, UUID userId, UUID threadId, UUID requestId,
+			ReviewResponse review) {
 		String text = Stream.of(llmComment(review), facts.invalidClipText(review), facts.missingViewText(review))
 				.filter(s -> s != null && !s.isBlank()).collect(Collectors.joining("\n\n"));
 		AssistantMessage message = new AssistantMessage(userId, threadId, "ASSISTANT", text);
@@ -99,8 +111,10 @@ public class FormCheckCommentService {
 		try {
 			messages.saveAndFlush(message);
 		} catch (DataIntegrityViolationException e) {
-			// Tab khác vừa tạo tin cho đúng lần chấm này: trả tin đó, không lưu bản thứ hai.
-			return toResponse(messages.findFirstByReviewRequestIdAndRole(requestId, "ASSISTANT").orElseThrow(), review);
+			// Tab khác vừa tạo tin cho đúng lần chấm này: trả tin đó. Không có tin nào thì vi phạm là khoá ngoại
+			// thread_id: người tập vừa xoá cuộc trò chuyện trong lúc chờ model (code-reviewer 11-30 #3).
+			return toResponse(messages.findFirstByReviewRequestIdAndRole(requestId, "ASSISTANT").orElseThrow(
+					() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy cuộc trò chuyện")), review);
 		}
 		thread.touch();
 		threads.save(thread);
@@ -125,7 +139,8 @@ public class FormCheckCommentService {
 		String docs = chunks.stream().map(FtsRetriever.Chunk::content).collect(Collectors.joining("\n\n"));
 		// Mọi mục đạt mà vẫn dặn "nói mục chưa đạt trước" thì model bịa ra một mục chưa đạt (chạy thật 11-30).
 		String task = weak.isBlank()
-				? "Mọi mục trên đều đạt. Viết 1–2 câu khen ngắn, không nói mục nào chưa đạt, không bày lỗi mới."
+				? "Mọi mục trong danh sách trên đều đạt. Viết 1–2 câu khen ngắn về đúng các mục đó, không nói mục nào "
+						+ "chưa đạt, không bày lỗi mới, không nói \"tất cả\" hay \"mọi tiêu chí\" vì có thể còn mục chưa chấm."
 				: "Viết 2–4 câu: nói mục chưa đạt quan trọng nhất trước, lời khuyên lấy từ câu nhắc của mục và tài liệu.";
 		String prompt = "Bài: " + review.exerciseName() + "\nKết quả từng mục (code đo):\n" + factText
 				+ (docs.isBlank() ? "" : "\n\nTài liệu tham khảo:\n" + docs)

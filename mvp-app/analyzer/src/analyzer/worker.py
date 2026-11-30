@@ -37,16 +37,16 @@ def process(job, db, storage, reader, cfg) -> None:
             return
         needed = {c.valid_viewpoints[0] for c in checks}
         views = _views(db.load_clips(job.id), storage, reader, cfg, needed, job.movement_family)
-        parent = db.load_parent_features(job.parent_request_id) if job.parent_request_id else None
+        parent = db.load_parent_features(job.id) if job.parent_request_id else None
         features = {"views": _merge(parent, views)}
         db.save_features(job.id, features)
-        # Có bộ số rồi thì clip hết việc: xoá ngay (N2), ở mọi nhánh kể cả khi mọi clip lỗi.
-        delete_clips(db, storage, job.id)
-        if not any(view.get("valid") for view in features["views"]):
-            db.mark_rejected(job.id, ALL_CLIPS_INVALID, features["views"][0]["message"])
-            return
-    else:
-        delete_clips(db, storage, job.id)
+    # Có bộ số rồi thì clip hết việc: xoá ngay (N2), ở mọi nhánh kể cả khi mọi clip lỗi.
+    delete_clips(db, storage, job.id)
+    # Kiểm sau cả hai nhánh: job chạy lại từ bộ số đã lưu (analyzer chết sau save_features) vẫn phải REJECTED.
+    # Bộ số cũ trước khi có kiểm từng clip không có khoá "valid": coi là hợp lệ như lúc chấm.
+    if not any(view.get("valid", True) for view in features["views"]):
+        db.mark_rejected(job.id, ALL_CLIPS_INVALID, features["views"][0]["message"])
+        return
 
     if not checks:
         db.mark_failed(job.id, "Bài này chưa có tiêu chí chấm.")
@@ -72,10 +72,11 @@ def delete_clips(db, storage, request_id: str) -> None:
 
 
 def _merge(parent: dict | None, views: list[dict]) -> list[dict]:
-    """Gửi thêm video: giữ clip hợp lệ của lần trước (bộ số đã lưu, clip đã xoá) rồi nối clip mới, đánh số lại từ 1.
-    Lần trước đã lưu bản gộp, nên gửi thêm lần ba chỉ cần lần ngay trước."""
+    """Gửi thêm video: clip mới đánh số trước (đúng thứ tự người tập vừa gửi, câu nhắc "Video N chưa chấm được" trỏ
+    đúng video), rồi tới clip hợp lệ của lần trước (bộ số đã lưu, clip đã xoá). Lần trước đã lưu bản gộp, nên gửi
+    thêm lần ba chỉ cần lần ngay trước."""
     kept = [view for view in (parent or {}).get("views", []) if view.get("valid")]
-    merged = kept + views
+    merged = views + kept
     return [{**view, "clip": n} for n, view in enumerate(merged, start=1)]
 
 
