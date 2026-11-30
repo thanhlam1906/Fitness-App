@@ -38,7 +38,20 @@ def _frame(index: int, joints: dict, view: str, horizontal: bool = False) -> Fra
     for side, sx in (("l", -span / 2), ("r", span / 2)):
         norm[J[f"{side}_sho"]] = [sho[0] + sx, sho[1], 0]
         norm[J[f"{side}_hip"]] = [hip[0] + sx, hip[1], 0]
+        # Gối, cổ chân, mũi nằm trong khung: bước kiểm "đủ người trong khung" cần chúng.
+        norm[J[f"{side}_knee"]] = [hip[0] + sx, min(hip[1] + 0.18, 0.97), 0]
+        norm[J[f"{side}_ankle"]] = [hip[0] + sx, min(hip[1] + 0.33, 0.98), 0]
+    norm[J["nose"]] = [sho[0], max(sho[1] - 0.1, 0.02), 0]
     return Frame(index=index, norm=norm, vis=np.ones(33), world=world)
+
+
+def as_filmed(frames, aspect: float):
+    """Cùng dáng người, quay trên khung rộng/cao = aspect: toạ độ chuẩn hoá x co giãn theo khung, như MediaPipe
+    trả. Tỉ lệ trên pixel giữ nguyên, nên góc quay đúng phải ra như nhau ở mọi khung."""
+    for f in frames:
+        f.norm[:, 0] = 0.5 + (f.norm[:, 0] - 0.5) / aspect
+        f.aspect = aspect
+    return frames
 
 
 def _knee_for_angle(hip, ankle, angle_deg: float, forward: float):

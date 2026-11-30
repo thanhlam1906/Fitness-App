@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Phân loại góc quay: chính diện / ngang / ~45°.
 
-Heuristic: tỉ lệ rộng-vai trên dài-thân TRÊN ẢNH. Quay chính diện thì vai
+Heuristic: tỉ lệ rộng-vai trên dài-thân TRÊN ẢNH (tính theo pixel, không theo toạ độ chuẩn hoá). Quay chính diện thì vai
 rộng, quay ngang thì hai vai gần chồng nhau.
 
 Tên góc và nhãn tiếng Việt ở `analyzer/viewpoints.py` — module không phụ thuộc
@@ -27,11 +27,13 @@ def classify(frames: list[Frame], min_visibility: float) -> str:
         v, n = frame.vis, frame.norm
         if min(v[LM["l_sho"]], v[LM["r_sho"]], v[LM["l_hip"]], v[LM["r_hip"]]) < min_visibility:
             continue
-        shoulder_span = abs(n[LM["l_sho"]][0] - n[LM["r_sho"]][0])
+        # Về tỉ lệ trên ảnh: x chuẩn hoá theo rộng, y theo cao, nên nhân x với rộng/cao (đơn vị = chiều cao khung).
+        scale = np.array([frame.aspect, 1.0])
+        shoulder_span = abs(n[LM["l_sho"]][0] - n[LM["r_sho"]][0]) * frame.aspect
         # Khoảng cách 2D chứ không chỉ chênh y: push-up nằm ngang thì chênh y ≈ 0.
         # Người đứng thẳng: hai cách cho cùng một số.
         torso_len = float(np.linalg.norm(
-            ((n[LM["l_sho"]] + n[LM["r_sho"]]) / 2.0 - (n[LM["l_hip"]] + n[LM["r_hip"]]) / 2.0)[:2]))
+            ((n[LM["l_sho"]] + n[LM["r_sho"]]) / 2.0 - (n[LM["l_hip"]] + n[LM["r_hip"]]) / 2.0)[:2] * scale))
         if torso_len > 0.03:
             ratios.append(shoulder_span / torso_len)
 

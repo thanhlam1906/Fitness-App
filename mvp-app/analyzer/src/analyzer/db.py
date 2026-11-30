@@ -21,6 +21,8 @@ class Job:
     exercise_id: str | None      # None = yêu cầu cũ gửi từ màn camera khi LLM còn đoán bài
     attempts: int
     features: dict | None        # đã có = chấm lại sau khi sửa bài, hoặc chạy lại sau lỗi LLM
+    movement_family: str | None = None    # SQUAT | PUSHUP | LUNGE: loại video rõ ràng là động tác khác
+    parent_request_id: str | None = None  # "Gửi thêm video": gộp clip hợp lệ của lần trước
 
 
 @dataclass(frozen=True)
@@ -57,21 +59,24 @@ class Db:
         with self._conn.cursor() as cur:
             cur.execute(
                 """
-                UPDATE video_review_requests
+                UPDATE video_review_requests r
                    SET status = 'PROCESSING', started_at = now(), attempts = attempts + 1
                  WHERE id = (SELECT id FROM video_review_requests
                               WHERE status = 'PENDING'
                               ORDER BY created_at
                               FOR UPDATE SKIP LOCKED
                               LIMIT 1)
-                RETURNING id, user_id, exercise_id, attempts, features
+                RETURNING id, user_id, exercise_id, attempts, features, parent_request_id,
+                          (SELECT e.movement_family FROM exercises e WHERE e.id = r.exercise_id) AS movement_family
                 """
             )
             row = cur.fetchone()
         if row is None:
             return None
         exercise_id = str(row["exercise_id"]) if row["exercise_id"] else None
-        return Job(str(row["id"]), str(row["user_id"]), exercise_id, row["attempts"], row["features"])
+        parent = str(row["parent_request_id"]) if row["parent_request_id"] else None
+        return Job(str(row["id"]), str(row["user_id"]), exercise_id, row["attempts"], row["features"],
+                   row["movement_family"], parent)
 
     def load_form_checks(self, exercise_id: str) -> list[FormCheck]:
         with self._conn.cursor() as cur:
@@ -103,6 +108,22 @@ class Db:
             )
             for r in rows
         ]
+
+    def load_parent_features(self, request_id: str) -> dict | None:
+        """Bộ số lần chấm trước khi người tập gửi thêm video. Chỉ khi cùng người và cùng bài với lần chấm đang trỏ
+        tới nó: backend đã kiểm lúc nhận, kiểm lại ở đây để một dòng sai không đọc được số của người khác."""
+        with self._conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT p.features FROM video_review_requests p
+                  JOIN video_review_requests c ON c.parent_request_id = p.id
+                 WHERE p.id = %s AND p.user_id = c.user_id AND p.exercise_id = c.exercise_id
+                 LIMIT 1
+                """,
+                (request_id,),
+            )
+            row = cur.fetchone()
+        return row["features"] if row else None
 
     def load_clips(self, request_id: str) -> list[Clip]:
         with self._conn.cursor() as cur:

@@ -51,6 +51,9 @@ class Frame:
     norm: np.ndarray      # toạ độ chuẩn hoá theo ảnh, dùng để phân loại góc
     vis: np.ndarray       # visibility từng landmark
     world: np.ndarray     # toạ độ world 3D, dùng cho mọi số đo hình học
+    # Rộng/cao của khung (sau khi OpenCV xoay theo metadata). norm chia x cho rộng, y cho cao, nên tỉ lệ đo trên norm
+    # phải nhân x với aspect mới về đúng tỉ lệ trên ảnh (lỗi 10-29: điện thoại dựng dọc ra sai góc quay).
+    aspect: float = 1.0
 
 
 def ensure_model(kind: str) -> Path:
@@ -94,6 +97,7 @@ class PoseReader:
                 index = total
                 total += 1
                 height, width = frame.shape[:2]
+                aspect = width / height
                 if width > 640:
                     scale = 640.0 / width
                     frame = cv2.resize(frame, (int(width * scale), int(height * scale)))
@@ -109,6 +113,7 @@ class PoseReader:
                         norm=np.array([[p.x, p.y, p.z] for p in result.pose_landmarks[0]]),
                         vis=np.array([p.visibility for p in result.pose_landmarks[0]]),
                         world=np.array([[p.x, p.y, p.z] for p in result.pose_world_landmarks[0]]),
+                        aspect=aspect,
                     ))
         cap.release()
 
