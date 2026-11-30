@@ -43,8 +43,8 @@ python tests/test_pipeline.py    # pipeline đa bài trên landmark giả lập,
 python tests/test_worker.py      # một job với Db, kho clip giả, cần mediapipe/numpy
 ```
 
-`test_pipeline.py` chốt cứng kết quả tách rep squat trước khi đa bài hoá
-(`concept-recognition-v1.md` §6) — đổi số đó là đổi hành vi analyzer-demo.
+Máy chưa có `.venv` cài mediapipe thì chạy hai file sau trong image analyzer:
+`docker run --rm -v "<repo>/mvp-app/analyzer:/w" -w /w --entrypoint python ghcr.io/thanhlam1906/vfit-analyzer:local tests/test_worker.py`.
 
 ## Ranh giới
 
