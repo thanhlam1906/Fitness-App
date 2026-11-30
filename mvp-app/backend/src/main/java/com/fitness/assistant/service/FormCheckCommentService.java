@@ -8,6 +8,8 @@ import com.fitness.assistant.repository.AssistantMessageRepository;
 import com.fitness.assistant.repository.AssistantThreadRepository;
 import com.fitness.assistant.service.retrieval.FtsRetriever;
 import com.fitness.assistant.service.retrieval.HybridRetriever;
+import com.fitness.content.entity.Exercise;
+import com.fitness.content.repository.ExerciseRepository;
 import com.fitness.review.dto.ReviewResponse;
 import com.fitness.review.service.ReviewService;
 import io.github.resilience4j.bulkhead.Bulkhead;
@@ -15,6 +17,7 @@ import io.github.resilience4j.bulkhead.BulkheadRegistry;
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -40,6 +43,10 @@ public class FormCheckCommentService {
 	static final String COMMENT_UNAVAILABLE = "Chưa tạo được nhận xét lúc này, kết quả từng mục ở thẻ trên.";
 	// ponytail: 600 ký tự đoán từ "2–4 câu" tiếng Việt, chưa đo trên câu thật. Câu hợp lệ bị thay oan thì nâng lên.
 	static final int MAX_COMMENT_CHARS = 600;
+	static final String DETECT_UNKNOWN = "Mình chưa nhận ra bài trong video. Bạn gõ tên bài muốn chấm, ví dụ \"push-up\".";
+	// Tên nhóm cho câu "Video giống bài ...", cùng nghĩa FAMILY_NAME_VI của analyzer (pipeline/validity.py).
+	private static final Map<String, String> FAMILY_NAME_VI = Map.of("SQUAT", "squat", "PUSHUP", "chống đẩy", "LUNGE",
+			"lunge");
 
 	private static final String SYSTEM = """
 			Bạn viết nhận xét ngắn cho kết quả chấm form một bài tập, tiếng Việt, văn bản thuần, viết hoa đầu câu,
@@ -58,6 +65,7 @@ public class FormCheckCommentService {
 	private final NumberGuard numberGuard;
 	private final Bulkhead bulkhead;
 	private final CircuitBreaker openAi;
+	private final ExerciseRepository exercises;
 	// ponytail: khoá trong một JVM, đủ khi backend chạy một instance; nhiều instance thì đổi sang pg_advisory_xact_lock.
 	// Không có khoá thì hai tab cùng thấy "chưa có tin" trong lúc chờ model và cùng gọi model (code-reviewer 11-30 #1).
 	private final ConcurrentHashMap<UUID, Object> commentLocks = new ConcurrentHashMap<>();
@@ -65,7 +73,7 @@ public class FormCheckCommentService {
 	public FormCheckCommentService(ChatClient.Builder chatClientBuilder, AssistantThreadRepository threads,
 			AssistantMessageRepository messages, ReviewService reviews, FormCheckFacts facts, CardService cards,
 			HybridRetriever retriever, NumberGuard numberGuard, BulkheadRegistry bulkheads,
-			CircuitBreakerRegistry circuitBreakers) {
+			CircuitBreakerRegistry circuitBreakers, ExerciseRepository exercises) {
 		// Không gắn tool: nhận xét chỉ được dựa trên kết quả code đưa vào prompt.
 		this.chatClient = chatClientBuilder.defaultSystem(SYSTEM).build();
 		this.threads = threads;
@@ -77,6 +85,7 @@ public class FormCheckCommentService {
 		this.numberGuard = numberGuard;
 		this.bulkhead = bulkheads.bulkhead("assistant");
 		this.openAi = circuitBreakers.circuitBreaker("openai");
+		this.exercises = exercises;
 	}
 
 	public MessageResponse comment(UUID userId, UUID threadId, UUID requestId) {
@@ -102,12 +111,21 @@ public class FormCheckCommentService {
 
 	private MessageResponse create(AssistantThread thread, UUID userId, UUID threadId, UUID requestId,
 			ReviewResponse review) {
-		String text = Stream.of(llmComment(review), facts.invalidClipText(review), facts.missingViewText(review))
-				.filter(s -> s != null && !s.isBlank()).collect(Collectors.joining("\n\n"));
+		String text;
+		CardResponse card;
+		if ("DETECT".equals(review.kind())) {
+			Detected d = detected(userId, requestId);
+			text = d.text();
+			card = d.card();
+		} else {
+			text = Stream.of(llmComment(review), facts.invalidClipText(review), facts.missingViewText(review))
+					.filter(s -> s != null && !s.isBlank()).collect(Collectors.joining("\n\n"));
+			card = CardResponse.result(review);
+		}
 		AssistantMessage message = new AssistantMessage(userId, threadId, "ASSISTANT", text);
 		message.tagAssistantMetadata("B", new UUID[0], new String[0], "OK");
 		message.setReviewRequestId(requestId);
-		message.setCards(cards.keyOf(CardResponse.result(review), requestId));
+		message.setCards(cards.keyOf(card, requestId));
 		try {
 			messages.saveAndFlush(message);
 		} catch (DataIntegrityViolationException e) {
@@ -121,9 +139,33 @@ public class FormCheckCommentService {
 		return toResponse(message, review);
 	}
 
+	private record Detected(String text, CardResponse card) {
+	}
+
+	/**
+	 * Tin sau lần nhận bài (design-nhan-bai-video-v1 §4): câu và thẻ do code dựng từ nhóm analyzer nhận ra và bài chấm
+	 * được của nhóm đó. Không gọi model: LLM không được đoán bài.
+	 */
+	private Detected detected(UUID userId, UUID requestId) {
+		String family = reviews.detectedFamily(userId, requestId);
+		List<Exercise> found = family == null ? List.of()
+				: exercises.findByMovementFamilyAndActiveTrueAndAnalyzableTrueOrderByNameEn(family);
+		if (found.isEmpty()) {
+			return new Detected(DETECT_UNKNOWN, null);
+		}
+		if (found.size() == 1) {
+			Exercise e = found.get(0);
+			return new Detected("Video giống bài " + e.getNameEn() + ". Bạn muốn chấm form bài này phải không? Quay lại "
+					+ "đủ góc theo hướng dẫn dưới đây. Không phải bài này thì gõ tên bài.", cards.start(e));
+		}
+		return new Detected("Video giống bài " + FAMILY_NAME_VI.getOrDefault(family, family.toLowerCase())
+				+ ". Bạn muốn chấm form bài nào? Chọn bài để xem cách quay đủ góc rồi gửi lại video.", cards.pick(found));
+	}
+
+	/** Thẻ dựng lại từ khoá đã lưu: tin nhận bài mang thẻ chọn bài hay thẻ hướng dẫn, không phải thẻ kết quả. */
 	private MessageResponse toResponse(AssistantMessage m, ReviewResponse review) {
-		return new MessageResponse(m.getId(), m.getRole(), m.getContent(), List.of(), CardResponse.result(review),
-				m.getCreatedAt());
+		return new MessageResponse(m.getId(), m.getRole(), m.getContent(), List.of(),
+				cards.build(m.getCards(), m.getUserId()), m.getCreatedAt());
 	}
 
 	/** null khi không có video hợp lệ nào: không có gì cho LLM nhận xét. */

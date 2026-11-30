@@ -58,6 +58,10 @@ public class VideoReviewRequest {
 	@Column(name = "parent_request_id")
 	private UUID parentRequestId;
 
+	/** GRADE: chấm theo bài. DETECT: chỉ nhận nhóm động tác của video gửi khi chưa biết bài (V24), không chấm. */
+	@Column(nullable = false)
+	private String kind = "GRADE";
+
 	/** Bộ số analyzer ghi; backend chỉ đọc để trả lý do từng video (design-cham-form-chat-v1 §5.4). */
 	@JdbcTypeCode(SqlTypes.JSON)
 	@Column(columnDefinition = "jsonb", insertable = false, updatable = false)
@@ -75,6 +79,16 @@ public class VideoReviewRequest {
 		this(userId, exerciseId);
 		this.threadId = threadId;
 		this.parentRequestId = parentRequestId;
+	}
+
+	public static VideoReviewRequest detect(UUID userId, UUID threadId) {
+		VideoReviewRequest r = new VideoReviewRequest(userId, null, threadId, null);
+		r.kind = "DETECT";
+		return r;
+	}
+
+	public String getKind() {
+		return kind;
 	}
 
 	public UUID getThreadId() {

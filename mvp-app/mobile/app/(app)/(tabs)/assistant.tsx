@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
-import { KeyboardAvoidingView, Pressable, ScrollView, Text, TextInput, View } from "react-native"
+import { KeyboardAvoidingView, Pressable, ScrollView, Text, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import Animated, {
   useAnimatedStyle,
@@ -11,7 +11,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated"
 import { useMutationState } from "@tanstack/react-query"
-import { ArrowRight, BookOpen, CalendarDays, ChevronRight, Menu, SquarePen, TrendingUp } from "lucide-react-native"
+import { BookOpen, CalendarDays, ChevronRight, Film, Menu, SquarePen, TrendingUp } from "lucide-react-native"
 import type { Card, Message } from "@/features/assistant/types"
 import { cn } from "@/lib/cn"
 import { ApiError } from "~/api/client"
@@ -22,6 +22,8 @@ import { WrongFeedbackButton } from "~/features/feedback/components/WrongFeedbac
 import { getCurrentThread, setCurrentThread, subscribe } from "~/features/assistant/utils/currentThread"
 import { ASK_KEY, useAssistant, type AskVariables } from "~/features/assistant/api/useAssistant"
 import { useThread } from "~/features/assistant/api/useThreads"
+import { Composer } from "~/features/assistant/components/Composer"
+import { videoTarget } from "@/features/assistant/utils/videoTarget"
 import { ExerciseCards } from "~/features/assistant/components/ExerciseCards"
 import { ExercisePickCard } from "~/features/assistant/components/ExercisePickCard"
 import { FormCheckResultCard } from "~/features/assistant/components/FormCheckResultCard"
@@ -49,8 +51,8 @@ export default function AssistantScreen() {
   const currentId = useSyncExternalStore(subscribe, getCurrentThread)
   const thread = useThread(currentId)
   const [listOpen, setListOpen] = useState(false)
-  const [input, setInput] = useState("")
-  const [focused, setFocused] = useState(false)
+  const pickRef = useRef<(() => void) | null>(null)
+  const pickVideos = () => pickRef.current?.()
   const ask = useAssistant()
   // Đọc theo mutationKey, không theo ask.isPending: chuyển tab rồi quay lại lúc câu cũ chưa có trả lời vẫn thấy đúng
   // là đang chờ (code-reviewer 09-29 #2).
@@ -66,17 +68,16 @@ export default function AssistantScreen() {
   const pendingReviews = thread.data?.pendingReviews ?? []
   const list = useRef<ScrollView>(null)
   const empty = !currentId && waiting.length === 0 && !failed
+  // Lần chấm mà video gửi ở ô nhập sẽ gộp vào: chỉ thẻ kết quả đó có nút "Gửi thêm video".
+  const mergeInto = videoTarget(messages, pendingReviews)?.parentRequestId
 
   // Cuộc đang mở đã bị xoá ở máy khác: về cuộc mới thay vì đứng ở lỗi.
   useEffect(() => {
     if (notFound) setCurrentThread(null)
   }, [notFound])
 
-  function send(text: string) {
-    const question = text.trim()
+  function send(question: string) {
     if (!question || pending) return
-    // Bấm câu mẫu thì giữ nguyên chữ người dùng đang gõ dở.
-    if (text === input) setInput("")
     ask.mutate({ question, threadId: currentId })
   }
 
@@ -152,7 +153,10 @@ export default function AssistantScreen() {
           >
             {thread.isLoading && <ThreadSkeleton />}
             {thread.isError && !notFound && <ErrorRow text={thread.error.message} />}
-            {currentId && messages.map((m) => <MessageRow key={m.id} message={m} threadId={currentId} />)}
+            {currentId &&
+              messages.map((m) => (
+                <MessageRow key={m.id} message={m} threadId={currentId} onPickVideos={pickVideos} mergeInto={mergeInto} />
+              ))}
             {currentId &&
               pendingReviews.map((r) => (
                 <BotRow key={r.id}>
@@ -177,48 +181,37 @@ export default function AssistantScreen() {
           </ScrollView>
         )}
 
-        <View
-          className={cn(
-            "mt-3 flex-row items-center gap-2 rounded-full border bg-surface py-1.5 pl-4 pr-1.5",
-            focused ? "border-accent" : "border-border",
-          )}
-        >
-          <TextInput
-            accessibilityLabel="Câu hỏi"
-            placeholder="Hỏi trợ lý…"
-            placeholderTextColor={colors["text-muted"]}
-            className="h-9 flex-1 text-base text-text"
-            value={input}
-            onChangeText={setInput}
-            onFocus={() => setFocused(true)}
-            onBlur={() => setFocused(false)}
-            returnKeyType="send"
-            onSubmitEditing={() => send(input)}
-            submitBehavior="submit"
-          />
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Gửi"
-            accessibilityState={{ disabled: !input.trim() || pending }}
-            disabled={!input.trim() || pending}
-            onPress={() => send(input)}
-            className={cn("size-[38px] items-center justify-center rounded-full bg-accent", (!input.trim() || pending) && "opacity-40")}
-          >
-            <ArrowRight size={16} strokeWidth={2.4} color={colors["accent-fg"]} />
-          </Pressable>
-        </View>
+        <Composer
+          currentId={currentId}
+          messages={messages}
+          pendingReviews={pendingReviews}
+          asking={pending}
+          ready={!currentId || thread.isSuccess}
+          onAsk={send}
+          pickRef={pickRef}
+        />
         <Text className="mt-2 text-center text-[11px] text-text-muted">Không thay được bác sĩ hay huấn luyện viên.</Text>
       </View>
     </KeyboardAvoidingView>
   )
 }
 
-function UserBubble({ text }: { text: string }) {
+function UserBubble({ text, videoCount }: { text: string; videoCount?: number | null }) {
   return (
     <View className="max-w-[80%] self-end rounded-[18px] rounded-br-md bg-surface-2 px-3.5 py-2.5">
-      <Text selectable className="text-[15px] leading-[24px] text-text">
-        {text}
-      </Text>
+      {!!videoCount && (
+        <View className={cn("flex-row items-center gap-1.5 self-start rounded-full bg-border py-1 pl-2 pr-2.5", !!text && "mb-1.5")}>
+          <Film size={14} color={colors.text} />
+          <Text className="text-[13px] font-bold text-text" style={{ fontVariant: ["tabular-nums"] }}>
+            {videoCount} video
+          </Text>
+        </View>
+      )}
+      {!!text && (
+        <Text selectable className="text-[15px] leading-[24px] text-text">
+          {text}
+        </Text>
+      )}
     </View>
   )
 }
@@ -243,14 +236,26 @@ function ErrorRow({ text }: { text: string }) {
   )
 }
 
-function MessageRow({ message, threadId }: { message: Message; threadId: string }) {
-  if (message.role === "USER") return <UserBubble text={message.text} />
+function MessageRow({
+  message,
+  threadId,
+  onPickVideos,
+  mergeInto,
+}: {
+  message: Message
+  threadId: string
+  onPickVideos: () => void
+  mergeInto: string | undefined
+}) {
+  if (message.role === "USER") return <UserBubble text={message.text} videoCount={message.card?.videoCount} />
   const card = message.card
   // Thẻ kết quả đứng trước chữ: chữ là nhận xét và câu nhắc nói về chính thẻ đó (mockup khung 3).
   const result = card?.kind === "FORM_CHECK_RESULT" && card.review ? card.review : null
   return (
     <BotRow>
-      {result && <FormCheckResultCard threadId={threadId} review={result} />}
+      {result && (
+        <FormCheckResultCard review={result} onSendMore={result.id === mergeInto ? onPickVideos : undefined} />
+      )}
       {!!message.text && (
         <Text selectable className={cn("text-[15px] leading-[24px] text-text", result && "mt-2.5")}>
           {message.text}
@@ -282,7 +287,7 @@ function CardView({ card, threadId }: { card: Card; threadId: string }) {
     case "EXERCISE_PICK":
       return <ExercisePickCard threadId={threadId} picks={card.picks ?? []} />
     case "FORM_CHECK_START":
-      return card.formCheck ? <FormCheckStartCard threadId={threadId} formCheck={card.formCheck} /> : null
+      return card.formCheck ? <FormCheckStartCard formCheck={card.formCheck} /> : null
     default:
       return <Text className="mt-2 text-[13px] text-text-muted">Bài hoặc lần chấm của thẻ này không còn.</Text>
   }

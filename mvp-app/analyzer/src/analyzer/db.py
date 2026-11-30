@@ -23,6 +23,7 @@ class Job:
     features: dict | None        # đã có = chấm lại sau khi sửa bài, hoặc chạy lại sau lỗi LLM
     movement_family: str | None = None    # SQUAT | PUSHUP | LUNGE: loại video rõ ràng là động tác khác
     parent_request_id: str | None = None  # "Gửi thêm video": gộp clip hợp lệ của lần trước
+    kind: str = "GRADE"                   # DETECT: chỉ nhận nhóm động tác, không chấm (V24)
 
 
 @dataclass(frozen=True)
@@ -66,7 +67,7 @@ class Db:
                               ORDER BY created_at
                               FOR UPDATE SKIP LOCKED
                               LIMIT 1)
-                RETURNING id, user_id, exercise_id, attempts, features, parent_request_id,
+                RETURNING id, user_id, exercise_id, attempts, features, parent_request_id, kind,
                           (SELECT e.movement_family FROM exercises e WHERE e.id = r.exercise_id) AS movement_family
                 """
             )
@@ -76,7 +77,7 @@ class Db:
         exercise_id = str(row["exercise_id"]) if row["exercise_id"] else None
         parent = str(row["parent_request_id"]) if row["parent_request_id"] else None
         return Job(str(row["id"]), str(row["user_id"]), exercise_id, row["attempts"], row["features"],
-                   row["movement_family"], parent)
+                   row["movement_family"], parent, row["kind"])
 
     def load_form_checks(self, exercise_id: str) -> list[FormCheck]:
         with self._conn.cursor() as cur:

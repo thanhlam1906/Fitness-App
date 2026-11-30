@@ -1,7 +1,6 @@
 import { parseFilmingGuide } from "@/features/review/types"
 import { angleNote } from "@/features/review/utils/reviewView"
 import { VIEW_NAME, VIEW_ORDER, type ViewCode } from "@/lib/formMeasures"
-import { ClipUploader } from "@/features/assistant/components/ClipUploader"
 import { CARD_FRAME } from "@/features/assistant/components/cardFrame"
 import type { FormCheckStart } from "@/features/assistant/types"
 
@@ -23,7 +22,7 @@ const TIPS: { label: string; key: "distance" | "lighting" | "duration"; fallback
  * Thẻ chấm form trong trợ lý (mockup doc/mockup-cham-form-chat khung 2). Góc cần quay theo khớp admin bật, hướng dẫn
  * quay admin nhập: mọi chữ trong thẻ đến từ dữ liệu, không do model viết.
  */
-export function FormCheckStartCard({ threadId, formCheck }: { threadId: string; formCheck: FormCheckStart }) {
+export function FormCheckStartCard({ formCheck }: { formCheck: FormCheckStart }) {
   const guide = parseFilmingGuide(formCheck.filmingGuide)
   // Cùng thứ tự góc ở mọi nơi (Ngang → Chính diện → Chéo), không theo thứ tự máy chủ trả.
   const views = VIEW_ORDER.filter((v) => formCheck.neededViews.includes(v))
@@ -52,7 +51,6 @@ export function FormCheckStartCard({ threadId, formCheck }: { threadId: string; 
           </li>
         ))}
       </ul>
-      <ClipUploader exerciseId={formCheck.exerciseId} threadId={threadId} />
     </div>
   )
 }

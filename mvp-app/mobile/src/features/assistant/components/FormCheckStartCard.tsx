@@ -3,7 +3,6 @@ import type { FormCheckStart } from "@/features/assistant/types"
 import { parseFilmingGuide } from "@/features/review/types"
 import { angleNote } from "@/features/review/utils/reviewView"
 import { VIEW_NAME, VIEW_ORDER, type ViewCode } from "@/lib/formMeasures"
-import { ClipPicker } from "~/features/assistant/components/ClipPicker"
 import { assetUrl } from "~/lib/config"
 
 /** Ảnh minh hoạ từng góc lấy từ web/public/form-check (người đứng thẳng, dùng chung mọi bài). */
@@ -21,7 +20,7 @@ const TIPS: { label: string; key: "distance" | "lighting" | "duration"; fallback
 ]
 
 /** Thẻ chấm form trong trợ lý, bản mobile của FormCheckStartCard web: mọi chữ từ dữ liệu admin. */
-export function FormCheckStartCard({ threadId, formCheck }: { threadId: string; formCheck: FormCheckStart }) {
+export function FormCheckStartCard({ formCheck }: { formCheck: FormCheckStart }) {
   const guide = parseFilmingGuide(formCheck.filmingGuide)
   const views = VIEW_ORDER.filter((v) => formCheck.neededViews.includes(v))
   return (
@@ -57,7 +56,6 @@ export function FormCheckStartCard({ threadId, formCheck }: { threadId: string; 
           </Text>
         ))}
       </View>
-      <ClipPicker exerciseId={formCheck.exerciseId} threadId={threadId} />
     </View>
   )
 }

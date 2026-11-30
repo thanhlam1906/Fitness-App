@@ -43,6 +43,8 @@ export type Review = {
   clips: ClipResult[] | null
   /** Góc bài cần, theo khớp admin bật. */
   neededViews: ViewCode[] | null
+  /** DETECT: video gửi khi chưa biết bài, máy chỉ nhận bài, không chấm (design-nhan-bai-video-v1). */
+  kind?: "GRADE" | "DETECT"
 }
 
 /** Một video: hợp lệ, hoặc lý do kèm câu nhắc do analyzer viết. index đếm từ 1. */

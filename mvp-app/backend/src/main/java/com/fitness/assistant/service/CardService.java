@@ -68,6 +68,7 @@ public class CardService {
 			case CardResponse.EXERCISE_PICK -> card.picks().forEach(p -> key.withArray("exerciseIds").add(p.id().toString()));
 			case CardResponse.FORM_CHECK_START -> key.put("exerciseId", card.formCheck().exerciseId().toString());
 			case CardResponse.FORM_CHECK_RESULT -> key.put("requestId", requestId.toString());
+			case CardResponse.VIDEOS -> key.put("count", card.videoCount());
 			default -> {
 				return null;
 			}
@@ -97,6 +98,7 @@ public class CardService {
 						.filter(CardService::gradable).map(this::start).orElse(CardResponse.gone());
 				case CardResponse.FORM_CHECK_RESULT -> CardResponse.result(
 						reviews.get(userId, UUID.fromString(k.path("requestId").asText())));
+				case CardResponse.VIDEOS -> CardResponse.videos(k.path("count").asInt());
 				default -> null;
 			};
 		} catch (ResponseStatusException e) {

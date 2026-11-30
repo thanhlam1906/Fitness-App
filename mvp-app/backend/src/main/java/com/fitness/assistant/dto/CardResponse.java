@@ -10,31 +10,37 @@ import java.util.List;
  */
 public record CardResponse(
 		String kind, List<ExerciseCardResponse> exercises, List<ExercisePickResponse> picks,
-		FormCheckStartResponse formCheck, ReviewResponse review) {
+		FormCheckStartResponse formCheck, ReviewResponse review, Integer videoCount) {
 
 	public static final String EXERCISE_GUIDE = "EXERCISE_GUIDE";
 	public static final String EXERCISE_PICK = "EXERCISE_PICK";
 	public static final String FORM_CHECK_START = "FORM_CHECK_START";
 	public static final String FORM_CHECK_RESULT = "FORM_CHECK_RESULT";
 	public static final String GONE = "GONE";
+	/** Tin của người tập gửi kèm video ở ô nhập: chỉ lưu số video, không lưu tên file (design-nhan-bai-video-v1 §5). */
+	public static final String VIDEOS = "VIDEOS";
 
 	public static CardResponse guide(List<ExerciseCardResponse> exercises) {
-		return new CardResponse(EXERCISE_GUIDE, exercises, null, null, null);
+		return new CardResponse(EXERCISE_GUIDE, exercises, null, null, null, null);
 	}
 
 	public static CardResponse pick(List<ExercisePickResponse> picks) {
-		return new CardResponse(EXERCISE_PICK, null, picks, null, null);
+		return new CardResponse(EXERCISE_PICK, null, picks, null, null, null);
 	}
 
 	public static CardResponse start(FormCheckStartResponse formCheck) {
-		return new CardResponse(FORM_CHECK_START, null, null, formCheck, null);
+		return new CardResponse(FORM_CHECK_START, null, null, formCheck, null, null);
 	}
 
 	public static CardResponse result(ReviewResponse review) {
-		return new CardResponse(FORM_CHECK_RESULT, null, null, null, review);
+		return new CardResponse(FORM_CHECK_RESULT, null, null, null, review, null);
 	}
 
 	public static CardResponse gone() {
-		return new CardResponse(GONE, null, null, null, null);
+		return new CardResponse(GONE, null, null, null, null, null);
+	}
+
+	public static CardResponse videos(int count) {
+		return new CardResponse(VIDEOS, null, null, null, null, count);
 	}
 }

@@ -221,6 +221,75 @@ class ReviewControllerIntegrationTest extends PostgresIntegrationTest {
 		assertThat(body.threadId()).isEqualTo(thread);
 	}
 
+	// ── Gửi video ở ô nhập (design-nhan-bai-video-v1 §5) ──
+
+	@Test
+	void guiKhongKemBai_taoLanNhanBai_vaTinVideosKemChu() {
+		AuthedUser me = newAuthedUser(Role.USER);
+		UUID thread = thread(me.userId());
+
+		// Chữ gõ kèm đi trong thân multipart như web/mobile gửi, không trên URL.
+		var form = multipart(me.headers(), 2);
+		form.getBody().add("note", "nhận xét giúp tôi");
+		var body = rest.exchange("/api/v1/reviews?optIn=true&threadId=" + thread, HttpMethod.POST, form,
+				ReviewResponse.class).getBody();
+
+		assertThat(body.kind()).isEqualTo("DETECT");
+		assertThat(body.exerciseId()).isNull();
+		var msg = jdbc.queryForMap("SELECT role, content, cards::text AS cards FROM assistant_messages WHERE thread_id = ?",
+				thread);
+		assertThat(msg.get("role")).isEqualTo("USER");
+		assertThat(msg.get("content")).isEqualTo("nhận xét giúp tôi");
+		assertThat((String) msg.get("cards")).contains("\"kind\": \"VIDEOS\"").contains("\"count\": 2");
+	}
+
+	@Test
+	void guiKhongKemBai_threadMoi_taoThreadTieuDeTuChu() {
+		AuthedUser me = newAuthedUser(Role.USER);
+		UUID thread = UUID.randomUUID();
+
+		var resp = rest.exchange("/api/v1/reviews?optIn=true&threadId=" + thread, HttpMethod.POST,
+				multipart(me.headers(), 1), ReviewResponse.class);
+
+		assertThat(resp.getStatusCode()).isEqualTo(HttpStatus.ACCEPTED);
+		assertThat(jdbc.queryForObject("SELECT title FROM assistant_threads WHERE id = ? AND user_id = ?", String.class,
+				thread, me.userId())).isEqualTo("Gửi video chấm form");
+	}
+
+	@Test
+	void guiKhongKemBai_kemLanChamTruoc_400() {
+		AuthedUser me = newAuthedUser(Role.USER);
+		UUID parent = seedDoneReview(me.userId(), squatId(), 1);
+
+		var resp = rest.exchange("/api/v1/reviews?optIn=true&threadId=" + thread(me.userId()) + "&parentRequestId="
+				+ parent, HttpMethod.POST, multipart(me.headers(), 1), String.class);
+
+		assertThat(resp.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+	}
+
+	@Test
+	void guiCoBai_coThread_tinVideosKhongChu() {
+		AuthedUser me = newAuthedUser(Role.USER);
+		UUID thread = thread(me.userId());
+
+		var body = rest.exchange(url(squatId(), true) + "&threadId=" + thread, HttpMethod.POST,
+				multipart(me.headers(), 1), ReviewResponse.class).getBody();
+
+		assertThat(body.kind()).isEqualTo("GRADE");
+		assertThat(jdbc.queryForObject("SELECT content FROM assistant_messages WHERE thread_id = ? AND role = 'USER'",
+				String.class, thread)).isEmpty();
+	}
+
+	@Test
+	void guiKhongKemBai_threadNguoiKhac_404() {
+		UUID thread = thread(newAuthedUser(Role.USER).userId());
+
+		var resp = rest.exchange("/api/v1/reviews?optIn=true&threadId=" + thread, HttpMethod.POST,
+				multipart(newAuthedUser(Role.USER).headers(), 1), String.class);
+
+		assertThat(resp.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+	}
+
 	@Test
 	void guiThem_parentNguoiKhac_404() {
 		UUID parent = seedDoneReview(newAuthedUser(Role.USER).userId(), squatId(), 1);

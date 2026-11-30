@@ -21,7 +21,9 @@ public interface VideoReviewRequestRepository extends JpaRepository<VideoReviewR
 	List<VideoReviewRequest> findByThreadIdOrderByCreatedAtAsc(UUID threadId);
 
 	/** Lần chấm xong mới nhất của cuộc trò chuyện: có thì mở câu hỏi về form (SafetyGate). */
-	Optional<VideoReviewRequest> findFirstByThreadIdAndStatusOrderByFinishedAtDesc(UUID threadId, String status);
+	// kind GRADE: lần nhận bài (DETECT) không có mục chấm, lấy nó làm "lần chấm mới nhất" là che mất kết quả thật.
+	Optional<VideoReviewRequest> findFirstByThreadIdAndStatusAndKindOrderByFinishedAtDesc(
+			UUID threadId, String status, String kind);
 
 	@Query("select r from VideoReviewRequest r where r.status = 'PROCESSING' and r.startedAt < :before")
 	List<VideoReviewRequest> findStuck(Instant before);

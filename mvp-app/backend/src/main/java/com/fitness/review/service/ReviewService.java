@@ -3,7 +3,7 @@ package com.fitness.review.service;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fitness.assistant.repository.AssistantThreadRepository;
+import com.fitness.assistant.service.VideoMessageService;
 import com.fitness.content.entity.Exercise;
 import com.fitness.content.entity.FormCheck;
 import com.fitness.content.repository.ExerciseRepository;
@@ -45,6 +45,7 @@ public class ReviewService {
 
 	private static final Logger log = LoggerFactory.getLogger(ReviewService.class);
 	private static final int MAX_CLIPS = 3;
+	private static final int MAX_NOTE_CHARS = 2000;
 	// Nặng trước nhẹ sau: người dùng đọc lỗi trước, mục đạt cuối cùng.
 	private static final List<String> SEVERITY = List.of("FAIL", "WARN", "LOW_CONFIDENCE", "NOT_APPLICABLE", "PASS");
 	private static final Comparator<ReviewResponse.CheckResultResponse> CHECK_ORDER = Comparator
@@ -58,21 +59,22 @@ public class ReviewService {
 	private final ExerciseRepository exercises;
 	private final FormCheckRepository formChecks;
 	private final ClipStorage clipStorage;
-	private final AssistantThreadRepository threads;
+	private final VideoMessageService videoMessages;
 	private final ObjectMapper json;
 	private final int weeklyLimit;
 
 	public ReviewService(
 			VideoReviewRequestRepository requests, VideoClipRepository clips, ReviewResultRepository results,
 			ExerciseRepository exercises, FormCheckRepository formChecks, ClipStorage clipStorage,
-			AssistantThreadRepository threads, ObjectMapper json, @Value("${app.review-weekly-limit}") int weeklyLimit) {
+			VideoMessageService videoMessages, ObjectMapper json,
+			@Value("${app.review-weekly-limit}") int weeklyLimit) {
 		this.requests = requests;
 		this.clips = clips;
 		this.results = results;
 		this.exercises = exercises;
 		this.formChecks = formChecks;
 		this.clipStorage = clipStorage;
-		this.threads = threads;
+		this.videoMessages = videoMessages;
 		this.json = json;
 		this.weeklyLimit = weeklyLimit;
 	}
@@ -80,12 +82,15 @@ public class ReviewService {
 	/**
 	 * C4 — opt-in bắt buộc và tường minh: không có optIn=true thì không nhận
 	 * clip, chứ không mặc định đồng ý. Giới hạn lượt/tuần theo §6.2 (con số ở
-	 * config, Q8 của đặc tả còn treo). exerciseId bắt buộc: người tập chọn bài
-	 * trước khi quay (doc/design-cham-form-nguong-v1.md §5).
+	 * config, Q8 của đặc tả còn treo; lần nhận bài cũng tính vì cũng tốn analyzer).
+	 *
+	 * Không có exerciseId = video gửi ở ô nhập khi chưa biết bài: chỉ nhận nhóm động tác (DETECT), bắt buộc gắn cuộc
+	 * trò chuyện vì kết quả trả về thành tin nhắn (design-nhan-bai-video-v1 §5). Gửi trong cuộc trò chuyện thì lưu một
+	 * tin của người tập kèm chữ gõ và số video.
 	 */
 	@Transactional
-	public ReviewResponse create(
-			UUID userId, UUID exerciseId, boolean optIn, UUID threadId, UUID parentRequestId, List<MultipartFile> files) {
+	public ReviewResponse create(UUID userId, UUID exerciseId, boolean optIn, UUID threadId, UUID parentRequestId,
+			String note, List<MultipartFile> files) {
 		if (!optIn) {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cần đồng ý gửi clip lên để chấm (optIn)");
 		}
@@ -95,16 +100,28 @@ public class ReviewService {
 		if (files.size() > MAX_CLIPS) {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Tối đa " + MAX_CLIPS + " clip mỗi lần gửi");
 		}
-		if (exerciseId == null) {
+		boolean detect = exerciseId == null;
+		if (detect && threadId == null) {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cần chọn bài tập trước khi gửi");
 		}
-		Exercise exercise = exercises.findById(exerciseId)
-				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy bài tập"));
-		if (!exercise.isAnalyzable()) {
-			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Bài này chưa hỗ trợ chấm form");
+		if (detect && parentRequestId != null) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Gửi thêm video phải kèm bài của lần chấm trước");
 		}
-		if (threadId != null && threads.findByIdAndUserId(threadId, userId).isEmpty()) {
-			throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy cuộc trò chuyện");
+		String text = note == null ? "" : note.strip();
+		if (text.length() > MAX_NOTE_CHARS) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Chữ gửi kèm video quá dài");
+		}
+		Exercise exercise = null;
+		if (!detect) {
+			exercise = exercises.findById(exerciseId)
+					.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy bài tập"));
+			if (!exercise.isAnalyzable()) {
+				throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Bài này chưa hỗ trợ chấm form");
+			}
+		}
+		if (threadId != null) {
+			// Trước dòng yêu cầu chấm: khoá ngoại thread_id cần thread có trước. Cùng giao dịch, bị từ chối thì lùi theo.
+			videoMessages.record(userId, threadId, text, files.size());
 		}
 		if (parentRequestId != null) {
 			checkParent(userId, exerciseId, parentRequestId);
@@ -115,7 +132,8 @@ public class ReviewService {
 					HttpStatus.TOO_MANY_REQUESTS, "Đã dùng hết " + weeklyLimit + " lượt chấm trong 7 ngày qua");
 		}
 
-		VideoReviewRequest request = requests.save(new VideoReviewRequest(userId, exerciseId, threadId, parentRequestId));
+		VideoReviewRequest request = requests.save(detect ? VideoReviewRequest.detect(userId, threadId)
+				: new VideoReviewRequest(userId, exerciseId, threadId, parentRequestId));
 		List<String> storedKeys = new ArrayList<>();
 		deleteIfRolledBack(storedKeys);
 		for (int i = 0; i < files.size(); i++) {
@@ -189,6 +207,21 @@ public class ReviewService {
 				: exercises.findById(request.getExerciseId()).orElse(null));
 	}
 
+	/** Nhóm động tác analyzer nhận ra ở lần nhận bài (features.detected.family); null khi chưa nhận ra. */
+	public String detectedFamily(UUID userId, UUID id) {
+		String features = owned(userId, id).getFeatures();
+		if (features == null) {
+			return null;
+		}
+		try {
+			JsonNode family = json.readTree(features).path("detected").path("family");
+			return family.isTextual() ? family.asText() : null;
+		} catch (JsonProcessingException e) {
+			log.warn("features hỏng ở lần nhận bài {}", id, e);
+			return null;
+		}
+	}
+
 	private VideoReviewRequest owned(UUID userId, UUID id) {
 		return requests.findByIdAndUserId(id, userId)
 				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy yêu cầu chấm"));
@@ -242,7 +275,8 @@ public class ReviewService {
 					viewpointsByRequest.getOrDefault(request.getId(), List.of()),
 					checks, request.getThreadId(), request.getParentRequestId(), clipResults(request.getFeatures()),
 					request.getExerciseId() == null ? List.of()
-							: neededByExercise.getOrDefault(request.getExerciseId(), List.of()));
+							: neededByExercise.getOrDefault(request.getExerciseId(), List.of()),
+					request.getKind());
 		}).toList();
 	}
 

@@ -365,6 +365,84 @@ class FormCheckChatIntegrationTest extends PostgresIntegrationTest {
 		assertThat(other.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
 	}
 
+	// ── Nhận bài từ video (design-nhan-bai-video-v1 §4) ──
+
+	@Test
+	void nhanBai_nhomNhieuBai_theChonChiBaiCungNhom_khongGoiModel() {
+		AuthedUser me = newAuthedUser(Role.USER);
+		UUID t = thread(me.userId(), "t", "now()");
+
+		MessageResponse msg = comment(me.headers(), t, detect(me.userId(), t, "\"SQUAT\""));
+
+		assertThat(msg.text()).startsWith("Video giống bài squat. Bạn muốn chấm form bài nào?");
+		assertThat(msg.card().kind()).isEqualTo(CardResponse.EXERCISE_PICK);
+		assertThat(msg.card().picks()).extracting(p -> p.nameEn())
+				.containsExactlyInAnyOrder("Bodyweight Squat", "Barbell Back Squat");
+		verify(chatModel, never()).call(any(Prompt.class));
+	}
+
+	@Test
+	void nhanBai_nhomMotBai_hoiXacNhan_theHuongDan() {
+		AuthedUser me = newAuthedUser(Role.USER);
+		UUID t = thread(me.userId(), "t", "now()");
+
+		MessageResponse msg = comment(me.headers(), t, detect(me.userId(), t, "\"PUSHUP\""));
+
+		assertThat(msg.text()).startsWith("Video giống bài Push-up. Bạn muốn chấm form bài này phải không?");
+		assertThat(msg.card().kind()).isEqualTo(CardResponse.FORM_CHECK_START);
+		assertThat(msg.card().formCheck().nameEn()).isEqualTo("Push-up");
+		// Mở lại cuộc trò chuyện vẫn thấy đúng thẻ đó, không phải thẻ kết quả.
+		assertThat(detail(me.headers(), t).messages().get(0).card().kind()).isEqualTo(CardResponse.FORM_CHECK_START);
+	}
+
+	@Test
+	void nhanBai_khongNhanRa_moiGoTenBai_khongThe() {
+		AuthedUser me = newAuthedUser(Role.USER);
+		UUID t = thread(me.userId(), "t", "now()");
+
+		MessageResponse msg = comment(me.headers(), t, detect(me.userId(), t, "null"));
+
+		assertThat(msg.text()).isEqualTo(FormCheckCommentService.DETECT_UNKNOWN);
+		assertThat(msg.card()).isNull();
+	}
+
+	@Test
+	void nhanBai_dangCho_coKindDetect_tinVideosCoThe() {
+		AuthedUser me = newAuthedUser(Role.USER);
+		UUID t = thread(me.userId(), "t", "now()");
+		jdbc.update("INSERT INTO assistant_messages (user_id, thread_id, role, content, cards) "
+				+ "VALUES (?, ?, 'USER', '', '{\"kind\": \"VIDEOS\", \"count\": 2}'::jsonb)", me.userId(), t);
+		jdbc.update("INSERT INTO video_review_requests (user_id, kind, status, thread_id) VALUES (?, 'DETECT', "
+				+ "'PENDING', ?)", me.userId(), t);
+
+		ThreadDetailResponse d = detail(me.headers(), t);
+
+		assertThat(d.pendingReviews()).extracting(r -> r.kind()).containsExactly("DETECT");
+		assertThat(d.messages().get(0).card().kind()).isEqualTo(CardResponse.VIDEOS);
+		assertThat(d.messages().get(0).card().videoCount()).isEqualTo(2);
+	}
+
+	@Test
+	void nhanBai_xongSauLanCham_khongCheKetQuaCham() {
+		// code-reviewer 11-30 #1: lần nhận bài DONE mới hơn không có mục chấm, lấy nó làm "lần chấm mới nhất" thì câu
+		// hỏi về squat vừa chấm bị chặn như chưa chấm.
+		UUID me = newAuthedUser(Role.USER).userId();
+		UUID t = thread(me, "t", "now()");
+		review(me, t, "DONE", ONE_VALID_ONE_CUT);
+		jdbc.update("INSERT INTO video_review_requests (user_id, kind, status, thread_id, features, finished_at) "
+				+ "VALUES (?, 'DETECT', 'DONE', ?, '{\"detected\": {\"family\": null}}'::jsonb, now() + interval '1 minute')",
+				me, t);
+		stubModelReply("Bạn chưa ngồi đủ sâu, hãy hạ hông thấp hơn.");
+
+		assertThat(assistantService.ask(me, t, "Mình squat sai ở đâu?").blocked()).isFalse();
+	}
+
+	private UUID detect(UUID user, UUID thread, String familyJson) {
+		return jdbc.queryForObject("INSERT INTO video_review_requests (user_id, kind, status, thread_id, features, "
+				+ "finished_at) VALUES (?, 'DETECT', 'DONE', ?, ?::jsonb, now()) RETURNING id", UUID.class, user, thread,
+				"{\"detected\": {\"family\": " + familyJson + "}}");
+	}
+
 	// ── Dữ liệu ──
 
 	/** Clip 1 góc ngang hợp lệ, clip 2 mất chân; bài cần cả ngang và chính diện. */

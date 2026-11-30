@@ -24,7 +24,9 @@ public record ReviewResponse(
 		UUID threadId,
 		UUID parentRequestId,
 		List<ClipResultResponse> clips,
-		List<String> neededViews) {
+		List<String> neededViews,
+		// GRADE | DETECT (design-nhan-bai-video-v1): thẻ đang xử lý của lần nhận bài không có tên bài.
+		String kind) {
 
 	/**
 	 * Kết luận của analyzer cho từng video (design-cham-form-chat-v1 §5.2): hợp lệ, hoặc lý do và câu nhắc do code

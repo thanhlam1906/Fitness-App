@@ -1,4 +1,3 @@
-import { useState } from "react"
 import { CircleAlert, Video } from "lucide-react"
 import { Notice } from "@/components/StatusViews"
 import { Button } from "@/components/ui/button"
@@ -7,7 +6,6 @@ import { VerdictChip } from "@/features/review/components/VerdictChip"
 import { WrongFeedbackButton } from "@/features/feedback/components/WrongFeedbackButton"
 import { checkDetails, checkLabel } from "@/features/review/utils/reviewView"
 import type { Review } from "@/features/review/types"
-import { ClipUploader } from "@/features/assistant/components/ClipUploader"
 import { CARD_FRAME } from "@/features/assistant/components/cardFrame"
 import { resultView } from "@/features/assistant/utils/resultView"
 
@@ -16,8 +14,11 @@ import { resultView } from "@/features/assistant/utils/resultView"
  * góc ghi "Chưa chấm", video lỗi kèm lý do. Nhận xét của trợ lý nằm ở chữ của tin, bên dưới thẻ.
  * "Gửi thêm video" gắn lần chấm này làm lần trước: analyzer giữ video hợp lệ của nó rồi chấm gộp.
  */
-export function FormCheckResultCard({ threadId, review }: { threadId: string; review: Review }) {
-  const [more, setMore] = useState(false)
+/**
+ * onSendMore: mở ô chọn video của ô nhập. Chỉ thẻ đang là đích gộp của ô nhập (videoTarget) mới có, thẻ cũ hơn thì
+ * không: bấm ở thẻ cũ mà video lại gộp vào thẻ khác là sai lời nút.
+ */
+export function FormCheckResultCard({ review, onSendMore }: { review: Review; onSendMore?: () => void }) {
   const { badClips, canSendMore, overall, sendMoreLabel } = resultView(review)
 
   return (
@@ -71,15 +72,12 @@ export function FormCheckResultCard({ threadId, review }: { threadId: string; re
         </Notice>
       ))}
 
-      {canSendMore &&
-        (more ? (
-          <ClipUploader exerciseId={review.exerciseId!} threadId={threadId} parentRequestId={review.id} />
-        ) : (
-          <Button variant="secondary" className="mt-3 w-full gap-2" onClick={() => setMore(true)}>
-            <Video className="size-4" aria-hidden />
-            {sendMoreLabel}
-          </Button>
-        ))}
+      {canSendMore && onSendMore && (
+        <Button variant="secondary" className="mt-3 w-full gap-2" onClick={onSendMore}>
+          <Video className="size-4" aria-hidden />
+          {sendMoreLabel}
+        </Button>
+      )}
 
       {review.status === "DONE" && (
         <p className="mt-3 text-2xs leading-relaxed text-[var(--color-text-muted)]">

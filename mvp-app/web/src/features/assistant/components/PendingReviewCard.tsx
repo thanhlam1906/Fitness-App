@@ -20,8 +20,18 @@ export function PendingReviewCard({ threadId, review }: { threadId: string; revi
       <div className={`${CARD_FRAME} flex items-center gap-3`}>
         <IconCircle icon={TriangleAlert} tone="danger" className="size-10 [&>svg]:size-5" />
         <div className="min-w-0">
-          <b className="block text-title">Chấm không thành công</b>
-          {current.error && <p className="mt-0.5 text-meta text-[var(--color-text-muted)]">{current.error}</p>}
+          {current.kind === "DETECT" ? (
+            // Máy không chấm gì ở lần nhận bài: nói đúng việc hỏng và cách đi tiếp.
+            <>
+              <b className="block text-title">Chưa xem được video</b>
+              <p className="mt-0.5 text-meta text-[var(--color-text-muted)]">Bạn gõ tên bài muốn chấm, ví dụ "push-up".</p>
+            </>
+          ) : (
+            <>
+              <b className="block text-title">Chấm không thành công</b>
+              {current.error && <p className="mt-0.5 text-meta text-[var(--color-text-muted)]">{current.error}</p>}
+            </>
+          )}
         </div>
       </div>
     )
@@ -29,7 +39,10 @@ export function PendingReviewCard({ threadId, review }: { threadId: string; revi
 
   return (
     <div className={CARD_FRAME}>
-      <div className="text-title font-extrabold tracking-[-0.01em]">{current.exerciseName ?? "Chấm form"}</div>
+      {/* Lần nhận bài chưa có bài: máy đang xem video là bài gì (design-nhan-bai-video-v1). */}
+      <div className="text-title font-extrabold tracking-[-0.01em]">
+        {current.kind === "DETECT" ? "Video của bạn" : (current.exerciseName ?? "Chấm form")}
+      </div>
       {comment.isError ? (
         <>
           <IconText className="mt-2">{comment.error.message}</IconText>
@@ -39,7 +52,7 @@ export function PendingReviewCard({ threadId, review }: { threadId: string; revi
         </>
       ) : (
         // Chờ bằng hình, không bằng chữ: vạch quét như thẻ đang phân tích cũ, kèm vệt chỗ kết quả sắp hiện.
-        <div role="status" aria-label="Đang chấm">
+        <div role="status" aria-label={current.kind === "DETECT" ? "Đang xem video" : "Đang chấm"}>
           <div className="relative mt-2.5 h-24 overflow-hidden rounded-[var(--radius-md)] bg-[var(--color-surface-2)]">
             <span
               aria-hidden

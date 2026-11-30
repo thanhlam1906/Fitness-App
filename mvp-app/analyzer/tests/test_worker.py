@@ -106,7 +106,7 @@ def setup(root: Path, frames_by_name: dict, checks=(DEPTH, VALGUS), parent_featu
 
 def job(**overrides):
     return SimpleNamespace(**{"id": "r1", "exercise_id": "ex-squat", "attempts": 1, "features": None,
-                              "movement_family": None, "parent_request_id": None, **overrides})
+                              "movement_family": None, "parent_request_id": None, "kind": "GRADE", **overrides})
 
 
 def side():
@@ -325,6 +325,47 @@ def test_regrade_from_stored_features_needs_no_clips():
     again = FakeDb([])
     process(job(features=first.features), again, None, FakeReader({}), CFG)
     assert again.status == ("DONE",) and again.features is None   # không tính lại, không ghi đè
+
+
+# ── Nhận bài từ video gửi khi chưa biết bài (design-nhan-bai-video-v1 §5) ──
+
+def detect(frames_by_name):
+    return run(frames_by_name, kind="DETECT", exercise_id=None)
+
+
+def test_detect_squat_family_clips_deleted_no_grading():
+    db = detect({"a.mp4": side(), "b.mp4": front_valgus()})
+    assert db.features == {"detected": {"family": "SQUAT"}}
+    assert db.status == ("DONE",) and db.rows is None
+    assert db.deleted == {"c1", "c2"} and db.left_on_disk == []
+
+
+def test_detect_pushup_family():
+    assert detect({"p.mp4": clip(pushup_frame)}).features == {"detected": {"family": "PUSHUP"}}
+
+
+def test_detect_out_of_frame_or_unreadable_unknown():
+    db = detect({"cut.mp4": cut_feet(side()), "broken.mp4": []})
+    assert db.features == {"detected": {"family": None}} and db.status == ("DONE",)
+    assert db.left_on_disk == []
+
+
+def test_detect_one_bad_clip_does_not_hide_family():
+    # code-reviewer 11-30 #2: spec "mọi video tính được cùng một nhóm" — video cắt chân bỏ ra, hai video squat vẫn tính.
+    db = detect({"a.mp4": side(), "b.mp4": front_valgus(), "cut.mp4": cut_feet(side())})
+    assert db.features == {"detected": {"family": "SQUAT"}}
+
+
+def test_detect_different_families_unknown():
+    # Một video squat, một video chống đẩy: không đoán bài nào, hỏi tên bài.
+    assert detect({"s.mp4": side(), "p.mp4": clip(pushup_frame)}).features == {"detected": {"family": None}}
+
+
+def test_detect_rerun_from_stored_result_needs_no_clips():
+    db = FakeDb([])
+    process(job(kind="DETECT", exercise_id=None, features={"detected": {"family": "LUNGE"}}), db, None,
+            FakeReader({}), CFG)
+    assert db.status == ("DONE",) and db.features is None
 
 
 if __name__ == "__main__":

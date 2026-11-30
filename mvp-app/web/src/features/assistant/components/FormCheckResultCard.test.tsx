@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react"
-import { afterEach, describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 import type { CheckResult, Review } from "@/features/review/types"
 import { FormCheckResultCard } from "./FormCheckResultCard"
 
@@ -59,12 +59,13 @@ const review: Review = {
   neededViews: ["SAGITTAL", "FRONTAL"],
 }
 
-function renderCard(r: Review) {
+function renderCard(r: Review, onSendMore = vi.fn()) {
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <FormCheckResultCard threadId="t1" review={r} />
+      <FormCheckResultCard review={r} onSendMore={onSendMore} />
     </QueryClientProvider>,
   )
+  return onSendMore
 }
 
 describe("FormCheckResultCard", () => {
@@ -84,10 +85,19 @@ describe("FormCheckResultCard", () => {
     expect(screen.getByText(/Chưa thấy đủ người trong khung\./)).toBeInTheDocument()
   })
 
-  it("còn thiếu góc thì có Gửi thêm video, bấm mở phần chọn video", () => {
-    renderCard(review)
+  it("còn thiếu góc thì có Gửi thêm video, bấm mở ô chọn video của ô nhập", () => {
+    const onSendMore = renderCard(review)
     fireEvent.click(screen.getByRole("button", { name: "Gửi thêm video" }))
-    expect(screen.getByLabelText("Chọn video")).toBeInTheDocument()
+    expect(onSendMore).toHaveBeenCalledTimes(1)
+  })
+
+  it("thẻ không phải đích gộp của ô nhập thì không có Gửi thêm video (code-reviewer 11-30 #3)", () => {
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <FormCheckResultCard review={review} />
+      </QueryClientProvider>,
+    )
+    expect(screen.queryByRole("button", { name: "Gửi thêm video" })).not.toBeInTheDocument()
   })
 
   it("đủ góc, không video lỗi thì không có Gửi thêm video", () => {

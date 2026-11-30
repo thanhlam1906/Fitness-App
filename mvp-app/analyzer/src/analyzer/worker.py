@@ -27,6 +27,9 @@ ALL_CLIPS_INVALID = "ALL_CLIPS_INVALID"
 
 
 def process(job, db, storage, reader, cfg) -> None:
+    if job.kind == "DETECT":
+        _detect(job, db, storage, reader, cfg)
+        return
     features = job.features
     checks = db.load_form_checks(job.exercise_id) if job.exercise_id else []
     if features is None:
@@ -57,6 +60,31 @@ def process(job, db, storage, reader, cfg) -> None:
     db.save_results(job.id, rows)
     db.mark_done(job.id)
     log.info("Chấm xong %s: %s", job.id, ", ".join(f"{r['name_vi']}={r['verdict']}" for r in rows))
+
+
+def _detect(job, db, storage, reader, cfg) -> None:
+    """Video gửi khi chưa biết bài: chỉ nhận nhóm động tác, không chấm (design-nhan-bai-video-v1 §5). Backend dựng câu
+    hỏi lại bài từ nhóm này. Mọi video tính được cùng một nhóm mới lấy, còn lại null để hỏi tên bài. Video không tính
+    được (mờ, thiếu người) bỏ ra: một video hỏng không che hai video rõ."""
+    if job.features is None:
+        families = {f for c in db.load_clips(job.id) if (f := _family(storage.path_of(c.storage_key), reader, cfg))}
+        db.save_features(job.id, {"detected": {"family": families.pop() if len(families) == 1 else None}})
+    delete_clips(db, storage, job.id)
+    db.mark_done(job.id)
+
+
+def _family(path, reader, cfg) -> str | None:
+    """Nhóm động tác của một video (SQUAT | PUSHUP | LUNGE), None khi không đọc được, thiếu người hay không đủ tin."""
+    try:
+        frames, total = reader.read(path, cfg.max_frames)
+    except PoseError:
+        return None
+    if v.in_frame_ratio(frames, total, cfg.min_visibility) < v.MIN_IN_FRAME_RATIO:
+        return None
+    rec = recognize(frames, [frame_metrics(f) for f in frames])
+    if rec.confidence < v.WRONG_MOVEMENT_MIN_CONFIDENCE:
+        return None
+    return next((family for family, label in v.FAMILY_LABEL.items() if label == rec.label), None)
 
 
 def delete_clips(db, storage, request_id: str) -> None:

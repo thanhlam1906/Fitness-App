@@ -19,8 +19,15 @@ export function PendingReviewCard({ threadId, review }: { threadId: string; revi
       <View className="flex-row items-center gap-3 rounded-lg border border-border bg-surface p-3.5">
         <IconCircle icon={TriangleAlert} tone="danger" size={40} iconSize={20} />
         <View className="flex-1">
-          <Text className="text-[15px] font-bold text-text">Chấm không thành công</Text>
-          {current.error && <Text className="mt-0.5 text-[13px] text-text-muted">{current.error}</Text>}
+          {/* Máy không chấm gì ở lần nhận bài: nói đúng việc hỏng và cách đi tiếp. */}
+          <Text className="text-[15px] font-bold text-text">
+            {current.kind === "DETECT" ? "Chưa xem được video" : "Chấm không thành công"}
+          </Text>
+          {current.kind === "DETECT" ? (
+            <Text className="mt-0.5 text-[13px] text-text-muted">Bạn gõ tên bài muốn chấm, ví dụ "push-up".</Text>
+          ) : (
+            current.error && <Text className="mt-0.5 text-[13px] text-text-muted">{current.error}</Text>
+          )}
         </View>
       </View>
     )
@@ -28,7 +35,10 @@ export function PendingReviewCard({ threadId, review }: { threadId: string; revi
 
   return (
     <View className="rounded-lg border border-border bg-surface px-3.5 pb-3.5 pt-3">
-      <Text className="text-base font-extrabold text-text">{current.exerciseName ?? "Chấm form"}</Text>
+      {/* Lần nhận bài chưa có bài: máy đang xem video là bài gì (design-nhan-bai-video-v1). */}
+      <Text className="text-base font-extrabold text-text">
+        {current.kind === "DETECT" ? "Video của bạn" : (current.exerciseName ?? "Chấm form")}
+      </Text>
       {comment.isError ? (
         <>
           <IconText className="mt-2">{comment.error.message}</IconText>
@@ -38,7 +48,7 @@ export function PendingReviewCard({ threadId, review }: { threadId: string; revi
         </>
       ) : (
         // Chờ bằng hình, không bằng chữ: khung xám có vệt sáng lướt ở chỗ kết quả sắp hiện.
-        <View accessible accessibilityLabel="Đang chấm">
+        <View accessible accessibilityLabel={current.kind === "DETECT" ? "Đang xem video" : "Đang chấm"}>
           <Skeleton className="mt-2.5 h-24 rounded-md" />
           <View className="mt-2.5 flex-row gap-2">
             <Skeleton className="h-3 w-[55%]" />

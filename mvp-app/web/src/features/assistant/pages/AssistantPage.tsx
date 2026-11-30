@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
 import { useMutationState } from "@tanstack/react-query"
-import { ArrowRight, BookOpen, CalendarDays, ChevronRight, Menu, SquarePen, TrendingUp } from "lucide-react"
+import { BookOpen, CalendarDays, ChevronRight, Menu, SquarePen, TrendingUp, Video } from "lucide-react"
 import { ApiError } from "@/api/client"
 import { AssistantMark } from "@/components/AssistantMark"
 import { Sheet } from "@/components/ui/sheet"
@@ -10,6 +10,8 @@ import { cn } from "@/lib/cn"
 import { getCurrentThread, setCurrentThread, subscribe } from "@/features/assistant/utils/currentThread"
 import { ASK_KEY, useAssistant, type AskVariables } from "@/features/assistant/api/useAssistant"
 import { useThread } from "@/features/assistant/api/useThreads"
+import { Composer } from "@/features/assistant/components/Composer"
+import { videoTarget } from "@/features/assistant/utils/videoTarget"
 import { ExerciseCards } from "@/features/assistant/components/ExerciseCards"
 import { ExercisePickCard } from "@/features/assistant/components/ExercisePickCard"
 import { FormCheckResultCard } from "@/features/assistant/components/FormCheckResultCard"
@@ -45,7 +47,8 @@ export function AssistantPage() {
   const currentId = useSyncExternalStore(subscribe, getCurrentThread)
   const thread = useThread(currentId)
   const [listOpen, setListOpen] = useState(false)
-  const [input, setInput] = useState("")
+  const fileRef = useRef<HTMLInputElement>(null)
+  const pickVideos = () => fileRef.current?.click()
   const ask = useAssistant()
   // Đọc theo mutationKey, không theo ask.isPending: rời trang rồi quay lại lúc câu hỏi cũ chưa có trả lời vẫn thấy
   // đúng là đang chờ (code-reviewer 09-29 #2).
@@ -59,6 +62,8 @@ export function AssistantPage() {
   const messages = thread.data?.messages ?? []
   const pendingReviews = thread.data?.pendingReviews ?? []
   const empty = !currentId && waiting.length === 0 && !failed
+  // Lần chấm mà video gửi ở ô nhập sẽ gộp vào: chỉ thẻ kết quả đó có nút "Gửi thêm video".
+  const mergeInto = videoTarget(messages, pendingReviews)?.parentRequestId
   const bottomRef = useRef<HTMLDivElement>(null)
 
   // Cuộc đang mở đã bị xoá ở tab hay máy khác: về cuộc mới thay vì đứng ở lỗi.
@@ -70,11 +75,8 @@ export function AssistantPage() {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" })
   }, [messages.length, pendingReviews.length, waiting.length])
 
-  function send(text: string) {
-    const question = text.trim()
+  function send(question: string) {
     if (!question || pending) return
-    // Bấm câu mẫu thì giữ nguyên chữ người dùng đang gõ dở.
-    if (text === input) setInput("")
     ask.mutate({ question, threadId: currentId })
   }
 
@@ -144,7 +146,9 @@ export function AssistantPage() {
             <ErrorRow text={thread.error.message} />
           )}
           {currentId &&
-            messages.map((m) => <MessageRow key={m.id} message={m} threadId={currentId} />)}
+            messages.map((m) => (
+              <MessageRow key={m.id} message={m} threadId={currentId} onPickVideos={pickVideos} mergeInto={mergeInto} />
+            ))}
           {currentId &&
             pendingReviews.map((r) => (
               <BotRow key={r.id}>
@@ -178,31 +182,15 @@ export function AssistantPage() {
         </div>
       )}
 
-      <div className="mt-3 flex items-center gap-2 rounded-full border border-[var(--color-border)] bg-[var(--color-surface)] py-1.5 pr-1.5 pl-4 focus-within:border-[var(--color-accent)]">
-        {/* text-base (16px) như Input: nhỏ hơn thì iOS Safari phóng to trang khi bàn phím bật. */}
-        <input
-          aria-label="Câu hỏi"
-          placeholder="Hỏi trợ lý…"
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") send(input)
-          }}
-          className="h-9 min-w-0 flex-1 bg-transparent text-base text-[var(--color-text)] outline-none placeholder:text-[var(--color-text-muted)]"
-        />
-        <button
-          type="button"
-          onClick={() => send(input)}
-          disabled={!input.trim() || pending}
-          aria-label="Gửi"
-          className={cn(
-            "grid size-9.5 shrink-0 place-items-center rounded-full bg-[var(--color-accent)] text-[var(--color-accent-fg)] disabled:opacity-40",
-            FOCUS,
-          )}
-        >
-          <ArrowRight className="size-4" strokeWidth={2.4} aria-hidden />
-        </button>
-      </div>
+      <Composer
+        currentId={currentId}
+        messages={messages}
+        pendingReviews={pendingReviews}
+        asking={pending}
+        ready={!currentId || thread.isSuccess}
+        onAsk={send}
+        fileRef={fileRef}
+      />
       <p className="mt-2 text-center text-2xs text-[var(--color-text-muted)]">
         Không thay được bác sĩ hay huấn luyện viên.
       </p>
@@ -210,10 +198,16 @@ export function AssistantPage() {
   )
 }
 
-function UserBubble({ text }: { text: string }) {
+function UserBubble({ text, videoCount }: { text: string; videoCount?: number | null }) {
   return (
     <div className="max-w-[80%] self-end rounded-[18px] rounded-br-md bg-[var(--color-surface-2)] px-3.5 py-2.5 text-title leading-relaxed">
-      <p className="whitespace-pre-wrap">{text}</p>
+      {!!videoCount && (
+        <span className={cn("num inline-flex items-center gap-1.5 rounded-full bg-[var(--color-border)] py-1 pr-2.5 pl-2 text-meta font-bold", text && "mb-1.5")}>
+          <Video className="size-3.5" aria-hidden />
+          {videoCount} video
+        </span>
+      )}
+      {text && <p className="whitespace-pre-wrap">{text}</p>}
     </div>
   )
 }
@@ -236,14 +230,26 @@ function ErrorRow({ text }: { text: string }) {
   )
 }
 
-function MessageRow({ message, threadId }: { message: Message; threadId: string }) {
-  if (message.role === "USER") return <UserBubble text={message.text} />
+function MessageRow({
+  message,
+  threadId,
+  onPickVideos,
+  mergeInto,
+}: {
+  message: Message
+  threadId: string
+  onPickVideos: () => void
+  mergeInto: string | undefined
+}) {
+  if (message.role === "USER") return <UserBubble text={message.text} videoCount={message.card?.videoCount} />
   const card = message.card
   // Thẻ kết quả đứng trước chữ: chữ là nhận xét và câu nhắc nói về chính thẻ đó (mockup khung 3).
   const result = card?.kind === "FORM_CHECK_RESULT" && card.review ? card.review : null
   return (
     <BotRow>
-      {result && <FormCheckResultCard threadId={threadId} review={result} />}
+      {result && (
+        <FormCheckResultCard review={result} onSendMore={result.id === mergeInto ? onPickVideos : undefined} />
+      )}
       {message.text && <p className={cn("whitespace-pre-wrap", result && "mt-2.5")}>{message.text}</p>}
       {card && !result && <CardView card={card} threadId={threadId} />}
       {message.sourceTitles.length > 0 && (
@@ -274,7 +280,7 @@ function CardView({ card, threadId }: { card: Card; threadId: string }) {
     case "EXERCISE_PICK":
       return <ExercisePickCard threadId={threadId} picks={card.picks ?? []} />
     case "FORM_CHECK_START":
-      return card.formCheck && <FormCheckStartCard threadId={threadId} formCheck={card.formCheck} />
+      return card.formCheck && <FormCheckStartCard formCheck={card.formCheck} />
     default:
       return <p className="mt-2 text-meta text-[var(--color-text-muted)]">Bài hoặc lần chấm của thẻ này không còn.</p>
   }

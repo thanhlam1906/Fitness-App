@@ -174,7 +174,7 @@ public class AssistantService {
 
 		// Cuộc trò chuyện đã có kết quả chấm form thì câu hỏi về form có căn cứ (video đã chấm), mở mẫu chặn
 		// "đánh giá form bằng chữ" và đưa kết quả vào prompt (design-cham-form-chat-v1 §5.4).
-		String formFacts = reviewRequests.findFirstByThreadIdAndStatusOrderByFinishedAtDesc(threadId, "DONE")
+		String formFacts = reviewRequests.findFirstByThreadIdAndStatusAndKindOrderByFinishedAtDesc(threadId, "DONE", "GRADE")
 				.map(r -> formFactsText(userId, r.getId())).orElse(null);
 		if (safetyGate.isBlocked(question, formFacts != null)) {
 			return persistAndReturn(userId, threadId, SafetyGate.REFUSAL_MESSAGE, true, "D_BLOCKED", List.of(),
@@ -215,8 +215,9 @@ public class AssistantService {
 	}
 
 	private static List<Message> toPromptMessages(List<AssistantMessage> history) {
+		// Tin gửi video không kèm chữ có nội dung rỗng (design-nhan-bai-video-v1): model vẫn cần biết lượt đó là gửi video.
 		return history.stream().<Message>map(m -> "USER".equals(m.getRole())
-				? new UserMessage(m.getContent())
+				? new UserMessage(m.getContent().isBlank() ? "(Gửi video chấm form)" : m.getContent())
 				: new org.springframework.ai.chat.messages.AssistantMessage(m.getContent())).toList();
 	}
 

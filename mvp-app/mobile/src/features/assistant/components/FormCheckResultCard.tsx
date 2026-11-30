@@ -1,4 +1,3 @@
-import { useState } from "react"
 import { Text, View } from "react-native"
 import { CircleAlert } from "lucide-react-native"
 import { resultView } from "@/features/assistant/utils/resultView"
@@ -7,7 +6,6 @@ import { checkDetails, checkLabel } from "@/features/review/utils/reviewView"
 import { cn } from "@/lib/cn"
 import { Notice } from "~/components/StatusViews"
 import { Button } from "~/components/ui/Button"
-import { ClipPicker } from "~/features/assistant/components/ClipPicker"
 import { WrongFeedbackButton } from "~/features/feedback/components/WrongFeedbackButton"
 import { VerdictChip } from "~/features/review/components/VerdictChip"
 
@@ -15,8 +13,11 @@ import { VerdictChip } from "~/features/review/components/VerdictChip"
  * Thẻ kết quả chấm form, bản mobile của FormCheckResultCard web: code dựng toàn bộ từ kết quả analyzer, nhận xét của
  * trợ lý ở chữ của tin bên dưới. "Gửi thêm video" gắn lần chấm này làm lần trước để chấm gộp.
  */
-export function FormCheckResultCard({ threadId, review }: { threadId: string; review: Review }) {
-  const [more, setMore] = useState(false)
+/**
+ * onSendMore: mở lựa chọn quay hay chọn video của ô nhập. Chỉ thẻ đang là đích gộp của ô nhập (videoTarget) mới có,
+ * thẻ cũ hơn thì không: bấm ở thẻ cũ mà video lại gộp vào thẻ khác là sai lời nút.
+ */
+export function FormCheckResultCard({ review, onSendMore }: { review: Review; onSendMore?: () => void }) {
   const { badClips, canSendMore, overall, sendMoreLabel } = resultView(review)
 
   return (
@@ -60,14 +61,11 @@ export function FormCheckResultCard({ threadId, review }: { threadId: string; re
         </Notice>
       ))}
 
-      {canSendMore &&
-        (more ? (
-          <ClipPicker exerciseId={review.exerciseId!} threadId={threadId} parentRequestId={review.id} />
-        ) : (
-          <Button variant="secondary" size="sm" className="mt-3" onPress={() => setMore(true)}>
-            {sendMoreLabel}
-          </Button>
-        ))}
+      {canSendMore && onSendMore && (
+        <Button variant="secondary" size="sm" className="mt-3" onPress={onSendMore}>
+          {sendMoreLabel}
+        </Button>
+      )}
 
       {review.status === "DONE" && (
         <Text className="mt-3 text-[11px] leading-4 text-text-muted">

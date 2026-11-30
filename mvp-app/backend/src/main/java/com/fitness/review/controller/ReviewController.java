@@ -40,8 +40,9 @@ public class ReviewController {
 			@RequestParam(defaultValue = "false") boolean optIn,
 			@RequestParam(required = false) UUID threadId,
 			@RequestParam(required = false) UUID parentRequestId,
+			@RequestParam(required = false) String note,
 			@RequestPart("clips") List<MultipartFile> files) {
-		return reviewService.create(currentUser.id(), exerciseId, optIn, threadId, parentRequestId, files);
+		return reviewService.create(currentUser.id(), exerciseId, optIn, threadId, parentRequestId, note, files);
 	}
 
 	@GetMapping

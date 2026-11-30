@@ -14,6 +14,9 @@ public interface ExerciseRepository extends JpaRepository<Exercise, UUID> {
 
 	Optional<Exercise> findBySlug(String slug);
 
+	/** Bài chấm được (như CardService.gradable) của một nhóm động tác: thẻ sau khi nhận bài từ video. */
+	List<Exercise> findByMovementFamilyAndActiveTrueAndAnalyzableTrueOrderByNameEn(String movementFamily);
+
 	/**
 	 * Tra bài cho trợ lý: bài đang bật và bài chưa duyệt, KHÔNG bài đã xoá (design-thu-vien-bai-v1 §4.2).
 	 * Khớp đúng tên đi đường riêng (so chuỗi) vì pg_trgm có thể không tách được chữ có dấu, nên độ gần của

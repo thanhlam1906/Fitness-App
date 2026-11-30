@@ -416,7 +416,8 @@ public class AssistantTools {
 		}
 		UUID finalId = id;
 		boolean inThread = id != null && threadId != null && reviewRequests.findByIdAndUserId(id, userId)
-				.filter(r -> threadId.equals(r.getThreadId()) && "DONE".equals(r.getStatus())).isPresent();
+				.filter(r -> threadId.equals(r.getThreadId()) && "DONE".equals(r.getStatus()) && "GRADE".equals(r.getKind()))
+				.isPresent();
 		if (!inThread) {
 			FormCheckResult empty = new FormCheckResult(null, List.of(),
 					"Không có lần chấm xong nào với id này trong cuộc trò chuyện.");

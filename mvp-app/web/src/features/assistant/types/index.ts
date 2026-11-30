@@ -24,13 +24,17 @@ export type FormCheckStart = {
   filmingGuide: string | null
 }
 
-/** Khớp CardResponse (backend): kind quyết trường nào có giá trị. GONE = bài hay lần chấm của thẻ không còn. */
+/**
+ * Khớp CardResponse (backend): kind quyết trường nào có giá trị. GONE = bài hay lần chấm của thẻ không còn. VIDEOS =
+ * tin của người tập gửi kèm video ở ô nhập, chỉ có số video.
+ */
 export type Card = {
-  kind: "EXERCISE_GUIDE" | "EXERCISE_PICK" | "FORM_CHECK_START" | "FORM_CHECK_RESULT" | "GONE"
+  kind: "EXERCISE_GUIDE" | "EXERCISE_PICK" | "FORM_CHECK_START" | "FORM_CHECK_RESULT" | "GONE" | "VIDEOS"
   exercises: ExerciseCard[] | null
   picks: ExercisePick[] | null
   formCheck: FormCheckStart | null
   review: Review | null
+  videoCount?: number | null
 }
 
 // Khớp AssistantController.AskResponse (backend). Không SSE, trả một lần.
