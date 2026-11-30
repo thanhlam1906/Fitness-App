@@ -2,6 +2,7 @@ package com.fitness.assistant.service;
 
 import com.fitness.assistant.dto.AskRequest;
 import com.fitness.assistant.dto.AskResponse;
+import com.fitness.assistant.dto.CardResponse;
 import com.fitness.assistant.dto.ExerciseCardResponse;
 import com.fitness.assistant.entity.AssistantMessage;
 import com.fitness.assistant.entity.AssistantThread;
@@ -12,6 +13,8 @@ import com.fitness.assistant.service.retrieval.HybridRetriever;
 import com.fitness.assistant.service.tools.AssistantTools;
 import com.fitness.assistant.service.tools.ToolCallLog;
 import com.fitness.common.RateLimits;
+import com.fitness.review.repository.VideoReviewRequestRepository;
+import com.fitness.review.service.ReviewService;
 import io.github.resilience4j.bulkhead.Bulkhead;
 import io.github.resilience4j.bulkhead.BulkheadFullException;
 import io.github.resilience4j.bulkhead.BulkheadRegistry;
@@ -56,8 +59,12 @@ public class AssistantService {
 
 			Quy tắc bắt buộc, không được vi phạm:
 			- Không chẩn đoán chấn thương/bệnh, không tư vấn liều thuốc hay thực phẩm chức năng,
-			  không đánh giá form/kỹ thuật chỉ qua mô tả bằng chữ, không tư vấn cho thai kỳ hay bệnh nền.
-			  Những câu hỏi này phải hướng người dùng tới chuyên gia y tế hoặc mục "Chấm form" (gửi clip).
+			  không tư vấn cho thai kỳ hay bệnh nền: hướng người dùng tới chuyên gia y tế.
+			- Không đánh giá form/kỹ thuật qua mô tả bằng chữ. Người dùng muốn chấm form một bài: gọi
+			  findGradableExercise với tên bài. Không nói tên bài thì hỏi lại muốn chấm bài nào, không đoán.
+			  Câu có tên bài mà không rõ muốn chấm form hay hỏi cách tập thì hỏi lại.
+			- Chỉ nói về form dựa trên "Kết quả chấm form" do hệ thống đưa vào hoặc tool getFormCheckResult trả.
+			  Không nói về mục không có trong kết quả, góc quay chưa gửi hay video chưa chấm được.
 			- Câu hỏi về lịch tập, tải, hay tiến bộ CỦA NGƯỜI DÙNG ĐANG HỎI: PHẢI gọi tool tương ứng để
 			  lấy số liệu thật, không tự đoán hay suy luận số.
 			- Người dùng hỏi cách tập, hướng dẫn, kỹ thuật MỘT bài cụ thể: PHẢI gọi findExerciseGuide. Có kết quả
@@ -88,6 +95,10 @@ public class AssistantService {
 	private final NumberGuard numberGuard;
 	private final AssistantMessageRepository messages;
 	private final AssistantThreadRepository threads;
+	private final CardService cards;
+	private final FormCheckFacts formCheckFacts;
+	private final ReviewService reviews;
+	private final VideoReviewRequestRepository reviewRequests;
 	private final RateLimits rateLimits;
 	private final Bulkhead bulkhead;
 	private final CircuitBreaker openAi;
@@ -96,7 +107,8 @@ public class AssistantService {
 			ChatClient.Builder chatClientBuilder, SafetyGate safetyGate, HybridRetriever retriever,
 			AssistantTools assistantTools, ToolCallLog toolCallLog, NumberGuard numberGuard,
 			AssistantMessageRepository messages, AssistantThreadRepository threads, RateLimits rateLimits,
-			BulkheadRegistry bulkheads, CircuitBreakerRegistry circuitBreakers) {
+			BulkheadRegistry bulkheads, CircuitBreakerRegistry circuitBreakers, CardService cards,
+			FormCheckFacts formCheckFacts, ReviewService reviews, VideoReviewRequestRepository reviewRequests) {
 		this.chatClient = chatClientBuilder.defaultSystem(SYSTEM_PROMPT).defaultTools(assistantTools).build();
 		this.safetyGate = safetyGate;
 		this.retriever = retriever;
@@ -104,6 +116,10 @@ public class AssistantService {
 		this.numberGuard = numberGuard;
 		this.messages = messages;
 		this.threads = threads;
+		this.cards = cards;
+		this.formCheckFacts = formCheckFacts;
+		this.reviews = reviews;
+		this.reviewRequests = reviewRequests;
 		this.rateLimits = rateLimits;
 		this.bulkhead = bulkheads.bulkhead("assistant");
 		this.openAi = circuitBreakers.circuitBreaker("openai");
@@ -112,7 +128,7 @@ public class AssistantService {
 	/** messageId: dòng ASSISTANT đã lưu — web gắn nút "cái này sai" vào đúng câu trả lời này. */
 	public record Answer(
 			UUID messageId, String text, boolean blocked, List<String> sourceTitles, List<String> toolsCalled,
-			String guardResult, List<ExerciseCardResponse> exercises) {
+			String guardResult, List<ExerciseCardResponse> exercises, CardResponse card) {
 	}
 
 	/** Chưa có threadId = cuộc trò chuyện mới; web gửi lại threadId cũ để nối tiếp. */
@@ -123,7 +139,7 @@ public class AssistantService {
 		Answer answer = ask(userId, threadId, request.question());
 		return new AskResponse(
 				answer.messageId(), answer.text(), answer.blocked(), threadId, answer.sourceTitles(), answer.toolsCalled(),
-				answer.guardResult(), answer.exercises());
+				answer.guardResult(), answer.exercises(), answer.card());
 	}
 
 	/**
@@ -151,14 +167,18 @@ public class AssistantService {
 		ensureThread(userId, threadId, question);
 		messages.save(new AssistantMessage(userId, threadId, "USER", question));
 
-		if (safetyGate.isBlocked(question)) {
+		// Cuộc trò chuyện đã có kết quả chấm form thì câu hỏi về form có căn cứ (video đã chấm), mở mẫu chặn
+		// "đánh giá form bằng chữ" và đưa kết quả vào prompt (design-cham-form-chat-v1 §5.4).
+		String formFacts = reviewRequests.findFirstByThreadIdAndStatusOrderByFinishedAtDesc(threadId, "DONE")
+				.map(r -> formFactsText(userId, r.getId())).orElse(null);
+		if (safetyGate.isBlocked(question, formFacts != null)) {
 			return persistAndReturn(userId, threadId, SafetyGate.REFUSAL_MESSAGE, true, "D_BLOCKED", List.of(),
-					List.of(), List.of(), "BLOCKED_D", List.of());
+					List.of(), List.of(), "BLOCKED_D", List.of(), null);
 		}
 
 		try {
 			// Bulkhead: OpenAI treo thì chỉ tối đa 20 luồng kẹt ở đây, phần còn lại của app vẫn có luồng.
-			return bulkhead.executeSupplier(() -> answerWithModel(userId, threadId, question));
+			return bulkhead.executeSupplier(() -> answerWithModel(userId, threadId, question, formFacts));
 		} catch (BulkheadFullException | CallNotPermittedException | TransientAiException | ResourceAccessException e) {
 			// Lỗi tạm (đã thử lại) hoặc đang tự bảo vệ. Lỗi 4xx (sai key, hết quota) KHÔNG bắt: lỗi cấu hình phải lộ ra.
 			log.warn("Trợ lý không gọi được OpenAI: {}", e.toString());
@@ -166,8 +186,9 @@ public class AssistantService {
 		}
 	}
 
-	private Answer answerWithModel(UUID userId, UUID threadId, String question) {
+	private Answer answerWithModel(UUID userId, UUID threadId, String question, String formFacts) {
 		toolCallLog.clear();
+		toolCallLog.setThreadId(threadId);
 		try {
 			List<FtsRetriever.Chunk> chunks = retriever.search(question, 5);
 			String knowledgeContext = chunks.stream()
@@ -181,7 +202,9 @@ public class AssistantService {
 			// suy diễn). Phải nói RÕ trong chính message này, không dựa vào system
 			// prompt chung chung — model nhỏ theo tín hiệu gần hơn tín hiệu xa.
 			String todayLine = dateAnchors(LocalDate.now());
-			String userPrompt = question + "\n" + todayLine + (knowledgeContext.isBlank()
+			String formBlock = formFacts == null ? "" : "\n\n---\nKết quả chấm form mới nhất trong cuộc trò chuyện "
+					+ "(code đo, chỉ nói dựa trên đây, không thêm mục khác):\n" + formFacts;
+			String userPrompt = question + "\n" + todayLine + formBlock + (knowledgeContext.isBlank()
 					? "\n\n---\n(Đã tìm trong kho tài liệu nhưng KHÔNG có mục nào liên quan đến câu "
 							+ "hỏi này. Nếu đây là câu hỏi kiến thức chung — không phải hỏi lịch/tải/tiến bộ của "
 							+ "người dùng, hay hỏi cách tập một bài — bắt buộc trả lời đúng dạng \"Không có thông "
@@ -197,6 +220,15 @@ public class AssistantService {
 
 			// Lấy trước finally: clear() ở đó xoá luôn thẻ.
 			List<ExerciseCardResponse> cards = toolCallLog.exerciseCards();
+			CardResponse formCard = toolCallLog.card();
+			if (formCard != null) {
+				// Thẻ chấm form: câu chữ do code viết, model không có gì để nói thêm về form (§5.1).
+				String text = CardResponse.FORM_CHECK_START.equals(formCard.kind())
+						? "Quay và gửi video bài " + formCard.formCheck().nameEn() + " theo hướng dẫn trong thẻ bên dưới."
+						: "Có vài bài gần tên bạn nói. Bạn chọn bài muốn chấm form.";
+				return persistAndReturn(userId, threadId, text, false, "B", List.of(), List.of(),
+						toolCallLog.toolNames(), "OK", List.of(), formCard);
+			}
 			// Trước NumberGuard: câu dài kèm một số bịa mà qua guard trước thì rơi vào câu dự phòng và mất thẻ,
 			// trong khi chỉ cần thay bằng câu mẫu của code.
 			String cardAnswer = answerWithCards(answer, cards);
@@ -212,7 +244,8 @@ public class AssistantService {
 			// lọt chỉ vì tháng trước có ngày 30.
 			List<String> toolsCalled = toolCallLog.toolNames();
 			String groundingContext = knowledgeContext + "\n" + toolCallLog.contextText() + "\n" + question
-					+ (toolsCalled.contains("getSchedule") ? "\n" + todayLine : "");
+					+ (toolsCalled.contains("getSchedule") ? "\n" + todayLine : "")
+					+ (formFacts == null ? "" : "\n" + formFacts);
 			// Chỉ riêng cụm "<số thẻ> bài" do code đếm (câu mẫu, design thu-vien-bai §7.3) được bỏ khỏi phép
 			// kiểm. Thêm số thẻ vào căn cứ thì mọi con số trùng nó, như "nên tập 3 hiệp", cũng lọt.
 			boolean grounded = numberGuard.isGrounded(withoutCardCount(answer, cards), groundingContext);
@@ -223,17 +256,25 @@ public class AssistantService {
 				// Câu dự phòng không dựa vào tài liệu nào (thay hẳn câu trả lời của model) — kèm
 				// "Nguồn" ở đây cũng là bịa nguồn, dù intent vẫn ghi log đúng là A.
 				return persistAndReturn(userId, threadId, FALLBACK_UNGROUNDED, false, classification.intent(),
-						List.of(), List.of(), toolsCalled, "NUMBERS_UNGROUNDED", List.of());
+						List.of(), List.of(), toolsCalled, "NUMBERS_UNGROUNDED", List.of(), null);
 			}
 			// Câu trả lời có thẻ không kèm "Nguồn": classify không tự bỏ nguồn khi có gọi tool, và nội dung
 			// thẻ đến từ DB chứ không từ tài liệu — gắn nguồn tài liệu vào đó là bịa nguồn.
 			boolean hasCards = !cards.isEmpty();
 			return persistAndReturn(userId, threadId, answer, false, classification.intent(),
 					hasCards ? List.of() : classification.sourceTitles(),
-					hasCards ? List.of() : classification.citedChunkIds(), toolsCalled, "OK", cards);
+					hasCards ? List.of() : classification.citedChunkIds(), toolsCalled, "OK", cards,
+					hasCards ? CardResponse.guide(cards) : null);
 		} finally {
 			toolCallLog.clear();
 		}
+	}
+
+	/** Kết quả chấm của lần DONE mới nhất trong thread, dạng chữ cho prompt và căn cứ NumberGuard. */
+	private String formFactsText(UUID userId, UUID requestId) {
+		List<FormCheckFacts.CheckFact> facts = formCheckFacts.facts(reviews.get(userId, requestId));
+		return facts.isEmpty() ? null : facts.stream().map(FormCheckFacts.CheckFact::toString)
+				.collect(Collectors.joining("\n"));
 	}
 
 	// ponytail: 300 ký tự đoán từ "1–2 câu" tiếng Việt, chưa đo trên câu trả lời thật. Câu hợp lệ bị thay oan
@@ -354,11 +395,14 @@ public class AssistantService {
 
 	private Answer persistAndReturn(
 			UUID userId, UUID threadId, String text, boolean blocked, String intent, List<String> sourceTitles,
-			List<UUID> chunkIds, List<String> toolsCalled, String guardResult, List<ExerciseCardResponse> exercises) {
+			List<UUID> chunkIds, List<String> toolsCalled, String guardResult, List<ExerciseCardResponse> exercises,
+			CardResponse card) {
 		AssistantMessage assistantMessage = new AssistantMessage(userId, threadId, "ASSISTANT", text);
 		assistantMessage.tagAssistantMetadata(intent, chunkIds.toArray(UUID[]::new),
 				toolsCalled.toArray(String[]::new), guardResult);
+		assistantMessage.setCards(cards.keyOf(card, null));
 		messages.save(assistantMessage);
-		return new Answer(assistantMessage.getId(), text, blocked, sourceTitles, toolsCalled, guardResult, exercises);
+		return new Answer(assistantMessage.getId(), text, blocked, sourceTitles, toolsCalled, guardResult, exercises,
+				card);
 	}
 }

@@ -17,6 +17,12 @@ public interface VideoReviewRequestRepository extends JpaRepository<VideoReviewR
 
 	long countByUserIdAndCreatedAtAfter(UUID userId, Instant since);
 
+	/** Chấm form trong trợ lý: các lần chấm của một cuộc trò chuyện, cũ trước. */
+	List<VideoReviewRequest> findByThreadIdOrderByCreatedAtAsc(UUID threadId);
+
+	/** Lần chấm xong mới nhất của cuộc trò chuyện: có thì mở câu hỏi về form (SafetyGate). */
+	Optional<VideoReviewRequest> findFirstByThreadIdAndStatusOrderByFinishedAtDesc(UUID threadId, String status);
+
 	@Query("select r from VideoReviewRequest r where r.status = 'PROCESSING' and r.startedAt < :before")
 	List<VideoReviewRequest> findStuck(Instant before);
 

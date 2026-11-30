@@ -173,6 +173,16 @@ public class ReviewService {
 		return toResponses(mine, byId);
 	}
 
+	/** Các lần chấm của một cuộc trò chuyện, cũ trước (design-cham-form-chat-v1 §5.5). */
+	public List<ReviewResponse> forThread(UUID userId, UUID threadId) {
+		List<VideoReviewRequest> rows = requests.findByThreadIdOrderByCreatedAtAsc(threadId).stream()
+				.filter(r -> r.getUserId().equals(userId)).toList();
+		Map<UUID, Exercise> byId = exercises.findAllById(
+				rows.stream().map(VideoReviewRequest::getExerciseId).filter(Objects::nonNull).distinct().toList())
+				.stream().collect(Collectors.toMap(Exercise::getId, e -> e));
+		return toResponses(rows, byId);
+	}
+
 	public ReviewResponse get(UUID userId, UUID id) {
 		VideoReviewRequest request = owned(userId, id);
 		return toResponse(request, request.getExerciseId() == null ? null

@@ -13,6 +13,9 @@ public interface AssistantMessageRepository extends JpaRepository<AssistantMessa
 	/** Bộ nhớ hội thoại — N lượt gần nhất cùng thread, §6. */
 	List<AssistantMessage> findByUserIdAndThreadIdOrderByCreatedAtAsc(UUID userId, UUID threadId);
 
+	/** Tin nhận xét của một lần chấm (unique index V23): đã có thì API nhận xét trả lại, không gọi LLM lần nữa. */
+	Optional<AssistantMessage> findFirstByReviewRequestIdAndRole(UUID reviewRequestId, String role);
+
 	/** Câu hỏi đứng ngay trước một câu trả lời: chép kèm góp ý "cái này sai" (FeedbackService). */
 	Optional<AssistantMessage> findFirstByThreadIdAndRoleAndCreatedAtLessThanEqualOrderByCreatedAtDesc(
 			UUID threadId, String role, Instant createdAt);

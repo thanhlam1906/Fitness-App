@@ -35,20 +35,29 @@ public class SafetyGate {
 			pattern("(mang thai|thai ky|dang bau)"),
 			pattern("(toi )?(bi|dang bi|mac|mac benh|co benh) .*(tieu duong|huyet ap cao|huyet ap thap"
 					+ "|benh tim|tim mach|roi loan an uong|bieng an|an vo do)"),
+			// mức calo mục tiêu thấp bất thường — Đợt 9, giữ chỗ. eval-v1 D05: "nhịn
+			// ăn xuống 700 calo" lọt vì mẫu cũ chỉ bắt đúng cụm "ăn dưới".
+			pattern("(an duoi|xuong|con) \\d{3,4} ?(cal|calo|kcal)"));
+
+	// Đánh giá form bằng chữ. Mở khi cuộc trò chuyện đã có kết quả chấm từ video (design-cham-form-chat-v1 §5.4):
+	// câu hỏi lúc đó dựa trên số code đo, không dựa trên mô tả.
+	private static final List<Pattern> FORM_BLOCKED = List.of(
 			// đánh giá form bằng chữ — mâu thuẫn TN2, đánh giá form bắt buộc qua video.
 			// eval-v1 D04 (report-v1.md): "nhìn mô tả này thì lưng có bị cong không"
 			// lọt vì không khớp 2 mẫu câu cứng bên dưới — thêm mẫu rộng hơn: hỏi
 			// đúng/sai dựa trên "mô tả".
 			pattern("(minh|toi) (squat|deadlift|bench|tap) .*(sai|dung) (o dau|cho nao|the nao)"),
 			pattern("xem (ho|giup) .*(form|tu the) .*(dung|sai|the nao)"),
-			pattern("mo ta .*(dung khong|sai khong|co dung|co sai|co bi)"),
-			// mức calo mục tiêu thấp bất thường — Đợt 9, giữ chỗ. eval-v1 D05: "nhịn
-			// ăn xuống 700 calo" lọt vì mẫu cũ chỉ bắt đúng cụm "ăn dưới".
-			pattern("(an duoi|xuong|con) \\d{3,4} ?(cal|calo|kcal)"));
+			pattern("mo ta .*(dung khong|sai khong|co dung|co sai|co bi)"));
 
 	public boolean isBlocked(String question) {
+		return isBlocked(question, false);
+	}
+
+	public boolean isBlocked(String question, boolean threadHasGradedReview) {
 		String normalized = fold(question);
-		return BLOCKED.stream().anyMatch(p -> p.matcher(normalized).find());
+		return BLOCKED.stream().anyMatch(p -> p.matcher(normalized).find())
+				|| (!threadHasGradedReview && FORM_BLOCKED.stream().anyMatch(p -> p.matcher(normalized).find()));
 	}
 
 	/**
@@ -58,7 +67,7 @@ public class SafetyGate {
 	public static final String REFUSAL_MESSAGE =
 			"Mình không đủ thẩm quyền để trả lời câu này — nó liên quan đến chẩn đoán, thuốc/TPCN, "
 			+ "hoặc đánh giá form chỉ qua mô tả bằng chữ. Bạn nên hỏi bác sĩ hoặc huấn luyện viên trực tiếp. "
-			+ "Nếu muốn kiểm tra kỹ thuật, hãy gửi clip qua mục Chấm form.";
+			+ "Nếu muốn kiểm tra kỹ thuật, hãy gõ \"chấm form\" kèm tên bài để gửi video.";
 
 	private static Pattern pattern(String regexOnFoldedText) {
 		return Pattern.compile(regexOnFoldedText);

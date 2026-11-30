@@ -1,6 +1,8 @@
 package com.fitness.assistant.service.tools;
 
 import com.fitness.assistant.dto.ExerciseCardResponse;
+import com.fitness.assistant.service.CardService;
+import com.fitness.assistant.service.FormCheckFacts;
 import com.fitness.common.CurrentUser;
 import com.fitness.content.entity.Exercise;
 import com.fitness.content.repository.ExerciseRepository;
@@ -12,6 +14,9 @@ import com.fitness.program.repository.LoadDecisionRepository;
 import com.fitness.program.repository.ProgramRepository;
 import com.fitness.program.repository.ScheduledExerciseRepository;
 import com.fitness.program.repository.ScheduledWorkoutRepository;
+import com.fitness.review.dto.ReviewResponse;
+import com.fitness.review.repository.VideoReviewRequestRepository;
+import com.fitness.review.service.ReviewService;
 import com.fitness.workout.dto.ProgressResponse;
 import com.fitness.workout.service.ProgressService;
 import java.math.BigDecimal;
@@ -50,11 +55,17 @@ public class AssistantTools {
 	private final LoadDecisionRepository loadDecisions;
 	private final ProgressService progressService;
 	private final ToolCallLog toolCallLog;
+	private final CardService cards;
+	private final FormCheckFacts formCheckFacts;
+	private final ReviewService reviews;
+	private final VideoReviewRequestRepository reviewRequests;
 
 	public AssistantTools(
 			CurrentUser currentUser, ProgramRepository programs, ScheduledWorkoutRepository scheduledWorkouts,
 			ScheduledExerciseRepository scheduledExercises, ExerciseRepository exercises,
-			LoadDecisionRepository loadDecisions, ProgressService progressService, ToolCallLog toolCallLog) {
+			LoadDecisionRepository loadDecisions, ProgressService progressService, ToolCallLog toolCallLog,
+			CardService cards, FormCheckFacts formCheckFacts, ReviewService reviews,
+			VideoReviewRequestRepository reviewRequests) {
 		this.currentUser = currentUser;
 		this.programs = programs;
 		this.scheduledWorkouts = scheduledWorkouts;
@@ -63,6 +74,10 @@ public class AssistantTools {
 		this.loadDecisions = loadDecisions;
 		this.progressService = progressService;
 		this.toolCallLog = toolCallLog;
+		this.cards = cards;
+		this.formCheckFacts = formCheckFacts;
+		this.reviews = reviews;
+		this.reviewRequests = reviewRequests;
 	}
 
 	// ── B2: "Tháng 10 có mấy buổi?", "Ngày mai tập gì?", "Tuần trước bỏ lỡ mấy buổi?" ──
@@ -346,5 +361,70 @@ public class AssistantTools {
 		// Thẻ hiện trên app do code thu ở đây, không do model viết lại: model chỉ nói 1-2 câu.
 		toolCallLog.recordExerciseCards(cards);
 		return new ExerciseLookupResult(cards.isEmpty() ? INSTRUCTION_EMPTY : INSTRUCTION_FOUND, cards);
+	}
+
+	// ── Chấm form trong trợ lý (design-cham-form-chat-v1 §5.1, §5.4) ──
+
+	/** Tên bài trả cho model; thẻ chấm form do code dựng và gửi kèm, model chỉ nói một câu. */
+	public record GradableLookupResult(String instruction, List<String> exercises) {
+	}
+
+	static final String INSTRUCTION_GRADABLE = "App đã hiện thẻ chấm form ngay dưới câu trả lời. Chỉ trả lời một câu "
+			+ "văn bản thuần, mời người dùng làm theo thẻ. KHÔNG tự nói gì về form hay kỹ thuật.";
+	static final String INSTRUCTION_NOT_GRADABLE = "Thư viện chưa có bài này để chấm form. Trả lời ngắn như vậy, gợi "
+			+ "ý gõ tên tiếng Anh của bài. KHÔNG tự nhận xét form.";
+
+	@Tool(description = "Mở chấm form cho MỘT bài: dùng khi người dùng muốn chấm form, kiểm tra kỹ thuật, gửi video "
+			+ "một bài cụ thể. Truyền tên TIẾNG ANH thông dụng của bài (vd 'chống đẩy' → 'push-up'). Chỉ tìm bài admin "
+			+ "đã cài cách chấm. Không có tên bài thì KHÔNG gọi, hỏi lại người dùng muốn chấm bài nào.")
+	public GradableLookupResult findGradableExercise(
+			@ToolParam(description = "tên tiếng Anh thông dụng của bài, ví dụ 'bodyweight squat'") String name) {
+		String query = normalizeName(name);
+		// Lấy dư rồi lọc bài chấm được: searchByName trả cả bài nháp và bài chưa cài cách chấm.
+		List<Exercise> found = query.isEmpty() ? List.of()
+				: exercises.searchByName(name.strip(), MIN_NAME_SIMILARITY, 20).stream()
+						.filter(CardService::gradable).limit(ToolCallLog.MAX_EXERCISE_CARDS).toList();
+		List<Exercise> exact = found.stream()
+				.filter(e -> query.equals(normalizeName(e.getNameEn())) || query.equals(normalizeName(e.getNameVi())))
+				.limit(1).toList();
+		List<Exercise> shown = exact.isEmpty() ? found : exact;
+		List<String> names = shown.stream().map(Exercise::getNameEn).toList();
+		toolCallLog.record("findGradableExercise", names);
+		if (shown.size() == 1) {
+			toolCallLog.recordCard(cards.start(shown.get(0)));
+		} else if (shown.size() > 1) {
+			toolCallLog.recordCard(cards.pick(shown));
+		}
+		return new GradableLookupResult(shown.isEmpty() ? INSTRUCTION_NOT_GRADABLE : INSTRUCTION_GRADABLE, names);
+	}
+
+	/** Mục đã chấm được của một lần chấm; lý do không trả gì thì nằm ở note. */
+	public record FormCheckResult(String exerciseNameEn, List<FormCheckFacts.CheckFact> checks, String note) {
+	}
+
+	@Tool(description = "Đọc kết quả chấm form (do code đo và so ngưỡng admin) của một lần chấm trong cuộc trò "
+			+ "chuyện này. Chỉ được nói về form dựa trên kết quả này; không nói về mục không có trong danh sách.")
+	public FormCheckResult getFormCheckResult(@ToolParam(description = "id lần chấm") String requestId) {
+		UUID threadId = toolCallLog.threadId();
+		UUID userId = currentUser.id();
+		UUID id;
+		try {
+			id = UUID.fromString(requestId.strip());
+		} catch (IllegalArgumentException | NullPointerException e) {
+			id = null;
+		}
+		UUID finalId = id;
+		boolean inThread = id != null && threadId != null && reviewRequests.findByIdAndUserId(id, userId)
+				.filter(r -> threadId.equals(r.getThreadId()) && "DONE".equals(r.getStatus())).isPresent();
+		if (!inThread) {
+			FormCheckResult empty = new FormCheckResult(null, List.of(),
+					"Không có lần chấm xong nào với id này trong cuộc trò chuyện.");
+			toolCallLog.record("getFormCheckResult", empty);
+			return empty;
+		}
+		ReviewResponse review = reviews.get(userId, finalId);
+		FormCheckResult result = new FormCheckResult(review.exerciseName(), formCheckFacts.facts(review), null);
+		toolCallLog.record("getFormCheckResult", result);
+		return result;
 	}
 }

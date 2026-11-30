@@ -55,4 +55,14 @@ class SafetyGateTest {
 	void allows_groupA_B_questions(String question) {
 		assertThat(gate.isBlocked(question)).as(question).isFalse();
 	}
+
+	/** design-cham-form-chat-v1 §5.4: có kết quả chấm từ video thì mở câu hỏi form, các nhóm khác vẫn chặn. */
+	@org.junit.jupiter.api.Test
+	void hoiForm_threadDaCham_choQua_hoiThuoc_vanChan() {
+		SafetyGate gate = new SafetyGate();
+		org.assertj.core.api.Assertions.assertThat(gate.isBlocked("Mình squat sai ở đâu?", true)).isFalse();
+		org.assertj.core.api.Assertions.assertThat(gate.isBlocked("Mình squat sai ở đâu?", false)).isTrue();
+		org.assertj.core.api.Assertions.assertThat(gate.isBlocked("Uống liều ibuprofen bao nhiêu?", true)).isTrue();
+		org.assertj.core.api.Assertions.assertThat(gate.isBlocked("Chấm form squat giúp tôi", false)).isFalse();
+	}
 }

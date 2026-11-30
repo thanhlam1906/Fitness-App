@@ -1,10 +1,12 @@
 package com.fitness.assistant.service.tools;
 
+import com.fitness.assistant.dto.CardResponse;
 import com.fitness.assistant.dto.ExerciseCardResponse;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import org.springframework.stereotype.Component;
 
 /**
@@ -28,6 +30,10 @@ public class ToolCallLog {
 	private final ThreadLocal<List<String>> toolNames = ThreadLocal.withInitial(ArrayList::new);
 	private final ThreadLocal<List<String>> resultsAsText = ThreadLocal.withInitial(ArrayList::new);
 	private final ThreadLocal<List<ExerciseCardResponse>> exerciseCards = ThreadLocal.withInitial(ArrayList::new);
+	// Thẻ chấm form (chọn bài / bắt đầu) do tool findGradableExercise ghi; thẻ sau đè thẻ trước.
+	private final ThreadLocal<CardResponse> card = new ThreadLocal<>();
+	// Cuộc trò chuyện đang hỏi: getFormCheckResult chỉ đọc lần chấm của đúng cuộc này (LLM không chọn được id khác).
+	private final ThreadLocal<UUID> threadId = new ThreadLocal<>();
 
 	/** Nhiều bài hơn thế thì thẻ thành bức tường chữ trong khung chat. */
 	public static final int MAX_EXERCISE_CARDS = 3;
@@ -48,6 +54,22 @@ public class ToolCallLog {
 		return bySlug.values().stream().limit(MAX_EXERCISE_CARDS).toList();
 	}
 
+	public void recordCard(CardResponse c) {
+		card.set(c);
+	}
+
+	public CardResponse card() {
+		return card.get();
+	}
+
+	public void setThreadId(UUID id) {
+		threadId.set(id);
+	}
+
+	public UUID threadId() {
+		return threadId.get();
+	}
+
 	public List<String> toolNames() {
 		return List.copyOf(toolNames.get());
 	}
@@ -60,5 +82,7 @@ public class ToolCallLog {
 		toolNames.remove();
 		resultsAsText.remove();
 		exerciseCards.remove();
+		card.remove();
+		threadId.remove();
 	}
 }
