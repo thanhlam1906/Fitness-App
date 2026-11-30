@@ -2,7 +2,8 @@
 
 App tập luyện cho người mới: chọn chương trình từ template có sẵn, tập theo lịch tuần, log
 từng set, và một engine **rule-based** điều chỉnh tải cho tuần sau — luôn kèm lý do đọc được.
-Cộng thêm chấm form qua video bằng pose estimation, cũng rule-based.
+Cộng thêm chấm form ngay trong trợ lý: người tập gửi video, code đo góc khớp bằng pose estimation và so với
+ngưỡng admin đặt; trợ lý chỉ viết nhận xét, không chấm.
 
 **Bất biến của dự án:** LLM không quyết định con số nào. Chương trình tập không sinh từ số 0
 — nó đến từ template và rule. Mọi thay đổi tải và mọi kết quả chấm form đều lưu kèm lý do
@@ -71,7 +72,7 @@ cd mvp-app/mobile && npm install && REACT_NATIVE_PACKAGER_HOSTNAME=<IP> npx expo
 5. Trên iPhone mở Safari, vào `exp://<IP>:8081` rồi chọn mở bằng Expo Go. App tự gọi backend
    ở `http://<IP>:8080`; đặt `EXPO_PUBLIC_API_URL` nếu backend nằm chỗ khác.
 
-Bản mobile có đủ màn người dùng của web. Chấm form trên mobile là quay hoặc chọn video rồi gửi lên chấm; màn camera nhận dạng trực tiếp chỉ có trên web.
+Bản mobile có đủ màn người dùng của web. Chấm form trên cả hai là gửi video trong màn Trợ lý (mobile quay hoặc chọn video có sẵn).
 Trang quản trị chỉ có trên web.
 
 ## Test
@@ -107,4 +108,4 @@ trả về clip — kể cả cho admin. Web admin xem được hồ sơ ngườ
   trước khi tin kết quả — xem `mvp-app/analyzer/README.md`.
 - Chỉ squat có `form_checks`. 4 bài còn lại thêm metric mới, không đổi kiến trúc.
 - Nội dung mới là seed giả lập (5 bài, 2 template), chưa phải bộ ~40 bài phát hành.
-- Chưa có đo lường (PostHog/Sentry). App mobile mới có bản iPhone qua Expo Go, chấm form bằng video quay sẵn, chưa có camera nhận dạng trực tiếp.
+- Chưa có đo lường (PostHog/Sentry). App mobile mới có bản iPhone qua Expo Go.
