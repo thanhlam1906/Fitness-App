@@ -24,6 +24,7 @@ import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.temporal.TemporalAdjusters;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -33,6 +34,8 @@ import java.util.stream.IntStream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.chat.messages.Message;
+import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.ai.retry.TransientAiException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -165,6 +168,8 @@ public class AssistantService {
 	 */
 	Answer ask(UUID userId, UUID threadId, String question) {
 		ensureThread(userId, threadId, question);
+		// Đọc trước khi lưu câu đang hỏi: câu này đi riêng ở cuối prompt, kèm mốc ngày và tài liệu.
+		List<AssistantMessage> history = recentHistory(userId, threadId);
 		messages.save(new AssistantMessage(userId, threadId, "USER", question));
 
 		// Cuộc trò chuyện đã có kết quả chấm form thì câu hỏi về form có căn cứ (video đã chấm), mở mẫu chặn
@@ -178,7 +183,7 @@ public class AssistantService {
 
 		try {
 			// Bulkhead: OpenAI treo thì chỉ tối đa 20 luồng kẹt ở đây, phần còn lại của app vẫn có luồng.
-			return bulkhead.executeSupplier(() -> answerWithModel(userId, threadId, question, formFacts));
+			return bulkhead.executeSupplier(() -> answerWithModel(userId, threadId, question, formFacts, history));
 		} catch (BulkheadFullException | CallNotPermittedException | TransientAiException | ResourceAccessException e) {
 			// Lỗi tạm (đã thử lại) hoặc đang tự bảo vệ. Lỗi 4xx (sai key, hết quota) KHÔNG bắt: lỗi cấu hình phải lộ ra.
 			log.warn("Trợ lý không gọi được OpenAI: {}", e.toString());
@@ -186,7 +191,37 @@ public class AssistantService {
 		}
 	}
 
-	private Answer answerWithModel(UUID userId, UUID threadId, String question, String formFacts) {
+	// ponytail: 6 tin (3 lượt hỏi đáp) đoán đủ cho câu nối tiếp kiểu "bài squat", "còn tháng 11?". Model quên ý
+	// xa hơn thì nâng; nâng là thêm token mỗi câu.
+	static final int HISTORY_MESSAGES = 6;
+
+	/**
+	 * Vài tin gần nhất của cuộc để model hiểu câu nối tiếp (thử thật 11-30: "bài squat" sau "bài nào?" bị hiểu
+	 * thành hỏi lịch). Câu bị SafetyGate chặn và lời từ chối bỏ hẳn: câu đã chặn không được tới model ở lượt sau.
+	 * ponytail: đọc cả cuộc rồi cắt đuôi; cuộc hàng trăm tin thì đổi sang truy vấn có LIMIT.
+	 */
+	private List<AssistantMessage> recentHistory(UUID userId, UUID threadId) {
+		List<AssistantMessage> kept = new ArrayList<>();
+		for (AssistantMessage m : messages.findByUserIdAndThreadIdOrderByCreatedAtAsc(userId, threadId)) {
+			if ("BLOCKED_D".equals(m.getGuardResult())) {
+				if (!kept.isEmpty() && "USER".equals(kept.getLast().getRole())) {
+					kept.removeLast();
+				}
+				continue;
+			}
+			kept.add(m);
+		}
+		return kept.subList(Math.max(0, kept.size() - HISTORY_MESSAGES), kept.size());
+	}
+
+	private static List<Message> toPromptMessages(List<AssistantMessage> history) {
+		return history.stream().<Message>map(m -> "USER".equals(m.getRole())
+				? new UserMessage(m.getContent())
+				: new org.springframework.ai.chat.messages.AssistantMessage(m.getContent())).toList();
+	}
+
+	private Answer answerWithModel(
+			UUID userId, UUID threadId, String question, String formFacts, List<AssistantMessage> history) {
 		toolCallLog.clear();
 		toolCallLog.setThreadId(threadId);
 		try {
@@ -213,7 +248,8 @@ public class AssistantService {
 					: "\n\n---\nTài liệu tham khảo (chỉ dùng đúng nội dung này, trích nguồn nếu trả lời "
 							+ "dựa vào đây):\n" + knowledgeContext);
 
-			String answer = openAi.executeSupplier(() -> chatClient.prompt().user(userPrompt).call().content());
+			String answer = openAi.executeSupplier(() -> chatClient.prompt()
+					.messages(toPromptMessages(history)).user(userPrompt).call().content());
 			if (answer == null) {
 				answer = "";
 			}
@@ -243,7 +279,12 @@ public class AssistantService {
 			// Mốc ngày chỉ là nguồn số khi model đã đọc lịch — câu kiến thức bịa "30 giây" không được
 			// lọt chỉ vì tháng trước có ngày 30.
 			List<String> toolsCalled = toolCallLog.toolNames();
+			// Câu người dùng gõ ở các lượt trước cũng là số của chính họ. Câu trả lời cũ của trợ lý KHÔNG vào căn cứ:
+			// số nào cần nhắc lại thì model gọi lại tool, để số bịa lọt một lần không thành căn cứ cho các lượt sau.
+			String pastQuestions = history.stream().filter(m -> "USER".equals(m.getRole()))
+					.map(AssistantMessage::getContent).collect(Collectors.joining("\n"));
 			String groundingContext = knowledgeContext + "\n" + toolCallLog.contextText() + "\n" + question
+					+ "\n" + pastQuestions
 					+ (toolsCalled.contains("getSchedule") ? "\n" + todayLine : "")
 					+ (formFacts == null ? "" : "\n" + formFacts);
 			// Chỉ riêng cụm "<số thẻ> bài" do code đếm (câu mẫu, design thu-vien-bai §7.3) được bỏ khỏi phép

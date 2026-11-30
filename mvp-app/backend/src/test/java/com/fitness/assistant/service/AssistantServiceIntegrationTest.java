@@ -452,6 +452,51 @@ class AssistantServiceIntegrationTest extends PostgresIntegrationTest {
 		assertThat(answer.exercises()).isEmpty();
 	}
 
+	/** Thử thật 11-30: "tôi muốn chấm form" → "bài nào?" → "bài squat" thì model hiểu thành hỏi lịch vì không thấy câu trước. */
+	@Test
+	void ask_cauNoiTiep_modelThayCacTinTruocCungCuoc() {
+		UUID userId = newAuthedUser(Role.USER).userId();
+		asUser(userId);
+		UUID threadId = UUID.randomUUID();
+		stubModelReply("Bạn muốn chấm form bài nào?");
+		assistantService.ask(userId, threadId, "tôi muốn chấm form");
+		assistantService.ask(userId, UUID.randomUUID(), "câu của cuộc khác");
+
+		assistantService.ask(userId, threadId, "bài squat");
+
+		List<org.springframework.ai.chat.messages.Message> sent = lastPrompt().getInstructions();
+		assertThat(sent).extracting(m -> m.getMessageType().name() + ":" + m.getText().lines().findFirst().orElse(""))
+				.containsSubsequence("USER:tôi muốn chấm form", "ASSISTANT:Bạn muốn chấm form bài nào?", "USER:bài squat")
+				.noneMatch(s -> s.contains("cuộc khác"));
+	}
+
+	@Test
+	void ask_lichSu_chiGuiSauTinGanNhat_boCauBiChan() {
+		UUID userId = newAuthedUser(Role.USER).userId();
+		asUser(userId);
+		UUID threadId = UUID.randomUUID();
+		stubModelReply("Được.");
+		assistantService.ask(userId, threadId, "câu số một");
+		assistantService.ask(userId, threadId, "tôi đang mang thai có tập được không");
+		for (String q : List.of("câu số hai", "câu số ba", "câu số bốn")) {
+			assistantService.ask(userId, threadId, q);
+		}
+
+		assistantService.ask(userId, threadId, "câu số năm");
+
+		List<String> texts = lastPrompt().getInstructions().stream()
+				.filter(m -> m.getMessageType() != org.springframework.ai.chat.messages.MessageType.SYSTEM)
+				.map(m -> m.getText().lines().findFirst().orElse("")).toList();
+		// 6 tin trước (3 lượt hỏi đáp) + câu đang hỏi. Câu bị chặn và lời từ chối không bao giờ tới model.
+		assertThat(texts).containsExactly("câu số hai", "Được.", "câu số ba", "Được.", "câu số bốn", "Được.", "câu số năm");
+	}
+
+	private org.springframework.ai.chat.prompt.Prompt lastPrompt() {
+		var captor = org.mockito.ArgumentCaptor.forClass(org.springframework.ai.chat.prompt.Prompt.class);
+		verify(chatModel, org.mockito.Mockito.atLeastOnce()).call(captor.capture());
+		return captor.getValue();
+	}
+
 	private void stubModelReply(String text) {
 		when(chatModel.call(any(org.springframework.ai.chat.prompt.Prompt.class))).thenReturn(reply(text));
 	}
