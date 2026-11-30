@@ -1,5 +1,9 @@
 package com.fitness.review.service;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fitness.assistant.repository.AssistantThreadRepository;
 import com.fitness.content.entity.Exercise;
 import com.fitness.content.entity.FormCheck;
 import com.fitness.content.repository.ExerciseRepository;
@@ -18,6 +22,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.TreeSet;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
@@ -53,18 +58,22 @@ public class ReviewService {
 	private final ExerciseRepository exercises;
 	private final FormCheckRepository formChecks;
 	private final ClipStorage clipStorage;
+	private final AssistantThreadRepository threads;
+	private final ObjectMapper json;
 	private final int weeklyLimit;
 
 	public ReviewService(
 			VideoReviewRequestRepository requests, VideoClipRepository clips, ReviewResultRepository results,
 			ExerciseRepository exercises, FormCheckRepository formChecks, ClipStorage clipStorage,
-			@Value("${app.review-weekly-limit}") int weeklyLimit) {
+			AssistantThreadRepository threads, ObjectMapper json, @Value("${app.review-weekly-limit}") int weeklyLimit) {
 		this.requests = requests;
 		this.clips = clips;
 		this.results = results;
 		this.exercises = exercises;
 		this.formChecks = formChecks;
 		this.clipStorage = clipStorage;
+		this.threads = threads;
+		this.json = json;
 		this.weeklyLimit = weeklyLimit;
 	}
 
@@ -76,7 +85,7 @@ public class ReviewService {
 	 */
 	@Transactional
 	public ReviewResponse create(
-			UUID userId, UUID exerciseId, boolean optIn, List<String> viewpoints, List<MultipartFile> files) {
+			UUID userId, UUID exerciseId, boolean optIn, UUID threadId, UUID parentRequestId, List<MultipartFile> files) {
 		if (!optIn) {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cần đồng ý gửi clip lên để chấm (optIn)");
 		}
@@ -94,23 +103,43 @@ public class ReviewService {
 		if (!exercise.isAnalyzable()) {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Bài này chưa hỗ trợ chấm form");
 		}
+		if (threadId != null && threads.findByIdAndUserId(threadId, userId).isEmpty()) {
+			throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy cuộc trò chuyện");
+		}
+		if (parentRequestId != null) {
+			checkParent(userId, exerciseId, parentRequestId);
+		}
 		long usedThisWeek = requests.countByUserIdAndCreatedAtAfter(userId, Instant.now().minus(7, ChronoUnit.DAYS));
 		if (usedThisWeek >= weeklyLimit) {
 			throw new ResponseStatusException(
 					HttpStatus.TOO_MANY_REQUESTS, "Đã dùng hết " + weeklyLimit + " lượt chấm trong 7 ngày qua");
 		}
 
-		VideoReviewRequest request = requests.save(new VideoReviewRequest(userId, exerciseId));
+		VideoReviewRequest request = requests.save(new VideoReviewRequest(userId, exerciseId, threadId, parentRequestId));
 		List<String> storedKeys = new ArrayList<>();
 		deleteIfRolledBack(storedKeys);
 		for (int i = 0; i < files.size(); i++) {
 			MultipartFile file = files.get(i);
-			String viewpoint = viewpoints != null && i < viewpoints.size() ? viewpoints.get(i) : null;
 			String key = clipStorage.store(file);
 			storedKeys.add(key);
-			clips.save(new VideoClip(request.getId(), key, viewpoint, file.getSize()));
+			// Góc để trống: analyzer tự xác định rồi ghi vào features (design-cham-form-chat-v1 §5.1).
+			clips.save(new VideoClip(request.getId(), key, null, file.getSize()));
 		}
 		return toResponse(request, exercise);
+	}
+
+	/**
+	 * "Gửi thêm video": analyzer gộp video hợp lệ của lần trước, nên lần trước phải của chính người này (không đọc được
+	 * số của người khác), cùng bài (số của bài khác chấm theo ngưỡng bài này là sai) và đã chấm xong (chưa có bộ số).
+	 */
+	private void checkParent(UUID userId, UUID exerciseId, UUID parentRequestId) {
+		VideoReviewRequest parent = owned(userId, parentRequestId);
+		if (!exerciseId.equals(parent.getExerciseId())) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Video gửi thêm phải cùng bài với lần chấm trước");
+		}
+		if (!List.of("DONE", "REJECTED").contains(parent.getStatus())) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Lần chấm trước chưa xong");
+		}
 	}
 
 	/**
@@ -174,6 +203,12 @@ public class ReviewService {
 		Map<UUID, String> codeByFormCheck = formChecks.findAllById(rowsByRequest.values().stream()
 				.flatMap(List::stream).map(ReviewResult::getFormCheckId).filter(Objects::nonNull).distinct().toList())
 				.stream().collect(Collectors.toMap(FormCheck::getId, FormCheck::getCode));
+		Map<UUID, List<String>> neededByExercise = formChecks.findByExerciseIdInAndActiveTrue(batch.stream()
+						.map(VideoReviewRequest::getExerciseId).filter(Objects::nonNull).distinct().toList())
+				.stream().filter(c -> c.getView() != null)
+				.collect(Collectors.groupingBy(FormCheck::getExerciseId,
+						Collectors.collectingAndThen(
+								Collectors.mapping(FormCheck::getView, Collectors.toCollection(TreeSet::new)), List::copyOf)));
 		Map<UUID, List<String>> viewpointsByRequest = clips.findByRequestIdIn(ids).stream()
 				.collect(Collectors.groupingBy(VideoClip::getRequestId,
 						Collectors.mapping(VideoClip::getViewpoint, Collectors.toList())));
@@ -195,7 +230,29 @@ public class ReviewService {
 					request.getStatus(), request.getRejectReason(), request.getError(),
 					request.getCreatedAt(), request.getFinishedAt(),
 					viewpointsByRequest.getOrDefault(request.getId(), List.of()),
-					checks);
+					checks, request.getThreadId(), request.getParentRequestId(), clipResults(request.getFeatures()),
+					request.getExerciseId() == null ? List.of()
+							: neededByExercise.getOrDefault(request.getExerciseId(), List.of()));
 		}).toList();
+	}
+
+	/** features.views của analyzer → kết luận từng video. Bộ số cũ (trước chấm trong trợ lý) không có "valid": coi là
+	 *  hợp lệ, vì hồi đó analyzer chỉ lưu clip đã chấm được. */
+	private List<ReviewResponse.ClipResultResponse> clipResults(String features) {
+		if (features == null) {
+			return List.of();
+		}
+		try {
+			List<ReviewResponse.ClipResultResponse> out = new ArrayList<>();
+			for (JsonNode view : json.readTree(features).path("views")) {
+				out.add(new ReviewResponse.ClipResultResponse(view.path("clip").asInt(), view.path("view").asText(null),
+						view.path("valid").asBoolean(true), view.path("reason").asText(null),
+						view.path("message").asText(null)));
+			}
+			return out;
+		} catch (JsonProcessingException e) {
+			log.warn("features hỏng, bỏ qua kết luận từng video", e);
+			return List.of();
+		}
 	}
 }

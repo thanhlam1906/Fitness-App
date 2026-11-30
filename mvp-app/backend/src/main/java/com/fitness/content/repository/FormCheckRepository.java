@@ -1,6 +1,7 @@
 package com.fitness.content.repository;
 
 import com.fitness.content.entity.FormCheck;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -14,4 +15,7 @@ public interface FormCheckRepository extends JpaRepository<FormCheck, UUID> {
 	List<FormCheck> findByActiveTrue();
 
 	Optional<FormCheck> findByExerciseIdAndCode(UUID exerciseId, String code);
+
+	/** Góc các bài cần, một query cho cả lô lần chấm (ReviewService.toResponses). */
+	List<FormCheck> findByExerciseIdInAndActiveTrue(Collection<UUID> exerciseIds);
 }

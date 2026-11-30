@@ -19,7 +19,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 /**
  * Màn 7–9 concept-frontend-v1.md, khối C. Không có endpoint nào TRẢ VỀ clip — kể cả cho admin (§7).
- * Clip là video, hoặc file .json toạ độ khớp từ màn camera (design-cham-form-llm-v1.md).
+ * Clip là video gửi từ thẻ chấm form trong trợ lý (design-cham-form-chat-v1.md); analyzer tự xác định góc quay.
  */
 @RestController
 @RequestMapping("/api/v1/reviews")
@@ -38,9 +38,10 @@ public class ReviewController {
 	public ReviewResponse create(
 			@RequestParam(required = false) UUID exerciseId,
 			@RequestParam(defaultValue = "false") boolean optIn,
-			@RequestParam(required = false) List<String> viewpoints,
+			@RequestParam(required = false) UUID threadId,
+			@RequestParam(required = false) UUID parentRequestId,
 			@RequestPart("clips") List<MultipartFile> files) {
-		return reviewService.create(currentUser.id(), exerciseId, optIn, viewpoints, files);
+		return reviewService.create(currentUser.id(), exerciseId, optIn, threadId, parentRequestId, files);
 	}
 
 	@GetMapping

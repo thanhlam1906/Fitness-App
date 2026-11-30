@@ -5,6 +5,8 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fitness.content.dto.FormCheckRequest;
 import com.fitness.content.dto.FormCheckResponse;
+import com.fitness.content.dto.MovementFamilyRequest;
+import com.fitness.content.dto.MovementFamilyResponse;
 import com.fitness.content.entity.Exercise;
 import com.fitness.content.entity.FormCheck;
 import com.fitness.content.repository.ExerciseRepository;
@@ -94,6 +96,19 @@ public class FormCheckService {
 		FormCheck check = existing.orElseGet(() -> new FormCheck(exerciseId, code, r.measure(), r.view(), r.moment()));
 		check.update(thresholdsOf(r), r.nameVi().trim(), r.cueFailVi().trim(), priority);
 		return formChecks.save(check);
+	}
+
+	public MovementFamilyResponse movementFamily(UUID exerciseId) {
+		return new MovementFamilyResponse(findExercise(exerciseId).getMovementFamily());
+	}
+
+	/** Analyzer loại video rõ ràng là nhóm động tác khác (design-cham-form-chat-v1 §5.3). null = không kiểm. */
+	@Transactional
+	public MovementFamilyResponse setMovementFamily(UUID exerciseId, MovementFamilyRequest request) {
+		Exercise exercise = findExercise(exerciseId);
+		exercise.setMovementFamily(request.movementFamily());
+		exercises.save(exercise);
+		return new MovementFamilyResponse(exercise.getMovementFamily());
 	}
 
 	private void refreshAnalyzable(Exercise exercise) {

@@ -2,6 +2,8 @@ package com.fitness.content.controller;
 
 import com.fitness.content.dto.FormCheckRequest;
 import com.fitness.content.dto.FormCheckResponse;
+import com.fitness.content.dto.MovementFamilyRequest;
+import com.fitness.content.dto.MovementFamilyResponse;
 import com.fitness.content.service.FormCheckService;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -49,6 +51,17 @@ public class FormCheckController {
 	public FormCheckResponse update(
 			@PathVariable UUID exerciseId, @PathVariable UUID id, @Valid @RequestBody FormCheckRequest request) {
 		return formCheckService.update(exerciseId, id, request);
+	}
+
+	@GetMapping("/movement-family")
+	public MovementFamilyResponse movementFamily(@PathVariable UUID exerciseId) {
+		return formCheckService.movementFamily(exerciseId);
+	}
+
+	@PutMapping("/movement-family")
+	public MovementFamilyResponse setMovementFamily(
+			@PathVariable UUID exerciseId, @Valid @RequestBody MovementFamilyRequest request) {
+		return formCheckService.setMovementFamily(exerciseId, request);
 	}
 
 	@DeleteMapping("/{id}")

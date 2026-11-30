@@ -20,7 +20,18 @@ public record ReviewResponse(
 		Instant createdAt,
 		Instant finishedAt,
 		List<String> viewpoints,
-		List<CheckResultResponse> checks) {
+		List<CheckResultResponse> checks,
+		UUID threadId,
+		UUID parentRequestId,
+		List<ClipResultResponse> clips,
+		List<String> neededViews) {
+
+	/**
+	 * Kết luận của analyzer cho từng video (design-cham-form-chat-v1 §5.2): hợp lệ, hoặc lý do và câu nhắc do code
+	 * viết. Không kèm số đo thô của video lỗi.
+	 */
+	public record ClipResultResponse(int index, String view, boolean valid, String reason, String message) {
+	}
 
 	/** code: kết quả rule cũ (qua form_checks). name: mục do LLM chấm (từ V11). */
 	public record CheckResultResponse(

@@ -196,6 +196,143 @@ class ReviewControllerIntegrationTest extends PostgresIntegrationTest {
 		}
 	}
 
+	// ── Chấm form trong trợ lý (design-cham-form-chat-v1 §5.4) ──
+
+	@Test
+	void taoVoiThreadCuaNguoiKhac_404() {
+		AuthedUser owner = newAuthedUser(Role.USER);
+		HttpHeaders other = newAuthedUser(Role.USER).headers();
+		UUID thread = thread(owner.userId());
+
+		var resp = rest.exchange(url(squatId(), true) + "&threadId=" + thread, HttpMethod.POST, multipart(other, 1),
+				String.class);
+
+		assertThat(resp.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+	}
+
+	@Test
+	void taoVoiThreadCuaMinh_ganThread() {
+		AuthedUser me = newAuthedUser(Role.USER);
+		UUID thread = thread(me.userId());
+
+		var body = rest.exchange(url(squatId(), true) + "&threadId=" + thread, HttpMethod.POST,
+				multipart(me.headers(), 1), ReviewResponse.class).getBody();
+
+		assertThat(body.threadId()).isEqualTo(thread);
+	}
+
+	@Test
+	void guiThem_parentNguoiKhac_404() {
+		UUID parent = seedDoneReview(newAuthedUser(Role.USER).userId(), squatId(), 1);
+		HttpHeaders me = newAuthedUser(Role.USER).headers();
+
+		var resp = rest.exchange(url(squatId(), true) + "&parentRequestId=" + parent, HttpMethod.POST,
+				multipart(me, 1), String.class);
+
+		assertThat(resp.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+	}
+
+	@Test
+	void guiThem_parentKhacBai_400() {
+		AuthedUser me = newAuthedUser(Role.USER);
+		UUID pushUp = exercises.findBySlug("push-up").orElseThrow().getId();
+		UUID parent = seedDoneReview(me.userId(), pushUp, 1);
+
+		var resp = rest.exchange(url(squatId(), true) + "&parentRequestId=" + parent, HttpMethod.POST,
+				multipart(me.headers(), 1), String.class);
+
+		assertThat(resp.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+	}
+
+	@Test
+	void guiThem_parentChuaXong_400() {
+		AuthedUser me = newAuthedUser(Role.USER);
+		UUID pending = submit(me.headers(), squatId(), true, 1).getBody().id();
+
+		var resp = rest.exchange(url(squatId(), true) + "&parentRequestId=" + pending, HttpMethod.POST,
+				multipart(me.headers(), 1), String.class);
+
+		assertThat(resp.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+	}
+
+	@Test
+	void guiThem_tinhMotLuotTuan() {
+		AuthedUser me = newAuthedUser(Role.USER);
+		UUID parent = seedDoneReview(me.userId(), squatId(), 1);
+
+		var second = rest.exchange(url(squatId(), true) + "&parentRequestId=" + parent, HttpMethod.POST,
+				multipart(me.headers(), 1), ReviewResponse.class);
+		var third = submitRaw(me.headers(), squatId(), true, 1);
+
+		assertThat(second.getStatusCode()).isEqualTo(HttpStatus.ACCEPTED);
+		assertThat(second.getBody().parentRequestId()).isEqualTo(parent);
+		assertThat(third.getStatusCode()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS);   // giới hạn 2/tuần ở lớp test
+	}
+
+	@Test
+	void response_coLyDoTungClip_vaGocCan() {
+		AuthedUser me = newAuthedUser(Role.USER);
+		UUID id = seedDoneReview(me.userId(), squatId(), 1);
+		jdbc.update("UPDATE video_review_requests SET features = ?::jsonb WHERE id = ?", """
+				{"views": [{"clip": 1, "view": "SAGITTAL", "valid": true, "reps": []},
+				           {"clip": 2, "view": "UNKNOWN", "valid": false, "reason": "OUT_OF_FRAME",
+				            "message": "Chưa thấy đủ người trong khung.", "evidence": {"in_frame_ratio": 0.4}}]}""", id);
+
+		var review = rest.exchange("/api/v1/reviews/" + id, HttpMethod.GET, new HttpEntity<>(me.headers()),
+				ReviewResponse.class).getBody();
+
+		assertThat(review.clips()).extracting(ReviewResponse.ClipResultResponse::valid).containsExactly(true, false);
+		assertThat(review.clips().get(1).reason()).isEqualTo("OUT_OF_FRAME");
+		assertThat(review.clips().get(1).message()).isEqualTo("Chưa thấy đủ người trong khung.");
+		assertThat(review.neededViews()).containsExactlyInAnyOrder("SAGITTAL", "FRONTAL");
+	}
+
+	@Test
+	void adminLuuNhomDongTac_docLaiDung() {
+		HttpHeaders admin = newAuthedUser(Role.ADMIN).headers();
+		Exercise ex = nonAnalyzableExercise();
+		String path = "/api/v1/exercises/" + ex.getId() + "/form-checks/movement-family";
+
+		var put = rest.exchange(path, HttpMethod.PUT, json(admin, "{\"movementFamily\": \"LUNGE\"}"), String.class);
+		var get = rest.exchange(path, HttpMethod.GET, new HttpEntity<>(admin), String.class);
+		var clear = rest.exchange(path, HttpMethod.PUT, json(admin, "{\"movementFamily\": null}"), String.class);
+
+		assertThat(put.getStatusCode()).isEqualTo(HttpStatus.OK);
+		assertThat(get.getBody()).contains("\"movementFamily\":\"LUNGE\"");
+		assertThat(clear.getBody()).contains("\"movementFamily\":null");
+	}
+
+	@Test
+	void adminNhomDongTacLa_400_nguoiTap_403() {
+		Exercise ex = nonAnalyzableExercise();
+		String path = "/api/v1/exercises/" + ex.getId() + "/form-checks/movement-family";
+
+		var bad = rest.exchange(path, HttpMethod.PUT, json(newAuthedUser(Role.ADMIN).headers(),
+				"{\"movementFamily\": \"DEADLIFT\"}"), String.class);
+		var user = rest.exchange(path, HttpMethod.PUT, json(newAuthedUser(Role.USER).headers(),
+				"{\"movementFamily\": \"SQUAT\"}"), String.class);
+
+		assertThat(bad.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+		assertThat(user.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+	}
+
+	private UUID squatId() {
+		return exercises.findBySlug("barbell-back-squat").orElseThrow().getId();
+	}
+
+	private UUID thread(UUID userId) {
+		UUID id = UUID.randomUUID();
+		jdbc.update("INSERT INTO assistant_threads (id, user_id, title) VALUES (?, ?, 't')", id, userId);
+		return id;
+	}
+
+	private HttpEntity<String> json(HttpHeaders headers, String body) {
+		HttpHeaders merged = new HttpHeaders();
+		merged.addAll(headers);
+		merged.setContentType(MediaType.APPLICATION_JSON);
+		return new HttpEntity<>(body, merged);
+	}
+
 	/** Một lần chấm xong, gửi cách đây `minutesAgo` phút: một mục LLM, một mục rule cũ gắn form_check, một clip. */
 	private UUID seedDoneReview(UUID userId, UUID exerciseId, int minutesAgo) {
 		UUID id = jdbc.queryForObject("INSERT INTO video_review_requests (user_id, exercise_id, status, created_at, "
@@ -243,7 +380,7 @@ class ReviewControllerIntegrationTest extends PostgresIntegrationTest {
 	}
 
 	private String url(UUID exerciseId, boolean optIn) {
-		return "/api/v1/reviews?exerciseId=" + exerciseId + "&optIn=" + optIn + "&viewpoints=SAGITTAL";
+		return "/api/v1/reviews?exerciseId=" + exerciseId + "&optIn=" + optIn;
 	}
 
 	private HttpEntity<MultiValueMap<String, Object>> multipart(HttpHeaders headers, int clipCount) {
