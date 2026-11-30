@@ -6,7 +6,7 @@ import { StatusBar } from "expo-status-bar"
 import { QueryClient, QueryClientProvider, focusManager } from "@tanstack/react-query"
 import { AuthProvider } from "~/features/auth/components/AuthContext"
 import { hydrate } from "~/features/auth/utils/tokenStorage"
-import { hydrateConversations } from "~/features/assistant/utils/conversation"
+import { hydrateCurrentThread } from "~/features/assistant/utils/currentThread"
 import { colors } from "~/theme"
 
 const queryClient = new QueryClient()
@@ -22,7 +22,7 @@ export default function RootLayout() {
   // Chưa nạp xong token mà dựng guard thì người đã đăng nhập bị đá về /login một nhịp.
   const [ready, setReady] = useState(false)
   useEffect(() => {
-    Promise.all([hydrate(), hydrateConversations()]).finally(() => setReady(true))
+    Promise.all([hydrate(), hydrateCurrentThread()]).finally(() => setReady(true))
   }, [])
   if (!ready) return null
 

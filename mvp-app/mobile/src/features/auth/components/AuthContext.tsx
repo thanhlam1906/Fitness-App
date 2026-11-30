@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 import { onLoggedOut } from "~/api/client"
-import { clearAllConversations } from "~/features/assistant/utils/conversation"
+import { setCurrentThread } from "~/features/assistant/utils/currentThread"
 import type { AuthTokens, SocialProvider } from "@/features/auth/types"
 import type { RegisterPayload } from "@/features/auth/types/registerSchema"
 import { authApi } from "~/features/auth/api/authApi"
@@ -35,7 +35,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     () =>
       onLoggedOut(() => {
         // Web xoá cuộc trò chuyện ngay trong clearSession (cùng localStorage); mobile lưu riêng nên xoá ở đây.
-        clearAllConversations()
+        setCurrentThread(null)
         queryClient.clear()
         setSessionState(null)
       }),
@@ -70,7 +70,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   function logout() {
     const refreshToken = getRefreshToken()
     clearSession()
-    clearAllConversations()
+    setCurrentThread(null)
     queryClient.clear()
     setSessionState(null)
     // best-effort: thu hồi refresh token ở server, không chặn logout nếu request lỗi

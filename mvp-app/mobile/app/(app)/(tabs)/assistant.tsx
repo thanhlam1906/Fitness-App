@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from "react"
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
 import { KeyboardAvoidingView, Pressable, ScrollView, Text, TextInput, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import Animated, {
@@ -10,16 +10,24 @@ import Animated, {
   withSequence,
   withTiming,
 } from "react-native-reanimated"
-import { useIsMutating } from "@tanstack/react-query"
-import { ArrowRight, BookOpen, CalendarDays, ChevronRight, SquarePen, TrendingUp } from "lucide-react-native"
-import type { ChatMessage } from "@/features/assistant/types"
+import { useMutationState } from "@tanstack/react-query"
+import { ArrowRight, BookOpen, CalendarDays, ChevronRight, Menu, SquarePen, TrendingUp } from "lucide-react-native"
+import type { Card, Message } from "@/features/assistant/types"
 import { cn } from "@/lib/cn"
-import { useAuth } from "~/features/auth/components/AuthContext"
+import { ApiError } from "~/api/client"
 import { AssistantMark } from "~/components/AssistantMark"
+import { Sheet } from "~/components/ui/Sheet"
+import { Skeleton } from "~/components/ui/Skeleton"
 import { WrongFeedbackButton } from "~/features/feedback/components/WrongFeedbackButton"
-import { clearConversation, getConversation, subscribe } from "~/features/assistant/utils/conversation"
-import { ASK_KEY, useAssistant } from "~/features/assistant/api/useAssistant"
+import { getCurrentThread, setCurrentThread, subscribe } from "~/features/assistant/utils/currentThread"
+import { ASK_KEY, useAssistant, type AskVariables } from "~/features/assistant/api/useAssistant"
+import { useThread } from "~/features/assistant/api/useThreads"
 import { ExerciseCards } from "~/features/assistant/components/ExerciseCards"
+import { ExercisePickCard } from "~/features/assistant/components/ExercisePickCard"
+import { FormCheckResultCard } from "~/features/assistant/components/FormCheckResultCard"
+import { FormCheckStartCard } from "~/features/assistant/components/FormCheckStartCard"
+import { PendingReviewCard } from "~/features/assistant/components/PendingReviewCard"
+import { ThreadList } from "~/features/assistant/components/ThreadList"
 import { colors } from "~/theme"
 
 /** Ba câu mẫu phủ ba loại trợ lý trả lời được: lịch, tiến bộ (tool), kiến thức (tài liệu). */
@@ -30,53 +38,86 @@ const SUGGESTIONS = [
 ]
 
 /**
- * Màn trợ lý — bản mobile của AssistantPage web, giao diện theo mockup doc/mockup-tro-ly/demo.html
- * (duyệt 10-08). Cuộc trò chuyện lưu trên máy (quyết định 09-29). Không SSE (NumberGuard cần câu
- * trả lời đầy đủ mới quyết giữ hay bỏ) nên có ba chấm "đang trả lời" thay vì chữ chạy dần.
+ * Màn trợ lý — bản mobile của AssistantPage web, theo mockup doc/mockup-tro-ly và doc/mockup-cham-form-chat.
+ * Cuộc trò chuyện lưu trên máy chủ, máy chỉ nhớ cuộc đang mở; chấm form chạy ngay trong cuộc trò chuyện. Không SSE
+ * (NumberGuard cần câu trả lời đầy đủ mới quyết giữ hay bỏ) nên có ba chấm "đang trả lời" thay vì chữ chạy dần.
  *
  * Không dùng Screen chung: ô nhập phải dính ngay trên bàn phím và thanh tab, danh sách tin tự cuộn.
  */
 export default function AssistantScreen() {
   const insets = useSafeAreaInsets()
-  const { userId } = useAuth()
-  const conversation = useSyncExternalStore(subscribe, () => getConversation(userId!))
+  const currentId = useSyncExternalStore(subscribe, getCurrentThread)
+  const thread = useThread(currentId)
+  const [listOpen, setListOpen] = useState(false)
   const [input, setInput] = useState("")
   const [focused, setFocused] = useState(false)
   const ask = useAssistant()
-  // Không dùng ask.isPending: nó chỉ biết mutation của lần dựng màn này, nên chuyển tab rồi quay lại
-  // lúc câu cũ chưa có trả lời sẽ đọc sai thành "rảnh" (code-reviewer 09-29 #2).
-  const pending = useIsMutating({ mutationKey: ASK_KEY }) > 0
+  // Đọc theo mutationKey, không theo ask.isPending: chuyển tab rồi quay lại lúc câu cũ chưa có trả lời vẫn thấy đúng
+  // là đang chờ (code-reviewer 09-29 #2).
+  const asking = useMutationState({
+    filters: { mutationKey: ASK_KEY, status: "pending" },
+    select: (m) => m.state.variables as AskVariables,
+  })
+  const waiting = asking.filter((v) => v.threadId === currentId)
+  const pending = asking.length > 0
+  const failed = ask.isError && ask.variables.threadId === currentId ? ask : null
+  const notFound = thread.error instanceof ApiError && thread.error.status === 404
+  const messages = thread.data?.messages ?? []
+  const pendingReviews = thread.data?.pendingReviews ?? []
   const list = useRef<ScrollView>(null)
-  const empty = conversation.messages.length === 0
+  const empty = !currentId && waiting.length === 0 && !failed
+
+  // Cuộc đang mở đã bị xoá ở máy khác: về cuộc mới thay vì đứng ở lỗi.
+  useEffect(() => {
+    if (notFound) setCurrentThread(null)
+  }, [notFound])
 
   function send(text: string) {
     const question = text.trim()
-    if (!question || pending || !userId) return
+    if (!question || pending) return
     // Bấm câu mẫu thì giữ nguyên chữ người dùng đang gõ dở.
     if (text === input) setInput("")
-    ask.mutate({ userId, question, threadId: conversation.threadId })
+    ask.mutate({ question, threadId: currentId })
+  }
+
+  function open(id: string | null) {
+    setCurrentThread(id)
+    setListOpen(false)
   }
 
   return (
     <KeyboardAvoidingView behavior="padding" className="flex-1 bg-bg">
       <View className="flex-1 px-5 pb-3" style={{ paddingTop: insets.top + 16 }}>
         <View className="flex-row items-center gap-2.5">
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Các cuộc trò chuyện"
+            onPress={() => setListOpen(true)}
+            hitSlop={4}
+            className="size-9 items-center justify-center rounded-md bg-surface"
+          >
+            <Menu size={16} color={colors["text-muted"]} />
+          </Pressable>
           <AssistantMark size={34} />
           <Text className="flex-1 text-[17px] font-extrabold tracking-[-0.2px] text-text">Trợ lý VFit</Text>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Cuộc trò chuyện mới"
-            accessibilityState={{ disabled: empty || pending }}
-            disabled={empty || pending}
-            onPress={() => userId && clearConversation(userId)}
+            accessibilityState={{ disabled: !currentId || pending }}
+            disabled={!currentId || pending}
+            onPress={() => open(null)}
             hitSlop={4}
-            className={cn("size-9 items-center justify-center rounded-md bg-surface", (empty || pending) && "opacity-40")}
+            className={cn("size-9 items-center justify-center rounded-md bg-surface", (!currentId || pending) && "opacity-40")}
           >
             <SquarePen size={16} color={colors["text-muted"]} />
           </Pressable>
         </View>
 
-        {empty && !pending ? (
+        <Sheet open={listOpen} onClose={() => setListOpen(false)} label="Các cuộc trò chuyện">
+          <ThreadList currentId={currentId} onOpen={open} onNew={() => open(null)} />
+        </Sheet>
+
+        {empty ? (
           <ScrollView
             className="flex-1"
             contentContainerClassName="flex-grow items-center justify-center px-2 py-8"
@@ -109,14 +150,29 @@ export default function AssistantScreen() {
             // Tin mới hay ba chấm làm nội dung dài ra: cuộn xuống cuối như web scrollIntoView.
             onContentSizeChange={() => list.current?.scrollToEnd({ animated: true })}
           >
-            {conversation.messages.map((m) => (
-              <MessageRow key={m.id} message={m} />
+            {thread.isLoading && <ThreadSkeleton />}
+            {thread.isError && !notFound && <ErrorRow text={thread.error.message} />}
+            {currentId && messages.map((m) => <MessageRow key={m.id} message={m} threadId={currentId} />)}
+            {currentId &&
+              pendingReviews.map((r) => (
+                <BotRow key={r.id}>
+                  <PendingReviewCard threadId={currentId} review={r} />
+                </BotRow>
+              ))}
+            {waiting.map((v) => (
+              <UserBubble key={v.question} text={v.question} />
             ))}
-            {pending && (
+            {waiting.length > 0 && (
               <View accessible accessibilityLabel="Đang trả lời" className="flex-row items-start gap-2.5">
                 <AssistantMark />
                 <TypingDots />
               </View>
+            )}
+            {failed && (
+              <>
+                <UserBubble text={failed.variables.question} />
+                <ErrorRow text={failed.error instanceof ApiError ? failed.error.message : "Có lỗi xảy ra, thử lại."} />
+              </>
             )}
           </ScrollView>
         )}
@@ -157,45 +213,93 @@ export default function AssistantScreen() {
   )
 }
 
-function MessageRow({ message }: { message: ChatMessage }) {
-  if (message.role === "USER") {
-    return (
-      <View className="max-w-[80%] self-end rounded-[18px] rounded-br-md bg-surface-2 px-3.5 py-2.5">
-        <Text selectable className="text-[15px] leading-[24px] text-text">
-          {message.text}
-        </Text>
-      </View>
-    )
-  }
+function UserBubble({ text }: { text: string }) {
+  return (
+    <View className="max-w-[80%] self-end rounded-[18px] rounded-br-md bg-surface-2 px-3.5 py-2.5">
+      <Text selectable className="text-[15px] leading-[24px] text-text">
+        {text}
+      </Text>
+    </View>
+  )
+}
+
+function BotRow({ children, className }: { children: ReactNode; className?: string }) {
   return (
     <View className="flex-row items-start gap-2.5">
       <AssistantMark />
-      <View className={cn("flex-1", message.blocked && "border-l-2 border-danger pl-2.5")}>
-        {/* Bong bóng lỗi mạng do app tự sinh cũng blocked nhưng không có messageId: đó không phải bị từ chối. */}
-        {message.blocked && message.messageId && (
-          <Text className="mb-0.5 text-xs font-semibold text-danger">Ngoài phạm vi trợ lý</Text>
-        )}
-        <Text selectable className="text-[15px] leading-[24px] text-text">
+      <View className={cn("flex-1", className)}>{children}</View>
+    </View>
+  )
+}
+
+/** Lỗi mạng hay máy chủ do app tự hiện: không phải góp ý của máy nên không có nút "cái này sai". */
+function ErrorRow({ text }: { text: string }) {
+  return (
+    <BotRow className="border-l-2 border-danger pl-2.5">
+      <Text selectable className="text-[15px] leading-[24px] text-text">
+        {text}
+      </Text>
+    </BotRow>
+  )
+}
+
+function MessageRow({ message, threadId }: { message: Message; threadId: string }) {
+  if (message.role === "USER") return <UserBubble text={message.text} />
+  const card = message.card
+  // Thẻ kết quả đứng trước chữ: chữ là nhận xét và câu nhắc nói về chính thẻ đó (mockup khung 3).
+  const result = card?.kind === "FORM_CHECK_RESULT" && card.review ? card.review : null
+  return (
+    <BotRow>
+      {result && <FormCheckResultCard threadId={threadId} review={result} />}
+      {!!message.text && (
+        <Text selectable className={cn("text-[15px] leading-[24px] text-text", result && "mt-2.5")}>
           {message.text}
         </Text>
-        {/* Thẻ nằm giữa chữ và nhãn nguồn, như web. */}
-        <ExerciseCards cards={message.exercises} />
-        {!!message.sourceTitles?.length && (
-          <View className="mt-2 flex-row flex-wrap gap-1.5">
-            {message.sourceTitles.map((title) => (
-              <View key={title} className="flex-row items-center gap-1 rounded-sm border border-border px-1.5 py-0.5">
-                <BookOpen size={12} color={colors["text-muted"]} />
-                <Text className="text-[11px] text-text-muted">{title}</Text>
-              </View>
-            ))}
-          </View>
-        )}
-        {/* Bất biến: mọi góp ý do máy sinh ra có nút "cái này sai". */}
-        {message.messageId && (
-          <View className="mt-1.5">
-            <WrongFeedbackButton source={{ assistantMessageId: message.messageId }} />
-          </View>
-        )}
+      )}
+      {card && !result && <CardView card={card} threadId={threadId} />}
+      {message.sourceTitles.length > 0 && (
+        <View className="mt-2 flex-row flex-wrap gap-1.5">
+          {message.sourceTitles.map((title) => (
+            <View key={title} className="flex-row items-center gap-1 rounded-sm border border-border px-1.5 py-0.5">
+              <BookOpen size={12} color={colors["text-muted"]} />
+              <Text className="text-[11px] text-text-muted">{title}</Text>
+            </View>
+          ))}
+        </View>
+      )}
+      {/* Bất biến: mọi góp ý do máy sinh ra có nút "cái này sai". */}
+      <View className="mt-1.5">
+        <WrongFeedbackButton source={{ assistantMessageId: message.id }} />
+      </View>
+    </BotRow>
+  )
+}
+
+function CardView({ card, threadId }: { card: Card; threadId: string }) {
+  switch (card.kind) {
+    case "EXERCISE_GUIDE":
+      return <ExerciseCards cards={card.exercises ?? []} />
+    case "EXERCISE_PICK":
+      return <ExercisePickCard threadId={threadId} picks={card.picks ?? []} />
+    case "FORM_CHECK_START":
+      return card.formCheck ? <FormCheckStartCard threadId={threadId} formCheck={card.formCheck} /> : null
+    default:
+      return <Text className="mt-2 text-[13px] text-text-muted">Bài hoặc lần chấm của thẻ này không còn.</Text>
+  }
+}
+
+/** Cùng bố cục cuộc trò chuyện: câu hỏi bên phải, trả lời bên trái. */
+function ThreadSkeleton() {
+  return (
+    <View accessible accessibilityLabel="Đang tải" className="gap-3.5">
+      <Skeleton className="h-11 w-3/5 self-end rounded-[18px]" />
+      <View className="flex-row items-start gap-2.5">
+        <Skeleton className="size-7 rounded-full" />
+        <View className="flex-1 gap-2">
+          <Skeleton className="h-4 w-full" />
+          <Skeleton className="h-4 w-4/5" />
+          <Skeleton className="h-32 rounded-lg" />
+        </View>
       </View>
     </View>
   )

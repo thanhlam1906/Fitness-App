@@ -58,30 +58,6 @@ export type FilmingGuide = {
   figure?: string | null
 }
 
-export type Exercise = {
-  id: string
-  slug: string
-  nameEn: string
-  nameVi: string | null
-  muscleGroups: string[]
-  equipment: string[]
-  description: string | null
-  filmingGuide: string | null // jsonb thô từ backend
-  analyzable: boolean
-  active: boolean
-  /** Số mục kiểm đang bật — màn 7 hiện "3 mục kiểm". */
-  formCheckCount: number
-  checkViews: ViewCode[] // góc camera hướng dẫn, theo khớp cần kiểm admin đặt
-  updatedAt: string
-}
-
-// Web không còn dùng, nhưng màn gửi video của mobile import qua alias @/features/review/types: đừng xoá.
-export const VIEWPOINT_OPTIONS = [
-  { value: "SAGITTAL", label: "Ngang (bên hông)" },
-  { value: "FRONTAL", label: "Chính diện" },
-  { value: "DIAGONAL", label: "Chéo ~45°" },
-] as const
-
 export function parseFilmingGuide(raw: string | null): FilmingGuide | null {
   if (!raw) return null
   try {

@@ -14,7 +14,7 @@ const STYLES: Record<Verdict, { label: string; box: string; text: string; icon?:
   WARN: { label: "Sát quy chuẩn", box: "bg-warn-tint", text: "text-warn" },
   FAIL: { label: "Không đạt", icon: X, iconColor: colors.danger, box: "bg-danger-tint", text: "text-danger" },
   LOW_CONFIDENCE: { label: "Chưa đủ tin cậy", box: "bg-warn-tint", text: "text-warn" },
-  NOT_APPLICABLE: { label: "Sai góc quay", box: "bg-surface-2", text: "text-text-muted" },
+  NOT_APPLICABLE: { label: "Chưa chấm", box: "bg-surface-2", text: "text-text-muted" },
 }
 
 export function VerdictChip({ verdict }: { verdict: string }) {
