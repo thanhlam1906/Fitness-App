@@ -1,26 +1,12 @@
-import { useSyncExternalStore, type ComponentType, type ReactNode } from "react"
-import { useIsMutating } from "@tanstack/react-query"
+import type { ComponentType, ReactNode } from "react"
 import { Camera, MessageCircle, Trash2 } from "lucide-react"
-import { useAuth } from "@/features/auth/components/AuthContext"
-import { SHEET_FOCUS } from "@/components/ui/sheet"
-import { cn } from "@/lib/cn"
-import { clearConversation, getConversation, subscribe } from "@/features/assistant/utils/conversation"
-import { ASK_KEY } from "@/features/assistant/api/useAssistant"
 import { SettingsSubLayout } from "@/features/profile/components/SettingsSubLayout"
 
 /**
- * Cài đặt › Dữ liệu & quyền riêng tư. Chỉ nói điều app THẬT SỰ làm (bất biến: clip xoá ngay sau
- * khi chấm; màn camera chỉ gửi toạ độ khớp). Máy chủ vẫn lưu câu hỏi/trả lời trợ lý
- * (assistant_messages) — ghi rõ, để nút xoá không bị hiểu là xoá cả trên máy chủ.
+ * Cài đặt › Dữ liệu & quyền riêng tư. Chỉ nói điều app THẬT SỰ làm (bất biến: clip xoá ngay sau khi chấm; màn camera
+ * chỉ gửi toạ độ khớp). Cuộc trò chuyện trợ lý lưu trên máy chủ, xoá từng cuộc ở danh sách trong màn Trợ lý.
  */
 export function PrivacyPage() {
-  const { userId } = useAuth()
-  const conversation = useSyncExternalStore(subscribe, () => getConversation(userId ?? ""))
-  const count = conversation.messages.length
-  // Câu trả lời đang chờ sẽ ghi lại vào cuộc trò chuyện vừa xoá (mutation chạy tiếp dù đã rời
-  // màn trợ lý) — chờ nó xong mới cho xoá, như nút "Trò chuyện mới" (code-reviewer 09-29 #2).
-  const answering = useIsMutating({ mutationKey: ASK_KEY }) > 0
-
   return (
     <SettingsSubLayout title="Dữ liệu & quyền riêng tư">
       <Card Icon={Camera} title="Camera chấm form">
@@ -32,25 +18,9 @@ export function PrivacyPage() {
         Không ai tải lại được, kể cả quản trị viên.
       </Card>
       <Card Icon={MessageCircle} title="Trợ lý">
-        Cuộc trò chuyện hiện tại lưu <b className="font-semibold text-[var(--color-text)]">trên máy này</b> để bạn
-        chuyển trang không bị mất. Máy chủ vẫn lưu câu hỏi và trả lời để cải thiện trợ lý.
-        <button
-          type="button"
-          disabled={count === 0 || !userId || answering}
-          onClick={() => userId && clearConversation(userId)}
-          className={cn(
-            "mt-3 h-11 w-full rounded-[var(--radius-md)] border border-[var(--color-danger)]/40 bg-[var(--color-danger-tint)] text-sm font-bold text-[var(--color-danger)] disabled:opacity-40",
-            SHEET_FOCUS,
-          )}
-        >
-          Xoá cuộc trò chuyện trên máy{count > 0 && ` (${count} tin)`}
-        </button>
-        {/* Nhãn nút giữ tên việc; lý do không bấm được nằm dưới nút. */}
-        {(count === 0 || answering) && (
-          <p className="mt-1.5 text-xs">
-            {count === 0 ? "Chưa có cuộc trò chuyện nào trên máy." : "Trợ lý đang trả lời, xoá được khi trả lời xong."}
-          </p>
-        )}
+        Cuộc trò chuyện lưu <b className="font-semibold text-[var(--color-text)]">trên máy chủ</b>. Xoá một cuộc là
+        xoá hẳn câu hỏi và câu trả lời đó, bấm thùng rác ở danh sách cuộc trò chuyện trong màn Trợ lý. Góp ý bạn đã
+        gửi được giữ để cải thiện trợ lý.
       </Card>
     </SettingsSubLayout>
   )

@@ -2,8 +2,10 @@ const ACCESS_KEY = "fitness.accessToken"
 const REFRESH_KEY = "fitness.refreshToken"
 const USER_ID_KEY = "fitness.userId"
 const ROLE_KEY = "fitness.role"
-// Cuộc trò chuyện trợ lý lưu trên máy — features/assistant/utils/conversation.ts đọc/ghi qua khoá này.
-export const ASSISTANT_KEY = "fitness.assistant"
+// Id cuộc trò chuyện trợ lý đang mở (features/assistant/utils/currentThread.ts). Nội dung lưu trên máy chủ.
+export const ASSISTANT_KEY = "fitness.assistant.thread"
+// Khoá cũ giữ cả cuộc trò chuyện trên máy, trước khi lưu trên máy chủ. Đăng xuất thì dọn luôn bản chép đó.
+const OLD_ASSISTANT_KEY = "fitness.assistant"
 
 export type StoredSession = { userId: string; role: string }
 
@@ -40,4 +42,5 @@ export function clearSession(): void {
   localStorage.removeItem(USER_ID_KEY)
   localStorage.removeItem(ROLE_KEY)
   localStorage.removeItem(ASSISTANT_KEY)
+  localStorage.removeItem(OLD_ASSISTANT_KEY)
 }

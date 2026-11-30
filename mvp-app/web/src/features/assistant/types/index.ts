@@ -1,3 +1,6 @@
+import type { Review } from "@/features/review/types"
+import type { ViewCode } from "@/lib/formMeasures"
+
 /** Thẻ bài trả kèm câu trả lời (ExerciseCardResponse ở backend): nội dung đọc thẳng từ DB, trợ lý không tự viết. */
 export type ExerciseCard = {
   slug: string
@@ -9,7 +12,28 @@ export type ExerciseCard = {
   mistakesVi: string[]
 }
 
-// Khớp AssistantController.AskResponse (backend). Vòng 0: không SSE, trả một lần.
+/** Một bài trong thẻ "bạn chọn bài muốn chấm": chỉ bài admin đã cài cách chấm. */
+export type ExercisePick = { id: string; nameEn: string }
+
+/** Thẻ chấm form của một bài: góc cần quay và hướng dẫn quay đều từ dữ liệu admin. */
+export type FormCheckStart = {
+  exerciseId: string
+  nameEn: string
+  neededViews: ViewCode[]
+  /** jsonb thô admin nhập, đọc bằng parseFilmingGuide. */
+  filmingGuide: string | null
+}
+
+/** Khớp CardResponse (backend): kind quyết trường nào có giá trị. GONE = bài hay lần chấm của thẻ không còn. */
+export type Card = {
+  kind: "EXERCISE_GUIDE" | "EXERCISE_PICK" | "FORM_CHECK_START" | "FORM_CHECK_RESULT" | "GONE"
+  exercises: ExerciseCard[] | null
+  picks: ExercisePick[] | null
+  formCheck: FormCheckStart | null
+  review: Review | null
+}
+
+// Khớp AssistantController.AskResponse (backend). Không SSE, trả một lần.
 export type AskResponse = {
   /** Dòng câu trả lời đã lưu ở server — nút "cái này sai" gửi kèm id này. */
   messageId: string
@@ -19,21 +43,20 @@ export type AskResponse = {
   sourceTitles: string[]
   toolsCalled: string[]
   guardResult: "OK" | "NUMBERS_UNGROUNDED" | "BLOCKED_D"
-  /** Tối đa 3; rỗng khi không có bài khớp, bị chặn hay trả lời dự phòng. */
-  exercises: ExerciseCard[]
+  card: Card | null
 }
 
-export type ChatMessage = {
+/** Một tin khi mở lại cuộc trò chuyện (MessageResponse). card null = tin chỉ có chữ. */
+export type Message = {
   id: string
   role: "USER" | "ASSISTANT"
   text: string
-  blocked?: boolean
-  sourceTitles?: string[]
-  /**
-   * Id câu trả lời ở server. Chỉ câu trả lời thật có; bong bóng báo lỗi mạng do web tự sinh thì
-   * không (không phải góp ý của máy, không có gì để báo sai). Tin cũ lưu trước 09-29 cũng không có.
-   */
-  messageId?: string
-  /** Thẻ bài của câu trả lời. Tin lưu trước khi có thư viện bài không có trường này. */
-  exercises?: ExerciseCard[]
+  sourceTitles: string[]
+  card: Card | null
+  createdAt: string
 }
+
+export type ThreadSummary = { id: string; title: string; updatedAt: string }
+
+/** pendingReviews: lần chấm chưa có tin nhận xét, web hiện thẻ "đang chấm" và poll. */
+export type ThreadDetail = { id: string; title: string; messages: Message[]; pendingReviews: Review[] }

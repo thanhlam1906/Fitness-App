@@ -91,3 +91,25 @@ export function useDeactivateFormCheck(exerciseId: string) {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: exercisesKey }),
   })
 }
+
+const familyKey = (exerciseId: string) => ["exercises", exerciseId, "movement-family"] as const
+
+/** Nhóm động tác analyzer dùng để loại video quay nhầm bài (SQUAT, PUSHUP, LUNGE); null = không kiểm. */
+export function useMovementFamily(exerciseId: string) {
+  return useQuery({
+    queryKey: familyKey(exerciseId),
+    queryFn: () => api.get<{ movementFamily: string | null }>(`/exercises/${exerciseId}/form-checks/movement-family`),
+    enabled: !!exerciseId,
+  })
+}
+
+export function useSaveMovementFamily(exerciseId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (movementFamily: string | null) =>
+      api.put<{ movementFamily: string | null }>(`/exercises/${exerciseId}/form-checks/movement-family`, {
+        movementFamily,
+      }),
+    onSuccess: (data) => queryClient.setQueryData(familyKey(exerciseId), data),
+  })
+}

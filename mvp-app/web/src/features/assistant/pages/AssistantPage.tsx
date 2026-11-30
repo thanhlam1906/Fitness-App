@@ -1,16 +1,28 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from "react"
-import { useIsMutating } from "@tanstack/react-query"
-import { ArrowRight, BookOpen, CalendarDays, ChevronRight, SquarePen, TrendingUp } from "lucide-react"
-import { useAuth } from "@/features/auth/components/AuthContext"
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
+import { useMutationState } from "@tanstack/react-query"
+import { ArrowRight, BookOpen, CalendarDays, ChevronRight, Menu, SquarePen, TrendingUp } from "lucide-react"
+import { ApiError } from "@/api/client"
 import { AssistantMark } from "@/components/AssistantMark"
+import { Sheet } from "@/components/ui/sheet"
+import { Skeleton } from "@/components/ui/skeleton"
 import { WrongFeedbackButton } from "@/features/feedback/components/WrongFeedbackButton"
 import { cn } from "@/lib/cn"
-import { clearConversation, getConversation, subscribe } from "@/features/assistant/utils/conversation"
-import { ASK_KEY, useAssistant } from "@/features/assistant/api/useAssistant"
+import { getCurrentThread, setCurrentThread, subscribe } from "@/features/assistant/utils/currentThread"
+import { ASK_KEY, useAssistant, type AskVariables } from "@/features/assistant/api/useAssistant"
+import { useThread } from "@/features/assistant/api/useThreads"
 import { ExerciseCards } from "@/features/assistant/components/ExerciseCards"
-import type { ChatMessage } from "@/features/assistant/types"
+import { ExercisePickCard } from "@/features/assistant/components/ExercisePickCard"
+import { FormCheckResultCard } from "@/features/assistant/components/FormCheckResultCard"
+import { FormCheckStartCard } from "@/features/assistant/components/FormCheckStartCard"
+import { PendingReviewCard } from "@/features/assistant/components/PendingReviewCard"
+import { ThreadList } from "@/features/assistant/components/ThreadList"
+import type { Card, Message } from "@/features/assistant/types"
 
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)]"
+const ICON_BUTTON = cn(
+  "relative grid size-9 shrink-0 place-items-center rounded-[var(--radius-md)] bg-[var(--color-surface)] after:absolute after:-inset-1 text-[var(--color-text-muted)] hover:text-[var(--color-text)] disabled:pointer-events-none disabled:opacity-40",
+  FOCUS,
+)
 
 /** Ba câu mẫu phủ ba loại trợ lý trả lời được: lịch, tiến bộ (tool), kiến thức (tài liệu). */
 const SUGGESTIONS = [
@@ -20,38 +32,55 @@ const SUGGESTIONS = [
 ]
 
 /**
- * Màn trợ lý — concept-chatbot-v1.md §12, giao diện theo mockup doc/mockup-tro-ly/demo.html
- * (duyệt 10-08). Là một tab ở thanh tab đáy từ M3 (doc/design-ui-m3-v1.md §4); Lịch vẫn là màn mở đầu.
+ * Màn trợ lý (concept-chatbot-v1.md §12, mockup doc/mockup-tro-ly và doc/mockup-cham-form-chat).
  *
- * Cuộc trò chuyện lưu trên máy (conversation.ts, quyết định 09-29): còn khi chuyển trang, tải lại
- * trang. Nút "Cuộc trò chuyện mới" xoá để bắt đầu lại.
+ * Cuộc trò chuyện lưu trên máy chủ (design-cham-form-chat-v1 §5.5): nút danh sách mở lại cuộc cũ kèm cả thẻ, máy
+ * này chỉ nhớ cuộc đang mở. Chấm form chạy ngay trong cuộc trò chuyện: thẻ chọn bài, thẻ quay video, thẻ đang chấm,
+ * thẻ kết quả.
  *
- * Không SSE (AssistantService.java giải thích lý do: NumberGuard cần câu trả
- * lời đầy đủ mới quyết được giữ hay bỏ) — nên có ba chấm "đang trả lời" thay vì chữ
- * chạy dần.
+ * Không SSE (AssistantService.java giải thích: NumberGuard cần câu trả lời đầy đủ mới quyết được giữ hay bỏ) nên có
+ * ba chấm "đang trả lời" thay vì chữ chạy dần.
  */
 export function AssistantPage() {
-  const { userId } = useAuth()
-  const conversation = useSyncExternalStore(subscribe, () => getConversation(userId!))
+  const currentId = useSyncExternalStore(subscribe, getCurrentThread)
+  const thread = useThread(currentId)
+  const [listOpen, setListOpen] = useState(false)
   const [input, setInput] = useState("")
   const ask = useAssistant()
-  // Không dùng ask.isPending: nó chỉ biết mutation của lần AssistantPage được dựng này, nên rời
-  // trang rồi quay lại lúc câu hỏi cũ chưa có trả lời sẽ đọc sai thành "rảnh" (code-reviewer 09-29
-  // #2). useIsMutating đọc theo mutationKey, đúng cho mọi lần dựng.
-  const pending = useIsMutating({ mutationKey: ASK_KEY }) > 0
+  // Đọc theo mutationKey, không theo ask.isPending: rời trang rồi quay lại lúc câu hỏi cũ chưa có trả lời vẫn thấy
+  // đúng là đang chờ (code-reviewer 09-29 #2).
+  const asking = useMutationState({
+    filters: { mutationKey: ASK_KEY, status: "pending" },
+    select: (m) => m.state.variables as AskVariables,
+  })
+  const waiting = asking.filter((v) => v.threadId === currentId)
+  const pending = asking.length > 0
+  const failed = ask.isError && ask.variables.threadId === currentId ? ask : null
+  const messages = thread.data?.messages ?? []
+  const pendingReviews = thread.data?.pendingReviews ?? []
+  const empty = !currentId && waiting.length === 0 && !failed
   const bottomRef = useRef<HTMLDivElement>(null)
-  const empty = conversation.messages.length === 0
+
+  // Cuộc đang mở đã bị xoá ở tab hay máy khác: về cuộc mới thay vì đứng ở lỗi.
+  useEffect(() => {
+    if (thread.error instanceof ApiError && thread.error.status === 404) setCurrentThread(null)
+  }, [thread.error])
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" })
-  }, [conversation.messages, pending])
+  }, [messages.length, pendingReviews.length, waiting.length])
 
   function send(text: string) {
     const question = text.trim()
-    if (!question || pending || !userId) return
+    if (!question || pending) return
     // Bấm câu mẫu thì giữ nguyên chữ người dùng đang gõ dở.
     if (text === input) setInput("")
-    ask.mutate({ userId, question, threadId: conversation.threadId })
+    ask.mutate({ question, threadId: currentId })
+  }
+
+  function open(id: string | null) {
+    setCurrentThread(id)
+    setListOpen(false)
   }
 
   return (
@@ -59,24 +88,34 @@ export function AssistantPage() {
     // nằm ngay trên thanh tab thay vì bị đẩy xuống phải cuộn.
     <div className="flex min-h-[calc(100dvh-144px)] flex-col">
       <div className="flex items-center gap-2.5">
+        <button
+          type="button"
+          aria-label="Các cuộc trò chuyện"
+          title="Các cuộc trò chuyện"
+          onClick={() => setListOpen(true)}
+          className={ICON_BUTTON}
+        >
+          <Menu className="size-4" aria-hidden />
+        </button>
         <AssistantMark size={34} />
         <h1 className="min-w-0 flex-1 text-title-lg font-extrabold tracking-[-0.01em]">Trợ lý VFit</h1>
         <button
           type="button"
           aria-label="Cuộc trò chuyện mới"
           title="Cuộc trò chuyện mới"
-          disabled={empty || pending}
-          onClick={() => userId && clearConversation(userId)}
-          className={cn(
-            "relative grid size-9 shrink-0 place-items-center rounded-[var(--radius-md)] bg-[var(--color-surface)] after:absolute after:-inset-1 text-[var(--color-text-muted)] hover:text-[var(--color-text)] disabled:pointer-events-none disabled:opacity-40",
-            FOCUS,
-          )}
+          disabled={!currentId || pending}
+          onClick={() => open(null)}
+          className={ICON_BUTTON}
         >
           <SquarePen className="size-4" aria-hidden />
         </button>
       </div>
 
-      {empty && !pending ? (
+      <Sheet open={listOpen} onClose={() => setListOpen(false)} label="Các cuộc trò chuyện">
+        <ThreadList currentId={currentId} onOpen={open} onNew={() => open(null)} />
+      </Sheet>
+
+      {empty ? (
         <div className="flex flex-1 flex-col items-center justify-center px-2 py-8 text-center">
           <AssistantMark size={64} />
           <h2 className="mt-4 mb-5 text-2xl font-extrabold tracking-[-0.02em]">Hỏi gì về buổi tập?</h2>
@@ -100,10 +139,22 @@ export function AssistantPage() {
         </div>
       ) : (
         <div className="mt-4 flex flex-1 flex-col gap-3.5 overflow-y-auto">
-          {conversation.messages.map((m) => (
-            <MessageRow key={m.id} message={m} />
+          {thread.isLoading && <ThreadSkeleton />}
+          {thread.isError && !(thread.error instanceof ApiError && thread.error.status === 404) && (
+            <ErrorRow text={thread.error.message} />
+          )}
+          {currentId &&
+            messages.map((m) => <MessageRow key={m.id} message={m} threadId={currentId} />)}
+          {currentId &&
+            pendingReviews.map((r) => (
+              <BotRow key={r.id}>
+                <PendingReviewCard threadId={currentId} review={r} />
+              </BotRow>
+            ))}
+          {waiting.map((v) => (
+            <UserBubble key={v.question} text={v.question} />
           ))}
-          {pending && (
+          {waiting.length > 0 && (
             <div className="flex items-start gap-2.5" role="status" aria-label="Đang trả lời">
               <AssistantMark />
               <div className="flex gap-1 pt-3">
@@ -116,6 +167,12 @@ export function AssistantPage() {
                 ))}
               </div>
             </div>
+          )}
+          {failed && (
+            <>
+              <UserBubble text={failed.variables.question} />
+              <ErrorRow text={failed.error instanceof ApiError ? failed.error.message : "Có lỗi xảy ra, thử lại."} />
+            </>
           )}
           <div ref={bottomRef} />
         </div>
@@ -153,49 +210,88 @@ export function AssistantPage() {
   )
 }
 
-function MessageRow({ message }: { message: ChatMessage }) {
-  if (message.role === "USER") {
-    return (
-      <div className="max-w-[80%] self-end rounded-[18px] rounded-br-md bg-[var(--color-surface-2)] px-3.5 py-2.5 text-title leading-relaxed">
-        <p className="whitespace-pre-wrap">{message.text}</p>
-      </div>
-    )
-  }
+function UserBubble({ text }: { text: string }) {
+  return (
+    <div className="max-w-[80%] self-end rounded-[18px] rounded-br-md bg-[var(--color-surface-2)] px-3.5 py-2.5 text-title leading-relaxed">
+      <p className="whitespace-pre-wrap">{text}</p>
+    </div>
+  )
+}
+
+function BotRow({ children, className }: { children: ReactNode; className?: string }) {
   return (
     <div className="flex items-start gap-2.5">
       <AssistantMark />
-      <div
-        className={cn(
-          "min-w-0 flex-1 text-title leading-relaxed",
-          message.blocked && "border-l-2 border-[var(--color-danger)] pl-2.5",
-        )}
-      >
-        {/* Bong bóng lỗi mạng do web tự sinh cũng blocked nhưng không có messageId: đó không phải bị từ chối. */}
-        {message.blocked && message.messageId && (
-          <div className="mb-0.5 text-xs font-semibold text-[var(--color-danger)]">Ngoài phạm vi trợ lý</div>
-        )}
-        <p className="whitespace-pre-wrap">{message.text}</p>
-        {/* Thẻ nằm giữa chữ và nhãn nguồn (mockup doc/mockup-thu-vien-bai/demo.html). */}
-        <ExerciseCards cards={message.exercises} />
-        {!!message.sourceTitles?.length && (
-          <div className="mt-2 flex flex-wrap gap-1.5">
-            {message.sourceTitles.map((title) => (
-              <span
-                key={title}
-                className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] border border-[var(--color-border)] px-1.5 py-0.5 text-2xs text-[var(--color-text-muted)]"
-              >
-                <BookOpen className="size-3 flex-none" aria-hidden />
-                {title}
-              </span>
-            ))}
-          </div>
-        )}
-        {/* Bất biến 3: mọi góp ý do máy sinh ra có nút "cái này sai". */}
-        {message.messageId && (
-          <div className="mt-1.5">
-            <WrongFeedbackButton source={{ assistantMessageId: message.messageId }} />
-          </div>
-        )}
+      <div className={cn("min-w-0 flex-1 text-title leading-relaxed", className)}>{children}</div>
+    </div>
+  )
+}
+
+/** Lỗi mạng hay máy chủ do web tự hiện: không phải góp ý của máy nên không có nút "cái này sai". */
+function ErrorRow({ text }: { text: string }) {
+  return (
+    <BotRow className="border-l-2 border-[var(--color-danger)] pl-2.5">
+      <p className="whitespace-pre-wrap">{text}</p>
+    </BotRow>
+  )
+}
+
+function MessageRow({ message, threadId }: { message: Message; threadId: string }) {
+  if (message.role === "USER") return <UserBubble text={message.text} />
+  const card = message.card
+  // Thẻ kết quả đứng trước chữ: chữ là nhận xét và câu nhắc nói về chính thẻ đó (mockup khung 3).
+  const result = card?.kind === "FORM_CHECK_RESULT" && card.review ? card.review : null
+  return (
+    <BotRow>
+      {result && <FormCheckResultCard threadId={threadId} review={result} />}
+      {message.text && <p className={cn("whitespace-pre-wrap", result && "mt-2.5")}>{message.text}</p>}
+      {card && !result && <CardView card={card} threadId={threadId} />}
+      {message.sourceTitles.length > 0 && (
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          {message.sourceTitles.map((title) => (
+            <span
+              key={title}
+              className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] border border-[var(--color-border)] px-1.5 py-0.5 text-2xs text-[var(--color-text-muted)]"
+            >
+              <BookOpen className="size-3 flex-none" aria-hidden />
+              {title}
+            </span>
+          ))}
+        </div>
+      )}
+      {/* Bất biến 3: mọi góp ý do máy sinh ra có nút "cái này sai". */}
+      <div className="mt-1.5">
+        <WrongFeedbackButton source={{ assistantMessageId: message.id }} />
+      </div>
+    </BotRow>
+  )
+}
+
+function CardView({ card, threadId }: { card: Card; threadId: string }) {
+  switch (card.kind) {
+    case "EXERCISE_GUIDE":
+      return <ExerciseCards cards={card.exercises ?? []} />
+    case "EXERCISE_PICK":
+      return <ExercisePickCard threadId={threadId} picks={card.picks ?? []} />
+    case "FORM_CHECK_START":
+      return card.formCheck && <FormCheckStartCard threadId={threadId} formCheck={card.formCheck} />
+    default:
+      return <p className="mt-2 text-meta text-[var(--color-text-muted)]">Bài hoặc lần chấm của thẻ này không còn.</p>
+  }
+}
+
+/** Cùng bố cục cuộc trò chuyện: câu hỏi bên phải, trả lời bên trái. */
+function ThreadSkeleton() {
+  return (
+    <div role="status" aria-label="Đang mở cuộc trò chuyện" className="flex flex-col gap-3.5">
+      <Skeleton className="h-11 w-3/5 self-end rounded-[18px]" />
+      <div className="flex items-start gap-2.5">
+        <Skeleton className="size-7 rounded-full" />
+        <div className="flex flex-1 flex-col gap-2">
+          <Skeleton className="h-4 w-full" />
+          <Skeleton className="h-4 w-4/5" />
+          <Skeleton className="h-32 rounded-[var(--radius-lg)]" />
+        </div>
       </div>
     </div>
   )

@@ -2,13 +2,17 @@
  * Hướng dẫn ẩn sau nút "?" ở trang bài tập (người dùng yêu cầu 10-05; chữ lấy từ mockup
  * doc/mockup-form-check-admin/demo.html). Mỗi phần tử là một dòng.
  */
-export type HelpKey = "name" | "form" | "view" | "measure" | "moment" | "range" | "warn" | "label" | "cue"
+export type HelpKey = "name" | "form" | "family" | "view" | "measure" | "moment" | "range" | "warn" | "label" | "cue"
 
 export const HELP: Record<HelpKey, string[]> = {
   name: ["Tên người tập thấy khi chọn bài, viết tiếng Anh. Ví dụ: Bodyweight Squat. Tên tiếng Việt không hiện ra, chỉ để tìm bài và để trợ lý hiểu khi người tập gõ tiếng Việt."],
   form: [
     "Làm 2 bước: chọn góc camera ở 3 ô bên dưới, rồi bấm “+ Thêm khớp cần kiểm” và điền.",
     "Người tập sẽ được hướng dẫn quay đúng những góc có khớp. Bài chưa có khớp nào thì chưa chấm form được.",
+  ],
+  family: [
+    "Video gửi lên rõ ràng là động tác khác nhóm này (ví dụ chọn Squat mà người tập quay chống đẩy) thì không chấm, nhắc người tập gửi lại.",
+    "Không kiểm: chấm mọi video đủ người trong khung. Chọn khi bài không thuộc ba nhóm này.",
   ],
   view: [
     "Ngang: camera bên hông, thấy rõ gập gối, gập hông, thân nghiêng.",

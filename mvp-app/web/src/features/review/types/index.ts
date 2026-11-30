@@ -36,7 +36,17 @@ export type Review = {
   finishedAt: string | null
   viewpoints: (string | null)[]
   checks: CheckResult[]
+  threadId: string | null
+  /** Lần chấm trước khi đây là lần "gửi thêm video". */
+  parentRequestId: string | null
+  /** Kết luận analyzer cho từng video; null ở lần chấm trước khi có kiểm từng video. */
+  clips: ClipResult[] | null
+  /** Góc bài cần, theo khớp admin bật. */
+  neededViews: ViewCode[] | null
 }
+
+/** Một video: hợp lệ, hoặc lý do kèm câu nhắc do analyzer viết. index đếm từ 1. */
+export type ClipResult = { index: number; view: string; valid: boolean; reason: string | null; message: string | null }
 
 export type FilmingAngle = { code: string; label: string; why: string }
 

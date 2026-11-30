@@ -21,7 +21,7 @@ describe("VerdictChip", () => {
 
     render(<VerdictChip verdict="NOT_APPLICABLE" />)
     // Gộp hai cái này thành một chữ là vứt đi thông tin giúp người dùng sửa.
-    expect(screen.getByText("Sai góc quay")).toBeInTheDocument()
+    expect(screen.getByText("Chưa chấm")).toBeInTheDocument()
   })
 
   it("verdict lạ vẫn hiện chữ thô, không render rỗng", () => {

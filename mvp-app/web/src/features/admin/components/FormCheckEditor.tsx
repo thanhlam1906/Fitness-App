@@ -5,9 +5,10 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { cn } from "@/lib/cn"
 import { MEASURES, MOMENT_NAME, VIEW_NAME, VIEW_ORDER, shortRule, type ViewCode } from "@/lib/formMeasures"
 import type { FormCheck } from "@/features/exercise/types"
-import { useFormChecks } from "@/features/exercise/api/useExercises"
+import { useFormChecks, useMovementFamily, useSaveMovementFamily } from "@/features/exercise/api/useExercises"
 import { FormCheckForm } from "@/features/admin/components/FormCheckForm"
 import { HelpButton, HelpText, useHelp } from "@/features/admin/components/HelpButton"
+import type { HelpKey } from "@/features/admin/utils/formCheckHelp"
 import { RangeBar } from "@/features/admin/components/RangeBar"
 
 /**
@@ -46,6 +47,8 @@ export function FormCheckEditor({ exerciseId }: { exerciseId: string }) {
             Chưa chấm form được.
           </Notice>
         ))}
+
+      <MovementFamilyField exerciseId={exerciseId} help={help} />
 
       <div className="mt-4 flex items-center text-meta text-[var(--color-text-muted)]">
         Góc camera
@@ -158,5 +161,46 @@ function ViewIcon({ view }: { view: ViewCode }) {
       <path d="M27,22 L30,18 L33,22 Z" fill="var(--color-border)" />
       <rect x={x - 6} y={y - 4} width={12} height={8} rx={2} fill="currentColor" />
     </svg>
+  )
+}
+
+const FAMILIES = [
+  { value: "", label: "Không kiểm" },
+  { value: "SQUAT", label: "Squat" },
+  { value: "PUSHUP", label: "Chống đẩy" },
+  { value: "LUNGE", label: "Lunge" },
+]
+
+/** Nhóm động tác của bài (design-cham-form-chat-v1 §5.2): analyzer chỉ dùng để từ chối video quay nhầm bài. */
+function MovementFamilyField({ exerciseId, help }: { exerciseId: string; help: ReturnType<typeof useHelp<HelpKey>> }) {
+  const family = useMovementFamily(exerciseId)
+  const save = useSaveMovementFamily(exerciseId)
+  return (
+    <div className="mt-4">
+      <label htmlFor="movement-family" className="flex items-center text-meta text-[var(--color-text-muted)]">
+        Kiểm video đúng nhóm động tác
+        <HelpButton open={help.isOpen("family")} onClick={() => help.toggle("family")} />
+      </label>
+      {help.isOpen("family") && <HelpText id="family" className="mt-2" />}
+      {family.isLoading ? (
+        <Skeleton className="mt-2 h-10 w-56" />
+      ) : (
+        <select
+          id="movement-family"
+          value={family.data?.movementFamily ?? ""}
+          disabled={save.isPending || family.isError}
+          onChange={(e) => save.mutate(e.target.value || null)}
+          className="mt-2 h-10 w-56 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm"
+        >
+          {FAMILIES.map((f) => (
+            <option key={f.value} value={f.value}>
+              {f.label}
+            </option>
+          ))}
+        </select>
+      )}
+      {family.isError && <IconText className="mt-1">{family.error.message}</IconText>}
+      {save.isError && <IconText className="mt-1">{save.error.message}</IconText>}
+    </div>
   )
 }

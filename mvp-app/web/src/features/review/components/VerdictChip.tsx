@@ -19,7 +19,7 @@ const STYLES: Record<Verdict, { label: string; tone: string; icon?: LucideIcon }
     tone: "text-[var(--color-warn)] bg-[var(--color-warn-tint)]",
   },
   NOT_APPLICABLE: {
-    label: "Sai góc quay",
+    label: "Chưa chấm",
     tone: "text-[var(--color-text-muted)] bg-[var(--color-surface-2)]",
   },
 }
