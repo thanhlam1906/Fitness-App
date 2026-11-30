@@ -346,7 +346,7 @@ public class AssistantTools {
 		// Tên toàn dấu câu/khoảng trắng chuẩn hoá thành rỗng: không khớp được bài nào, khỏi hỏi DB (bài có
 		// name_vi rỗng sẽ khớp "đúng" tên rỗng).
 		List<Exercise> found = query.isEmpty() ? List.of()
-				: exercises.searchByName(name.strip(), MIN_NAME_SIMILARITY, ToolCallLog.MAX_EXERCISE_CARDS);
+				: exercises.searchByName(name.strip(), MIN_NAME_SIMILARITY, ToolCallLog.MAX_EXERCISE_CARDS, false);
 		// Tên khớp đúng một bài thì các bài "gần tên" chỉ là nhiễu: "Push-up" không cần kèm "Incline push-up".
 		List<Exercise> exact = found.stream()
 				.filter(e -> query.equals(normalizeName(e.getNameEn())) || query.equals(normalizeName(e.getNameVi())))
@@ -375,15 +375,16 @@ public class AssistantTools {
 			+ "ý gõ tên tiếng Anh của bài. KHÔNG tự nhận xét form.";
 
 	@Tool(description = "Mở chấm form cho MỘT bài: dùng khi người dùng muốn chấm form, kiểm tra kỹ thuật, gửi video "
-			+ "một bài cụ thể. Truyền tên TIẾNG ANH thông dụng của bài (vd 'chống đẩy' → 'push-up'). Chỉ tìm bài admin "
-			+ "đã cài cách chấm. Không có tên bài thì KHÔNG gọi, hỏi lại người dùng muốn chấm bài nào.")
+			+ "một bài cụ thể. Truyền tên TIẾNG ANH thông dụng của bài (vd 'chống đẩy' → 'push-up'). Giữ đúng mức cụ "
+			+ "thể người dùng nói, KHÔNG tự thêm dụng cụ hay biến thể họ không nói (barbell, dumbbell, bodyweight…): "
+			+ "'squat' thì truyền 'squat', app tự cho người dùng chọn nếu có nhiều bài. Chỉ tìm bài admin đã cài cách "
+			+ "chấm. Không có tên bài thì KHÔNG gọi, hỏi lại người dùng muốn chấm bài nào.")
 	public GradableLookupResult findGradableExercise(
-			@ToolParam(description = "tên tiếng Anh thông dụng của bài, ví dụ 'bodyweight squat'") String name) {
+			// Thử thật 11-30: ví dụ cũ 'bodyweight squat' dạy model tự gắn biến thể, "bài squat" thành Barbell Back Squat.
+			@ToolParam(description = "tên tiếng Anh đúng như người dùng nói, ví dụ 'squat', 'push-up'") String name) {
 		String query = normalizeName(name);
-		// Lấy dư rồi lọc bài chấm được: searchByName trả cả bài nháp và bài chưa cài cách chấm.
 		List<Exercise> found = query.isEmpty() ? List.of()
-				: exercises.searchByName(name.strip(), MIN_NAME_SIMILARITY, 20).stream()
-						.filter(CardService::gradable).limit(ToolCallLog.MAX_EXERCISE_CARDS).toList();
+				: exercises.searchByName(name.strip(), MIN_NAME_SIMILARITY, ToolCallLog.MAX_EXERCISE_CARDS, true);
 		List<Exercise> exact = found.stream()
 				.filter(e -> query.equals(normalizeName(e.getNameEn())) || query.equals(normalizeName(e.getNameVi())))
 				.limit(1).toList();

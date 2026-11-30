@@ -173,6 +173,28 @@ class FormCheckChatIntegrationTest extends PostgresIntegrationTest {
 		assertThat(toolCallLog.card().kind()).isEqualTo(CardResponse.FORM_CHECK_START);
 	}
 
+	/**
+	 * Thử thật 11-30: "squat" chỉ ra Barbell Back Squat. Thư viện thật có hàng chục biến thể squat chưa cài cách
+	 * chấm, gần tên hơn Bodyweight Squat; lấy 20 bài gần nhất rồi mới lọc thì Bodyweight Squat rơi khỏi danh sách.
+	 */
+	@Test
+	void findGradable_nhieuBienTheChuaChamGanTenHon_vanRaCaHaiBaiSquat() {
+		asUser(newAuthedUser(Role.USER).userId());
+		try {
+			for (int i = 0; i < 25; i++) {
+				jdbc.update("INSERT INTO exercises (slug, name_en, is_active, is_draft) VALUES (?, ?, true, false)",
+						"fc-squat-fixture-" + i, "Squat " + (char) ('a' + i));
+			}
+
+			var result = tools.findGradableExercise("squat");
+
+			assertThat(result.exercises()).containsExactlyInAnyOrder("Bodyweight Squat", "Barbell Back Squat");
+			assertThat(toolCallLog.card().kind()).isEqualTo(CardResponse.EXERCISE_PICK);
+		} finally {
+			jdbc.update("DELETE FROM exercises WHERE slug LIKE 'fc-squat-fixture-%'");
+		}
+	}
+
 	@Test
 	void findGradable_baiChuaCaiCachCham_khongLen() {
 		asUser(newAuthedUser(Role.USER).userId());

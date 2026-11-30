@@ -26,6 +26,9 @@ public interface ExerciseRepository extends JpaRepository<Exercise, UUID> {
 	 * một tham số có tên.
 	 * COALESCE(..., false): bài mới nạp không có name_vi (NULL) làm cờ khớp thành NULL, mà ORDER BY DESC xếp
 	 * NULL lên đầu, đẩy bài khớp đúng xuống sau các bài chỉ gần tên.
+	 * onlyGradable: chỉ bài chấm form được (bật + analyzable, như CardService.gradable). Lọc trong SQL trước
+	 * LIMIT: lấy N bài gần tên rồi mới lọc thì hàng chục biến thể squat chưa chấm được đẩy Bodyweight Squat
+	 * ra ngoài (thử thật 11-30).
 	 */
 	@Query(value = """
 			SELECT * FROM (
@@ -36,11 +39,12 @@ public interface ExerciseRepository extends JpaRepository<Exercise, UUID> {
 			                = regexp_replace(lower(:name), '[\\s_.,/()''-]', '', 'g'), false)) AS is_exact,
 			           GREATEST(similarity(e.name_en, :name), similarity(COALESCE(e.name_vi, ''), :name)) AS score
 			    FROM exercises e
-			    WHERE e.is_active OR e.is_draft
+			    WHERE (e.is_active OR e.is_draft) AND (NOT :onlyGradable OR (e.is_active AND e.analyzable))
 			) t
 			WHERE t.is_exact OR t.score >= :minScore
 			ORDER BY t.is_exact DESC, t.score DESC, length(t.name_en)
 			LIMIT :limit
 			""", nativeQuery = true)
-	List<Exercise> searchByName(@Param("name") String name, @Param("minScore") double minScore, @Param("limit") int limit);
+	List<Exercise> searchByName(@Param("name") String name, @Param("minScore") double minScore, @Param("limit") int limit,
+			@Param("onlyGradable") boolean onlyGradable);
 }
