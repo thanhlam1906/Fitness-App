@@ -21,7 +21,12 @@ export function useAssistant() {
     mutationKey: ASK_KEY,
     mutationFn: async (body: AskVariables) => {
       const res = await api.post<AskResponse>("/assistant/messages", body)
-      await queryClient.fetchQuery({ queryKey: threadKey(res.threadId), queryFn: () => fetchThread(res.threadId) })
+      // staleTime 0: main.tsx để 30 s, câu thứ hai trong 30 s sẽ nhận bản cũ trong cache, tin mới không hiện.
+      await queryClient.fetchQuery({
+        queryKey: threadKey(res.threadId),
+        queryFn: () => fetchThread(res.threadId),
+        staleTime: 0,
+      })
       // Người tập đã mở cuộc khác lúc chờ thì không kéo họ về.
       if (getCurrentThread() === body.threadId) setCurrentThread(res.threadId)
       void queryClient.invalidateQueries({ queryKey: threadsKey })
