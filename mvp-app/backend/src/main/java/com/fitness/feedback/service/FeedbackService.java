@@ -1,5 +1,6 @@
 package com.fitness.feedback.service;
 
+import com.fitness.assistant.entity.AssistantMessage;
 import com.fitness.assistant.repository.AssistantMessageRepository;
 import com.fitness.feedback.dto.FeedbackRequest;
 import com.fitness.feedback.dto.FeedbackResponse;
@@ -43,19 +44,29 @@ public class FeedbackService {
 		// Chỉ góp ý được vào thứ của chính mình — 404 chứ không 403, không xác nhận thứ của người
 		// khác tồn tại (concept-backend-v1.md §5 Lớp 3). Trước đây hai nguồn đầu không kiểm: B ghi
 		// góp ý lên kết quả của A (bẩn số liệu admin), id không có thật thì 500.
+		AssistantMessage answer = request.assistantMessageId() == null ? null
+				: assistantMessages.findById(request.assistantMessageId())
+						.filter(m -> m.getUserId().equals(userId) && "ASSISTANT".equals(m.getRole()))
+						.orElse(null);
 		boolean own = request.reviewResultId() != null
 				? reviewResults.existsOwnedBy(request.reviewResultId(), userId)
 				: request.loadDecisionId() != null
 						? loadDecisions.existsByIdAndUserId(request.loadDecisionId(), userId)
-						: assistantMessages.findById(request.assistantMessageId())
-								.filter(m -> m.getUserId().equals(userId) && "ASSISTANT".equals(m.getRole()))
-								.isPresent();
+						: answer != null;
 		if (!own) {
 			throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy góp ý này");
 		}
-		CueFeedback saved = repository.save(new CueFeedback(
+		CueFeedback feedback = new CueFeedback(
 				userId, request.reviewResultId(), request.loadDecisionId(), request.assistantMessageId(),
-				request.isWrong(), request.note()));
+				request.isWrong(), request.note());
+		if (answer != null) {
+			// Người tập xoá cuộc trò chuyện thì tin gốc mất; bản chép giữ góp ý cho Kho kiến thức và Tổng quan
+			// (design-cham-form-chat-v1 §8).
+			String question = assistantMessages.findFirstByThreadIdAndRoleAndCreatedAtLessThanEqualOrderByCreatedAtDesc(
+					answer.getThreadId(), "USER", answer.getCreatedAt()).map(AssistantMessage::getContent).orElse(null);
+			feedback.snapshotAnswer(question, answer.getContent(), answer.getChunkIds());
+		}
+		CueFeedback saved = repository.save(feedback);
 		return new FeedbackResponse(saved.getId());
 	}
 }

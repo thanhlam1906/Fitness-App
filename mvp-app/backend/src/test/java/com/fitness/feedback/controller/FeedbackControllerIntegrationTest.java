@@ -43,6 +43,18 @@ class FeedbackControllerIntegrationTest extends PostgresIntegrationTest {
 				.isEqualTo("sai số buổi");
 	}
 
+	/** Chép câu trả lời lúc bấm để góp ý còn nguyên khi người tập xoá cuộc trò chuyện (design-cham-form-chat-v1 §8). */
+	@Test
+	void gopY_luuSnapshot() {
+		AuthedUser me = newAuthedUser(Role.USER);
+		UUID answerId = assistantAnswerOf(me.userId());
+
+		post(me, Map.of("assistantMessageId", answerId, "isWrong", true));
+
+		assertThat(jdbc.queryForObject("select answer_snapshot from cue_feedback where assistant_message_id = ?",
+				String.class, answerId)).isEqualTo("Tuần này bạn có 3 buổi.");
+	}
+
 	@Test
 	void otherUsersAnswer_returns404_notRecorded() {
 		UUID answerId = assistantAnswerOf(newAuthedUser(Role.USER).userId());

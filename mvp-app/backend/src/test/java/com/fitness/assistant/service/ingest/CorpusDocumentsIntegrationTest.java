@@ -13,6 +13,7 @@ import com.fitness.support.FakeEmbeddings;
 import com.fitness.support.PostgresIntegrationTest;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.BeforeEach;
@@ -91,6 +92,38 @@ class CorpusDocumentsIntegrationTest extends PostgresIntegrationTest {
 			assertThat(w.question()).isEqualTo("Ngủ bao lâu là đủ?");
 			assertThat(w.note()).isEqualTo("Tài liệu không nói vậy");
 			assertThat(w.chunkOrds()).containsExactly(1);
+		});
+	}
+
+	/** Người tập xoá cuộc trò chuyện (design-cham-form-chat-v1 §8): góp ý vẫn đếm, câu bị báo sai vẫn hiện. */
+	@Test
+	void xoaThread_khoKienThucVanDemSai_vaHienCauCu() {
+		String source = UUID.randomUUID() + "-bai-6.pdf";
+		PublishResponse doc = loader.publish(source, "Bài 6", MARKDOWN);
+		UUID chunk = jdbc.queryForObject("SELECT id FROM doc_chunks WHERE document_id = ? ORDER BY ord LIMIT 1",
+				UUID.class, doc.documentId());
+		AuthedUser me = newAuthedUser(Role.USER);
+		UUID thread = UUID.randomUUID();
+		message(me.userId(), thread, "USER", "Ngủ bao lâu?", List.of(), "2026-10-02T10:00:00Z");
+		UUID answer = message(me.userId(), thread, "ASSISTANT", "Ngủ đủ là được.", List.of(chunk),
+				"2026-10-02T10:00:05Z");
+		var posted = rest.exchange("/api/v1/feedback", HttpMethod.POST, new HttpEntity<>(
+				Map.of("assistantMessageId", answer, "isWrong", true, "note", "sai"), me.headers()), String.class);
+		assertThat(posted.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+
+		jdbc.update("DELETE FROM assistant_threads WHERE id = ?", thread);
+
+		HttpHeaders admin = newAuthedUser(Role.ADMIN).headers();
+		var rows = rest.exchange(BASE, HttpMethod.GET, new HttpEntity<>(admin), DocumentRowResponse[].class).getBody();
+		assertThat(Arrays.stream(rows).filter(r -> r.source().equals(source)).findFirst().orElseThrow().wrongCount())
+				.isEqualTo(1);
+		var detail = rest.exchange(BASE + "/" + doc.documentId(), HttpMethod.GET, new HttpEntity<>(admin),
+				DocumentDetailResponse.class).getBody();
+		assertThat(detail.wrongAnswers()).singleElement().satisfies(w -> {
+			assertThat(w.question()).isEqualTo("Ngủ bao lâu?");
+			assertThat(w.answer()).isEqualTo("Ngủ đủ là được.");
+			assertThat(w.note()).isEqualTo("sai");
+			assertThat(w.chunkOrds()).containsExactly(0);
 		});
 	}
 

@@ -3,6 +3,7 @@ package com.fitness.assistant.repository;
 import com.fitness.assistant.entity.AssistantMessage;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -11,6 +12,10 @@ public interface AssistantMessageRepository extends JpaRepository<AssistantMessa
 
 	/** Bộ nhớ hội thoại — N lượt gần nhất cùng thread, §6. */
 	List<AssistantMessage> findByUserIdAndThreadIdOrderByCreatedAtAsc(UUID userId, UUID threadId);
+
+	/** Câu hỏi đứng ngay trước một câu trả lời: chép kèm góp ý "cái này sai" (FeedbackService). */
+	Optional<AssistantMessage> findFirstByThreadIdAndRoleAndCreatedAtLessThanEqualOrderByCreatedAtDesc(
+			UUID threadId, String role, Instant createdAt);
 
 	/**
 	 * Tổng quan admin: số câu người tập gửi trợ lý từ `since`, theo ngày (múi `zone`) và người. Giữ cột
