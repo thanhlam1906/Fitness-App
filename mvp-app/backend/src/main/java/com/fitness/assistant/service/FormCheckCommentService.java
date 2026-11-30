@@ -123,11 +123,14 @@ public class FormCheckCommentService {
 				.collect(Collectors.joining(" "));
 		List<FtsRetriever.Chunk> chunks = weak.isBlank() ? List.of() : retriever.search(weak, 3);
 		String docs = chunks.stream().map(FtsRetriever.Chunk::content).collect(Collectors.joining("\n\n"));
+		// Mọi mục đạt mà vẫn dặn "nói mục chưa đạt trước" thì model bịa ra một mục chưa đạt (chạy thật 11-30).
+		String task = weak.isBlank()
+				? "Mọi mục trên đều đạt. Viết 1–2 câu khen ngắn, không nói mục nào chưa đạt, không bày lỗi mới."
+				: "Viết 2–4 câu: nói mục chưa đạt quan trọng nhất trước, lời khuyên lấy từ câu nhắc của mục và tài liệu.";
 		String prompt = "Bài: " + review.exerciseName() + "\nKết quả từng mục (code đo):\n" + factText
 				+ (docs.isBlank() ? "" : "\n\nTài liệu tham khảo:\n" + docs)
-				+ "\n\nViết 2–4 câu: nói mục chưa đạt quan trọng nhất trước, lời khuyên lấy từ câu nhắc của mục và tài "
-				+ "liệu. Không thêm số nào. Không nói về mục không có trong danh sách trên, không nói về góc quay hay "
-				+ "video khác. Văn bản thuần, không markdown.";
+				+ "\n\n" + task + " Không thêm số nào. Không nói về mục không có trong danh sách trên, không nói về góc "
+				+ "quay hay video khác. Văn bản thuần, không markdown.";
 		String answer;
 		try {
 			answer = bulkhead.executeSupplier(() -> openAi.executeSupplier(
@@ -142,7 +145,8 @@ public class FormCheckCommentService {
 
 	/**
 	 * Lưới chặn của code (spec §5.4): số không có căn cứ, nhắc mục không được chấm, nói ngược kết luận, dài hay có
-	 * markdown thì thay bằng câu mẫu. So sau khi bỏ dấu và chữ thường để "goi chum" cũng bị bắt.
+	 * markdown thì thay bằng câu mẫu. So sau khi bỏ dấu, dấu câu và chữ thường để "goi chum" hay `"Gối chụm" chưa đạt`
+	 * (tên mục trong ngoặc, chạy thật 11-30) cũng bị bắt.
 	 * ponytail: "nói ngược" chỉ bắt dạng "<mục> đạt" / "<mục> chưa đạt"; thẻ code dựng vẫn là nguồn đúng.
 	 */
 	static String guard(String answer, List<FormCheckFacts.CheckFact> valid, List<String> forbiddenNames,
@@ -154,17 +158,19 @@ public class FormCheckCommentService {
 		if (!numberGuard.isGrounded(answer, grounding)) {
 			return COMMENT_FALLBACK;
 		}
-		String folded = SafetyGate.fold(answer);
+		String folded = plain(answer);
 		for (String name : forbiddenNames) {
-			if (name != null && folded.contains(SafetyGate.fold(name))) {
+			if (name != null && folded.contains(plain(name))) {
 				return COMMENT_FALLBACK;
 			}
 		}
+		if (valid.stream().allMatch(f -> "PASS".equals(f.verdict())) && folded.contains("chua dat")) {
+			return COMMENT_FALLBACK;
+		}
 		for (FormCheckFacts.CheckFact f : valid) {
-			String n = SafetyGate.fold(f.name());
-			boolean saysPass = folded.matches("(?s).*" + java.util.regex.Pattern.quote(n) + " (da |)dat.*")
-					&& !folded.contains(n + " chua dat");
+			String n = plain(f.name());
 			boolean saysFail = folded.contains(n + " chua dat");
+			boolean saysPass = !saysFail && folded.matches(".*" + java.util.regex.Pattern.quote(n) + " (da )?dat.*");
 			if (("FAIL".equals(f.verdict()) || "WARN".equals(f.verdict())) && saysPass) {
 				return COMMENT_FALLBACK;
 			}
@@ -173,6 +179,11 @@ public class FormCheckCommentService {
 			}
 		}
 		return answer.strip();
+	}
+
+	/** Chữ thường, bỏ dấu, dấu câu thành khoảng trắng: so tên mục không phụ thuộc cách LLM trích dẫn. */
+	private static String plain(String s) {
+		return SafetyGate.fold(s).replaceAll("[^a-z0-9]+", " ").strip();
 	}
 
 	/** Một dòng mục cho prompt. */

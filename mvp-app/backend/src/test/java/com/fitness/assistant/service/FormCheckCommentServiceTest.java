@@ -48,6 +48,21 @@ class FormCheckCommentServiceTest {
 	}
 
 	@Test
+	void nhanXet_tenMucTrongNgoac_noiNguoc_biThay() {
+		// Chạy thật 11-30: LLM viết `Mục "Gối không chụm" chưa đạt` cho mục Đạt, dấu ngoặc làm lưới chặn bỏ lọt.
+		assertThat(guard("Mục \"Thân không đổ về trước\" chưa đạt là điểm cần sửa."))
+				.isEqualTo(FormCheckCommentService.COMMENT_FALLBACK);
+		assertThat(guard("Mục “Ngồi đủ sâu” đã đạt.")).isEqualTo(FormCheckCommentService.COMMENT_FALLBACK);
+	}
+
+	@Test
+	void moiMucDeuDat_maNoiChuaDat_biThay() {
+		String answer = "Bạn còn một chỗ chưa đạt, chú ý giữ gối thẳng hướng mũi chân.";
+		assertThat(FormCheckCommentService.guard(answer, List.of(TORSO), MISSING, GROUNDING, new NumberGuard()))
+				.isEqualTo(FormCheckCommentService.COMMENT_FALLBACK);
+	}
+
+	@Test
 	void nhanXet_markdownHoacDai_biThay() {
 		assertThat(guard("**Ngồi sâu hơn**")).isEqualTo(FormCheckCommentService.COMMENT_FALLBACK);
 		assertThat(guard("Hạ hông thấp hơn. ".repeat(40))).isEqualTo(FormCheckCommentService.COMMENT_FALLBACK);
