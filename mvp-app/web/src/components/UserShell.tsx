@@ -1,5 +1,5 @@
 import type { ReactNode } from "react"
-import { CalendarDays, Camera, Settings } from "lucide-react"
+import { CalendarDays, Settings } from "lucide-react"
 import { AssistantTabIcon } from "@/components/AssistantMark"
 import { NavLink, useLocation } from "react-router"
 import { cn } from "@/lib/cn"
@@ -9,12 +9,11 @@ import { SHEET_FOCUS } from "@/components/ui/sheet"
  * Bản user là màn điện thoại (design dựng trong khung 402×874), nên nội dung
  * chạy một cột hẹp căn giữa kể cả trên màn hình rộng.
  */
-// Nhãn tối đa 2 chữ để 4 tab vừa một hàng trên khung 402px; icon gánh phần
-// nhận diện, chữ chỉ để khỏi phải đoán icon.
+// Nhãn tối đa 2 chữ để các tab vừa một hàng trên khung 402px; icon gánh phần
+// nhận diện, chữ chỉ để khỏi phải đoán icon. Chấm form nằm trong Trợ lý (design-cham-form-chat-v1).
 const TABS = [
   { to: "/schedule", label: "Lịch", Icon: CalendarDays },
   { to: "/assistant", label: "Trợ lý", Icon: AssistantTabIcon },
-  { to: "/form-check", label: "Chấm form", Icon: Camera },
   { to: "/settings", label: "Cài đặt", Icon: Settings },
 ]
 

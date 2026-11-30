@@ -27,7 +27,7 @@ export const HELP: Record<HelpKey, string[]> = {
   range: [
     "Khoảng độ được tính là đúng. Ví dụ ngồi đủ sâu: góc gối lúc sâu nhất từ (trống) đến 100°, tức là không quá 100°.",
     "Bỏ trống ô “từ” nếu chỉ cần không quá; bỏ trống ô “đến” nếu chỉ cần ít nhất.",
-    "Chưa biết điền số nào? Tự tập trước camera, xem số đo trên màn kết quả rồi điền.",
+    "Chưa biết điền số nào? Gửi thử video trong Trợ lý, xem số đo trên thẻ kết quả rồi điền.",
   ],
   warn: [
     "Vùng vàng giữa đúng và sai: người tập chỉ bị nhắc nhẹ. Ví dụ đạt đến 100°, sát quy chuẩn 15° thì 100°–115° nhắc nhẹ, trên 115° mới tính là sai. Để 0 nếu không cần.",

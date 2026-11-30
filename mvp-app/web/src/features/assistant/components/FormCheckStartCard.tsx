@@ -12,11 +12,11 @@ const ANGLE_IMAGE: Record<ViewCode, { src: string; alt: string }> = {
   DIAGONAL: { src: "/form-check/goc-cheo.jpg", alt: "Điện thoại đặt chéo 45 độ phía trước người tập." },
 }
 
-/** Câu dặn mặc định khi admin bỏ trống ô tương ứng. */
+/** Câu dặn mặc định khi admin bỏ trống ô tương ứng, cùng chữ mờ trong ô ở form admin (FilmingGuideFields). */
 const TIPS: { label: string; key: "distance" | "lighting" | "duration"; fallback: string }[] = [
-  { label: "Khoảng cách", key: "distance", fallback: "cách 2–3 m, cả người trong khung suốt set." },
-  { label: "Ánh sáng", key: "lighting", fallback: "từ phía trước, tránh ngược sáng." },
-  { label: "Độ dài", key: "duration", fallback: "3–5 rep, tối đa 30 giây." },
+  { label: "Khoảng cách", key: "distance", fallback: "Cách 2–3 m, cả người trong khung suốt set." },
+  { label: "Ánh sáng", key: "lighting", fallback: "Ánh sáng từ phía trước, tránh ngược sáng." },
+  { label: "Độ dài", key: "duration", fallback: "Quay 3–5 rep là đủ, tối đa 30 giây." },
 ]
 
 /**

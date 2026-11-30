@@ -27,10 +27,6 @@ import { TemplateListPage } from "@/features/admin/pages/TemplateListPage"
 import { UserDetailPage } from "@/features/admin/pages/UserDetailPage"
 import { UserListPage } from "@/features/admin/pages/UserListPage"
 import { WorkoutInsightsPage } from "@/features/admin/pages/WorkoutInsightsPage"
-import { FilmingGuidePage } from "@/features/review/pages/FilmingGuidePage"
-import { FormCheckListPage } from "@/features/review/pages/FormCheckListPage"
-import { LiveCheckPage } from "@/features/review/pages/LiveCheckPage"
-import { ReviewResultPage } from "@/features/review/pages/ReviewResultPage"
 import { MySchedulePage } from "@/features/schedule/pages/MySchedulePage"
 import { MyProgramPage } from "@/features/schedule/pages/MyProgramPage"
 import { SchedulePage } from "@/features/schedule/pages/SchedulePage"
@@ -76,10 +72,6 @@ export function App() {
                     path="/workout/:scheduledWorkoutId/finish"
                     element={<FinishSessionPage />}
                   />
-                  <Route path="/form-check" element={<FormCheckListPage />} />
-                  <Route path="/form-check/:exerciseId/live" element={<LiveCheckPage />} />
-                  <Route path="/form-check/result/:reviewId" element={<ReviewResultPage />} />
-                  <Route path="/form-check/:exerciseId" element={<FilmingGuidePage />} />
                   <Route path="/settings" element={<SettingsPage />} />
                   <Route path="/settings/profile" element={<ProfilePage />} />
                   <Route path="/settings/progress" element={<ProgressPage />} />

@@ -5,7 +5,7 @@ import { cn } from "@/lib/cn"
 import { VIEW_NAME, VIEW_ORDER, type ViewCode } from "@/lib/formMeasures"
 import type { ExerciseFormValues } from "@/features/admin/utils/filmingGuideForm"
 
-/** Câu người tập thấy khi ô bỏ trống — chép từ DEFAULT_TIPS của FilmingGuidePage, hiện làm chữ mờ trong ô. */
+/** Câu người tập thấy khi ô bỏ trống — cùng câu TIPS của thẻ chấm form trong trợ lý, hiện làm chữ mờ trong ô. */
 const PLACEHOLDER = {
   distance: "Cách 2–3 m, cả người trong khung suốt set.",
   lighting: "Ánh sáng từ phía trước, tránh ngược sáng.",
@@ -15,7 +15,7 @@ const PLACEHOLDER = {
 /**
  * Mục "Hướng dẫn quay" thay ô JSON cũ (doc/design-anh-bai-tap-v1.md §2, mockup doc/mockup-anh-bai-tap).
  * Lưu ý góc nào bài chưa có khớp cần kiểm thì vẫn cho gõ trước, nhưng ghi rõ người tập chưa thấy:
- * màn gửi clip chỉ hiện thẻ các góc có trong checkViews.
+ * thẻ chấm form trong trợ lý chỉ hiện các góc có khớp cần kiểm.
  */
 export function FilmingGuideFields({
   register,

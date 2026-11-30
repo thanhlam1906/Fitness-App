@@ -84,7 +84,7 @@ export function SettingsPage() {
 
       <Group title="Khác">
         <Row to="/settings/password" Icon={KeyRound} title="Đổi mật khẩu" />
-        <Row to="/settings/privacy" Icon={ShieldCheck} title="Dữ liệu & quyền riêng tư" sub="Camera, video, trợ lý" />
+        <Row to="/settings/privacy" Icon={ShieldCheck} title="Dữ liệu & quyền riêng tư" sub="Video, trợ lý" />
         <Row to="/settings/about" Icon={Info} title="Giới thiệu & điều khoản" sub="Cam kết an toàn" />
       </Group>
 
