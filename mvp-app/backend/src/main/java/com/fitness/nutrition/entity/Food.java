@@ -1,0 +1,111 @@
+package com.fitness.nutrition.entity;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.UUID;
+
+/** Bảng foods, V25__nutrition.sql. Số là của MỘT khẩu phần (`portionLabel`), admin nhập kèm nguồn. */
+@Entity
+@Table(name = "foods")
+public class Food {
+
+	@Id
+	@GeneratedValue
+	private UUID id;
+
+	@Column(name = "name_vi", nullable = false, unique = true)
+	private String nameVi;
+
+	@Column(name = "portion_label", nullable = false)
+	private String portionLabel;
+
+	@Column(nullable = false)
+	private BigDecimal kcal;
+
+	@Column(name = "protein_g", nullable = false)
+	private BigDecimal proteinG;
+
+	@Column(name = "carb_g", nullable = false)
+	private BigDecimal carbG;
+
+	@Column(name = "fat_g", nullable = false)
+	private BigDecimal fatG;
+
+	@Column(nullable = false)
+	private String source;
+
+	@Column(nullable = false)
+	private boolean active = true;
+
+	@Column(name = "created_at", nullable = false, updatable = false)
+	private Instant createdAt = Instant.now();
+
+	@Column(name = "updated_at", nullable = false)
+	private Instant updatedAt = Instant.now();
+
+	protected Food() {
+	}
+
+	public Food(String nameVi, String portionLabel, BigDecimal kcal, BigDecimal proteinG, BigDecimal carbG,
+			BigDecimal fatG, String source) {
+		apply(nameVi, portionLabel, kcal, proteinG, carbG, fatG, source);
+	}
+
+	public void apply(String nameVi, String portionLabel, BigDecimal kcal, BigDecimal proteinG, BigDecimal carbG,
+			BigDecimal fatG, String source) {
+		this.nameVi = nameVi;
+		this.portionLabel = portionLabel;
+		this.kcal = kcal;
+		this.proteinG = proteinG;
+		this.carbG = carbG;
+		this.fatG = fatG;
+		this.source = source;
+		this.updatedAt = Instant.now();
+	}
+
+	public void deactivate() {
+		this.active = false;
+		this.updatedAt = Instant.now();
+	}
+
+	public UUID getId() {
+		return id;
+	}
+
+	public String getNameVi() {
+		return nameVi;
+	}
+
+	public String getPortionLabel() {
+		return portionLabel;
+	}
+
+	public BigDecimal getKcal() {
+		return kcal;
+	}
+
+	public BigDecimal getProteinG() {
+		return proteinG;
+	}
+
+	public BigDecimal getCarbG() {
+		return carbG;
+	}
+
+	public BigDecimal getFatG() {
+		return fatG;
+	}
+
+	public String getSource() {
+		return source;
+	}
+
+	public boolean isActive() {
+		return active;
+	}
+}
