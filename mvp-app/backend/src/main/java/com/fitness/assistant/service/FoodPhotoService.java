@@ -51,8 +51,9 @@ import org.springframework.web.server.ResponseStatusException;
 
 /**
  * Trợ lý nhận ảnh món ăn (design-thuc-don-v1 §8.1). Model chỉ được trả TÊN món có trong danh sách, khuôn trả về không có
- * trường số nào; calo và 3 chất do code nhân từ danh sách món (bất biến 1). Ảnh chỉ nằm trong bộ nhớ của lời gọi này:
- * không ghi đĩa, không ghi DB, không log (bất biến xoá clip áp cho ảnh).
+ * trường số nào; calo và 3 chất do code nhân từ danh sách món (bất biến 1). App không giữ ảnh: chỉ nằm trong bộ nhớ của
+ * lời gọi này, không ghi DB, không log, không endpoint trả lại (bất biến xoá clip áp cho ảnh). Tomcat vẫn có file tạm của
+ * phần multipart trong lúc nhận request và tự xoá khi request xong; giữ ngưỡng mặc định để upload không nằm cả trong heap.
  */
 @Service
 public class FoodPhotoService {
