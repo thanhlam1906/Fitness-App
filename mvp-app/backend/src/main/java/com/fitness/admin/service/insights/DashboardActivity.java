@@ -50,7 +50,7 @@ public final class DashboardActivity {
 		int size = (days + step - 1) / step;
 		LocalDate first = today.minusDays(days - 1L);
 
-		int[][] wrong = new int[size][3];
+		int[][] wrong = new int[size][4];
 		for (FeedbackDay f : feedback) {
 			int i = index(first, f.day(), step, size);
 			if (i >= 0) {
@@ -76,7 +76,7 @@ public final class DashboardActivity {
 		List<TimelinePointResponse> timeline = new ArrayList<>();
 		for (int i = 0; i < size; i++) {
 			timeline.add(new TimelinePointResponse(first.plusDays((long) i * step),
-					wrong[i][0], wrong[i][1], wrong[i][2], asked[i], askers.get(i).size()));
+					wrong[i][0], wrong[i][1], wrong[i][2], wrong[i][3], asked[i], askers.get(i).size()));
 		}
 
 		List<FormCheckStatResponse> top = formChecks.stream()
@@ -104,6 +104,7 @@ public final class DashboardActivity {
 		return switch (source) {
 			case "FORM" -> 0;
 			case "LOAD" -> 1;
+			case "NUTRITION" -> 3;
 			default -> 2;
 		};
 	}

@@ -7,7 +7,10 @@ import com.fitness.assistant.entity.AssistantThread;
 import com.fitness.assistant.repository.AssistantMessageRepository;
 import com.fitness.assistant.repository.AssistantThreadRepository;
 import com.fitness.auth.entity.Role;
+import com.fitness.feedback.repository.CueFeedbackRepository;
 import com.fitness.support.PostgresIntegrationTest;
+import java.time.Instant;
+import java.time.LocalDate;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -29,6 +32,8 @@ class FeedbackControllerIntegrationTest extends PostgresIntegrationTest {
 	private AssistantThreadRepository threads;
 	@Autowired
 	private JdbcTemplate jdbc;
+	@Autowired
+	private CueFeedbackRepository feedbackRepository;
 
 	@Test
 	void wrongAssistantAnswer_isRecordedWithNote() {
@@ -94,6 +99,41 @@ class FeedbackControllerIntegrationTest extends PostgresIntegrationTest {
 		AuthedUser me = newAuthedUser(Role.USER);
 		var resp = post(me, Map.of("assistantMessageId", assistantAnswerOf(me.userId()),
 				"loadDecisionId", UUID.randomUUID(), "isWrong", true));
+
+		assertThat(resp.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+	}
+
+	/** Mức nên ăn (design-thuc-don-v1 §6): server tự chụp mức hiện tại, không nhận số từ client. */
+	@Test
+	void baoSaiMucNenAn_luuAnhChup() {
+		AuthedUser me = newAuthedUser(Role.USER);
+		jdbc.update("INSERT INTO profiles (user_id, goal, sessions_per_week, birth_year, gender) VALUES (?, 'MUSCLE', 4, ?, 'MALE')",
+				me.userId(), (short) (LocalDate.now().getYear() - 30));
+		jdbc.update("INSERT INTO body_metrics (user_id, height_cm, weight_kg, measured_on) VALUES (?, 175, 70, ?)",
+				me.userId(), LocalDate.now());
+
+		var resp = post(me, Map.of("nutritionTarget", true, "isWrong", true, "note", "thấp quá"));
+
+		assertThat(resp.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+		assertThat(jdbc.queryForObject(
+				"select (nutrition_target_snapshot ->> 'kcal')::int from cue_feedback where user_id = ?", Integer.class,
+				me.userId())).isEqualTo(2810);
+		assertThat(feedbackRepository.wrongByDayAndSourceSince(Instant.now().minusSeconds(60), "Asia/Ho_Chi_Minh"))
+				.anyMatch(row -> "NUTRITION".equals(row[1]));
+	}
+
+	@Test
+	void baoSaiMucNenAn_thieuHoSo_404() {
+		var resp = post(newAuthedUser(Role.USER), Map.of("nutritionTarget", true, "isWrong", true));
+
+		assertThat(resp.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+	}
+
+	@Test
+	void mucNenAnKemCauTraLoi_bi400() {
+		AuthedUser me = newAuthedUser(Role.USER);
+		var resp = post(me, Map.of("nutritionTarget", true, "assistantMessageId", assistantAnswerOf(me.userId()),
+				"isWrong", true));
 
 		assertThat(resp.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
 	}

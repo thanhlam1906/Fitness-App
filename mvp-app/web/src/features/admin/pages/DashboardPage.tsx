@@ -196,6 +196,7 @@ const SOURCES = [
   ["wrongForm", "Chấm form"],
   ["wrongLoad", "Tăng giảm tạ"],
   ["wrongAssistant", "Trợ lý"],
+  ["wrongNutrition", "Mức nên ăn"],
 ] as const
 
 function Charts({ data, days }: { data: AdminDashboard; days: InsightDays }) {

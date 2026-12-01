@@ -97,7 +97,9 @@ describe("hoạt động theo thời gian", () => {
   })
 
   it("góp ý bị báo sai của một điểm cộng đủ ba nguồn", () => {
-    expect(wrongTotal({ start: "2026-10-09", wrongForm: 2, wrongLoad: 1, wrongAssistant: 3, questions: 9, askers: 4 })).toBe(6)
+    expect(
+      wrongTotal({ start: "2026-10-09", wrongForm: 2, wrongLoad: 1, wrongAssistant: 3, wrongNutrition: 4, questions: 9, askers: 4 }),
+    ).toBe(10)
   })
 
   it("toạ độ đường: điểm đầu sát trái, điểm cuối sát phải, số lớn nhất ở mép trên trừ lề", () => {

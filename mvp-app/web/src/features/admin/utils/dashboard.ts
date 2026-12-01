@@ -76,7 +76,7 @@ export function pointLabel(start: string, unit: AdminDashboard["timelineUnit"]):
 }
 
 export function wrongTotal(p: TimelinePoint): number {
-  return p.wrongForm + p.wrongLoad + p.wrongAssistant
+  return p.wrongForm + p.wrongLoad + p.wrongAssistant + p.wrongNutrition
 }
 
 /**

@@ -41,6 +41,15 @@ class DashboardActivityTest {
 	}
 
 	@Test
+	void gopYMucNenAn_vaoONutrition() {
+		var r = compute(7, List.of(), List.of(new FeedbackDay(TODAY, "NUTRITION", 2), new FeedbackDay(TODAY, "ASSISTANT", 1)),
+				List.of());
+
+		assertThat(r.timeline().getLast()).extracting(TimelinePointResponse::wrongNutrition,
+				TimelinePointResponse::wrongAssistant).containsExactly(2, 1);
+	}
+
+	@Test
 	void feedback_landsOnItsDayBySource_andDaysOutsideRangeAreIgnored() {
 		var r = compute(7, List.of(), List.of(
 				new FeedbackDay(TODAY, "FORM", 2),

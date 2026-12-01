@@ -53,6 +53,11 @@ public class CueFeedback {
 	@Column(name = "chunk_ids_snapshot", columnDefinition = "uuid[]")
 	private UUID[] chunkIdsSnapshot;
 
+	/** Mức nên ăn lúc bấm "cái này sai" (design-thuc-don-v1 §6): mức không lưu bảng nên chụp lại đầu vào và 4 số. */
+	@JdbcTypeCode(SqlTypes.JSON)
+	@Column(name = "nutrition_target_snapshot", columnDefinition = "jsonb")
+	private String nutritionTargetSnapshot;
+
 	@Column(name = "created_at", nullable = false, updatable = false)
 	private Instant createdAt = Instant.now();
 
@@ -73,6 +78,10 @@ public class CueFeedback {
 		this.questionSnapshot = question;
 		this.answerSnapshot = answer;
 		this.chunkIdsSnapshot = chunkIds;
+	}
+
+	public void snapshotNutritionTarget(String json) {
+		this.nutritionTargetSnapshot = json;
 	}
 
 	public String getAnswerSnapshot() {

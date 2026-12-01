@@ -30,6 +30,7 @@ public record AdminDashboardResponse(
 
 	/** start = ngày đầu của điểm. wrong* = góp ý bị báo sai theo nguồn; questions = câu gửi trợ lý; askers = số người hỏi. */
 	public record TimelinePointResponse(
-			LocalDate start, int wrongForm, int wrongLoad, int wrongAssistant, int questions, int askers) {
+			LocalDate start, int wrongForm, int wrongLoad, int wrongAssistant, int wrongNutrition, int questions,
+			int askers) {
 	}
 }

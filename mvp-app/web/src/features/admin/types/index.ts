@@ -252,6 +252,7 @@ export type TimelinePoint = {
   wrongForm: number
   wrongLoad: number
   wrongAssistant: number
+  wrongNutrition: number
   questions: number
   askers: number
 }
