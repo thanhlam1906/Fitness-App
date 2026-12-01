@@ -1,5 +1,5 @@
 import type { ReactNode } from "react"
-import { CalendarDays, Settings } from "lucide-react"
+import { CalendarDays, Settings, Utensils } from "lucide-react"
 import { AssistantTabIcon } from "@/components/AssistantMark"
 import { NavLink, useLocation } from "react-router"
 import { cn } from "@/lib/cn"
@@ -10,9 +10,11 @@ import { SHEET_FOCUS } from "@/components/ui/sheet"
  * chạy một cột hẹp căn giữa kể cả trên màn hình rộng.
  */
 // Nhãn tối đa 2 chữ để các tab vừa một hàng trên khung 402px; icon gánh phần
-// nhận diện, chữ chỉ để khỏi phải đoán icon. Chấm form nằm trong Trợ lý (design-cham-form-chat-v1).
+// nhận diện, chữ chỉ để khỏi phải đoán icon. Chấm form nằm trong Trợ lý (design-cham-form-chat-v1), Thực đơn
+// giữa Lịch và Trợ lý (design-thuc-don-v1 §7).
 const TABS = [
   { to: "/schedule", label: "Lịch", Icon: CalendarDays },
+  { to: "/meals", label: "Thực đơn", Icon: Utensils },
   { to: "/assistant", label: "Trợ lý", Icon: AssistantTabIcon },
   { to: "/settings", label: "Cài đặt", Icon: Settings },
 ]

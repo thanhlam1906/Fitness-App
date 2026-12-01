@@ -11,11 +11,13 @@ import {
   ScrollText,
   ShieldCheck,
   Users,
+  Utensils,
   type LucideIcon,
 } from "lucide-react"
 import { useAuth } from "@/features/auth/components/AuthContext"
 import { Logo } from "@/components/Logo"
 import { useDocuments } from "@/features/admin/api/useCorpus"
+import { useAdminFoods } from "@/features/admin/api/useAdminFoods"
 import { useExercises } from "@/features/exercise/api/useExercises"
 import { useTemplates } from "@/features/admin/api/useTemplates"
 import { useAdminOverview } from "@/features/admin/api/useAdminUsers"
@@ -45,6 +47,7 @@ function useGroups(): { title: string; items: Item[] }[] {
   const templates = useTemplates()
   const overview = useAdminOverview()
   const corpus = useDocuments()
+  const foods = useAdminFoods()
 
   return [
     {
@@ -60,6 +63,7 @@ function useGroups(): { title: string; items: Item[] }[] {
       title: "Chấm form",
       items: [
         { label: "Bài tập và quy chuẩn", to: "/admin/exercises", count: exercises.data?.length, Icon: Gauge },
+        { label: "Món ăn", to: "/admin/foods", count: foods.data?.length, Icon: Utensils },
       ],
     },
     {

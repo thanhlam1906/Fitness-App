@@ -10,6 +10,7 @@ import { LoginPage } from "@/features/auth/pages/LoginPage"
 import { RegisterPage } from "@/features/auth/pages/RegisterPage"
 import { homePath } from "@/features/auth/utils/homePath"
 import { AssistantPage } from "@/features/assistant/pages/AssistantPage"
+import { MealsPage } from "@/features/nutrition/pages/MealsPage"
 import { OnboardingPage } from "@/features/onboarding/pages/OnboardingPage"
 import { ProgramSelectionPage } from "@/features/program/pages/ProgramSelectionPage"
 import { AboutPage } from "@/features/profile/pages/AboutPage"
@@ -22,6 +23,7 @@ import { CorpusPage } from "@/features/admin/pages/CorpusPage"
 import { ExerciseFormPage } from "@/features/admin/pages/ExerciseFormPage"
 import { AuditLogPage } from "@/features/admin/pages/AuditLogPage"
 import { ExerciseListPage } from "@/features/admin/pages/ExerciseListPage"
+import { FoodListPage } from "@/features/admin/pages/FoodListPage"
 import { TemplateFormPage } from "@/features/admin/pages/TemplateFormPage"
 import { TemplateListPage } from "@/features/admin/pages/TemplateListPage"
 import { UserDetailPage } from "@/features/admin/pages/UserDetailPage"
@@ -64,6 +66,7 @@ export function App() {
                   <Route path="/onboarding" element={<OnboardingPage />} />
                   <Route path="/program" element={<ProgramSelectionPage />} />
                   <Route path="/schedule" element={<SchedulePage />} />
+                  <Route path="/meals" element={<MealsPage />} />
                   <Route path="/assistant" element={<AssistantPage />} />
                   <Route path="/my-schedule" element={<MySchedulePage />} />
                   <Route path="/my-program" element={<MyProgramPage />} />
@@ -132,6 +135,14 @@ export function App() {
                     element={
                       <RequireAdmin>
                         <ExerciseFormPage />
+                      </RequireAdmin>
+                    }
+                  />
+                  <Route
+                    path="/admin/foods"
+                    element={
+                      <RequireAdmin>
+                        <FoodListPage />
                       </RequireAdmin>
                     }
                   />
