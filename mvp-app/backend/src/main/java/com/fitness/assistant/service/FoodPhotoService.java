@@ -23,13 +23,11 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.math.BigDecimal;
-import java.text.NumberFormat;
 import java.time.LocalDate;
 import java.util.Collections;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
@@ -146,11 +144,7 @@ public class FoodPhotoService {
 			return impact.unknownNames().isEmpty() ? NO_MATCH
 					: NO_MATCH + " Mình nhìn thấy: " + String.join(", ", impact.unknownNames()) + ".";
 		}
-		NumberFormat vi = NumberFormat.getIntegerInstance(Locale.forLanguageTag("vi-VN"));
-		String dishes = impact.items().stream().map(MealImpactResponse.ItemResponse::nameVi)
-				.collect(Collectors.joining(" và "));
-		String target = impact.target() == null ? "" : " / " + vi.format(impact.target().kcal());
-		return "Mình thấy " + dishes + ". Nếu ăn, cả ngày dự kiến " + vi.format(impact.after().kcal()) + target + " calo.";
+		return "Mình thấy " + MealImpactText.names(impact) + ". Nếu ăn, " + MealImpactText.dayTotal(impact) + ".";
 	}
 
 	private FoodRecognition recognize(byte[] jpeg, List<String> names, String note) {

@@ -264,7 +264,11 @@ public class AssistantService {
 
 			// Lấy trước finally: clear() ở đó xoá luôn thẻ.
 			List<ExerciseCardResponse> cards = toolCallLog.exerciseCards();
-			CardResponse formCard = toolCallLog.card();
+			CardResponse toolCard = toolCallLog.card();
+			// Thẻ "Nếu ăn thêm" (design-thuc-don-v1 §8.3): model được viết câu quanh số của tool, NumberGuard kiểm như
+			// mọi câu khác. Thẻ chấm form thì câu do code viết.
+			CardResponse mealCard = toolCard != null && CardResponse.MEAL_IMPACT.equals(toolCard.kind()) ? toolCard : null;
+			CardResponse formCard = mealCard == null ? toolCard : null;
 			if (formCard != null) {
 				// Thẻ chấm form: câu chữ do code viết, model không có gì để nói thêm về form (§5.1).
 				String text = CardResponse.FORM_CHECK_START.equals(formCard.kind())
@@ -301,6 +305,11 @@ public class AssistantService {
 
 			Classification classification = classify(answer, toolsCalled, chunks);
 
+			if (!grounded && mealCard != null) {
+				// Có thẻ món ăn thì thay bằng câu mẫu của code và GIỮ thẻ, như thẻ bài: một câu sai không làm mất thẻ.
+				return persistAndReturn(userId, threadId, MealImpactText.fallback(mealCard.mealImpact()), false,
+						classification.intent(), List.of(), List.of(), toolsCalled, "NUMBERS_UNGROUNDED", List.of(), mealCard);
+			}
 			if (!grounded) {
 				// Câu dự phòng không dựa vào tài liệu nào (thay hẳn câu trả lời của model) — kèm
 				// "Nguồn" ở đây cũng là bịa nguồn, dù intent vẫn ghi log đúng là A.
@@ -309,11 +318,11 @@ public class AssistantService {
 			}
 			// Câu trả lời có thẻ không kèm "Nguồn": classify không tự bỏ nguồn khi có gọi tool, và nội dung
 			// thẻ đến từ DB chứ không từ tài liệu — gắn nguồn tài liệu vào đó là bịa nguồn.
-			boolean hasCards = !cards.isEmpty();
+			boolean hasCards = !cards.isEmpty() || mealCard != null;
 			return persistAndReturn(userId, threadId, answer, false, classification.intent(),
 					hasCards ? List.of() : classification.sourceTitles(),
 					hasCards ? List.of() : classification.citedChunkIds(), toolsCalled, "OK", cards,
-					hasCards ? CardResponse.guide(cards) : null);
+					!cards.isEmpty() ? CardResponse.guide(cards) : mealCard);
 		} finally {
 			toolCallLog.clear();
 		}

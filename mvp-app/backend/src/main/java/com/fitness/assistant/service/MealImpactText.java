@@ -1,0 +1,62 @@
+package com.fitness.assistant.service;
+
+import com.fitness.nutrition.dto.MealImpactResponse;
+import com.fitness.nutrition.dto.MealTotalsResponse;
+import java.math.BigDecimal;
+import java.text.NumberFormat;
+import java.util.Locale;
+import java.util.stream.Collectors;
+
+/**
+ * Câu chữ quanh thẻ ảnh hưởng, do code viết từ số code tính (design-thuc-don-v1 §8). Số in kiểu Việt ("2.350"):
+ * NumberGuard coi "2.350" khác "2350", nên mọi số model được dùng phải có sẵn đúng dạng này trong kết quả tool.
+ */
+public final class MealImpactText {
+
+	private MealImpactText() {
+	}
+
+	static String vi(int n) {
+		return NumberFormat.getIntegerInstance(Locale.forLanguageTag("vi-VN")).format(n);
+	}
+
+	static String names(MealImpactResponse impact) {
+		return impact.items().stream().map(MealImpactResponse.ItemResponse::nameVi).collect(Collectors.joining(" và "));
+	}
+
+	/** "cả ngày dự kiến 2.750 / 2.810 calo"; thiếu mức nên ăn thì bỏ vế " / …". */
+	static String dayTotal(MealImpactResponse impact) {
+		String target = impact.target() == null ? "" : " / " + vi(impact.target().kcal());
+		return "cả ngày dự kiến " + vi(impact.after().kcal()) + target + " calo";
+	}
+
+	/** Câu mẫu khi câu của model không qua được kiểm số: giữ thẻ, thay lời. */
+	static String fallback(MealImpactResponse impact) {
+		return "Nếu ăn thêm " + names(impact) + ", " + dayTotal(impact) + ".";
+	}
+
+	/** Số đưa cho model (kết quả tool) và làm căn cứ NumberGuard, đã in kiểu Việt. */
+	public static String facts(MealImpactResponse impact) {
+		StringBuilder s = new StringBuilder();
+		impact.items().forEach(i -> s.append("Món: ").append(i.nameVi()).append(", ").append(servings(i.servings()))
+				.append(" khẩu phần (").append(i.portionLabel()).append("). "));
+		MealTotalsResponse b = impact.before();
+		MealTotalsResponse a = impact.after();
+		s.append("Cả ngày trước khi ăn: ").append(vi(b.kcal())).append(" calo; sau khi ăn: ").append(vi(a.kcal()))
+				.append(" calo. Đạm ").append(b.proteinG()).append(" → ").append(a.proteinG()).append(" g, tinh bột ")
+				.append(b.carbG()).append(" → ").append(a.carbG()).append(" g, béo ").append(b.fatG()).append(" → ")
+				.append(a.fatG()).append(" g. ");
+		if (impact.target() == null) {
+			s.append("Chưa có mức nên ăn vì hồ sơ thiếu số đo.");
+		} else {
+			int diff = impact.target().kcal() - a.kcal();
+			s.append("Mức nên ăn: ").append(vi(impact.target().kcal())).append(" calo; ")
+					.append(diff >= 0 ? "còn " + vi(diff) : "vượt " + vi(-diff)).append(" calo.");
+		}
+		return s.toString();
+	}
+
+	private static String servings(BigDecimal s) {
+		return s.stripTrailingZeros().toPlainString().replace('.', ',');
+	}
+}

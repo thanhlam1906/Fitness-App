@@ -1,11 +1,17 @@
 package com.fitness.assistant.service.tools;
 
+import com.fitness.assistant.dto.CardResponse;
 import com.fitness.assistant.dto.ExerciseCardResponse;
 import com.fitness.assistant.service.CardService;
 import com.fitness.assistant.service.FormCheckFacts;
+import com.fitness.assistant.service.MealImpactText;
 import com.fitness.common.CurrentUser;
 import com.fitness.content.entity.Exercise;
 import com.fitness.content.repository.ExerciseRepository;
+import com.fitness.nutrition.dto.MealImpactResponse;
+import com.fitness.nutrition.entity.Food;
+import com.fitness.nutrition.service.FoodService;
+import com.fitness.nutrition.service.MealImpactService;
 import com.fitness.program.entity.LoadDecision;
 import com.fitness.program.entity.Program;
 import com.fitness.program.entity.ScheduledExercise;
@@ -20,6 +26,7 @@ import com.fitness.review.service.ReviewService;
 import com.fitness.workout.dto.ProgressResponse;
 import com.fitness.workout.service.ProgressService;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.util.Arrays;
@@ -59,13 +66,15 @@ public class AssistantTools {
 	private final FormCheckFacts formCheckFacts;
 	private final ReviewService reviews;
 	private final VideoReviewRequestRepository reviewRequests;
+	private final FoodService foods;
+	private final MealImpactService impacts;
 
 	public AssistantTools(
 			CurrentUser currentUser, ProgramRepository programs, ScheduledWorkoutRepository scheduledWorkouts,
 			ScheduledExerciseRepository scheduledExercises, ExerciseRepository exercises,
 			LoadDecisionRepository loadDecisions, ProgressService progressService, ToolCallLog toolCallLog,
 			CardService cards, FormCheckFacts formCheckFacts, ReviewService reviews,
-			VideoReviewRequestRepository reviewRequests) {
+			VideoReviewRequestRepository reviewRequests, FoodService foods, MealImpactService impacts) {
 		this.currentUser = currentUser;
 		this.programs = programs;
 		this.scheduledWorkouts = scheduledWorkouts;
@@ -78,6 +87,8 @@ public class AssistantTools {
 		this.formCheckFacts = formCheckFacts;
 		this.reviews = reviews;
 		this.reviewRequests = reviewRequests;
+		this.foods = foods;
+		this.impacts = impacts;
 	}
 
 	// ── B2: "Tháng 10 có mấy buổi?", "Ngày mai tập gì?", "Tuần trước bỏ lỡ mấy buổi?" ──
@@ -428,5 +439,52 @@ public class AssistantTools {
 		FormCheckResult result = new FormCheckResult(review.exerciseName(), formCheckFacts.facts(review), null);
 		toolCallLog.record("getFormCheckResult", result);
 		return result;
+	}
+
+	// ── Thực đơn (design-thuc-don-v1 §8.3): "ăn thêm món X thì sao" ──
+
+	/** impact null khi danh sách không có món. `facts` là số đã in kiểu Việt, model chỉ được dùng số ở đây. */
+	public record FoodImpactResult(String instruction, String facts, MealImpactResponse impact) {
+	}
+
+	static final String INSTRUCTION_FOOD = "App đã hiện thẻ \"Nếu ăn thêm\" với đủ số dưới câu trả lời. Trả lời 1-2 câu "
+			+ "văn bản thuần: cả ngày sau khi ăn là bao nhiêu calo, so với mức nên ăn thì còn hay vượt bao nhiêu. CHỈ dùng "
+			+ "số có trong facts, viết y như facts. Không khuyên bớt món, không đổi thực đơn.";
+	static final String INSTRUCTION_FOOD_EMPTY = "Danh sách món của app không có món này. Trả lời ngắn là món này chưa "
+			+ "có trong danh sách, mời chọn món gần giống ở tab Thực đơn. KHÔNG đoán calo hay bất kỳ số nào.";
+
+	@Tool(description = "Xem nếu ăn thêm MỘT món thì cả ngày hôm nay thành bao nhiêu calo, đạm, tinh bột, béo so với "
+			+ "thực đơn và mức nên ăn của người dùng. Dùng khi người dùng hỏi kiểu 'ăn thêm X thì sao', 'uống 1 ly trà "
+			+ "sữa có sao không', 'tối nay ăn phở được không'. Truyền tên món tiếng Việt như người dùng nói. servings là "
+			+ "số khẩu phần người dùng NÓI RÕ (vd '2 ly' → 2); không nói thì bỏ trống, không tự đoán.")
+	public FoodImpactResult checkFoodImpact(
+			@ToolParam(description = "tên món tiếng Việt, ví dụ 'trà sữa trân châu', 'phở bò'") String foodName,
+			@ToolParam(required = false, description = "số khẩu phần người dùng nói, ví dụ 2; không nói thì bỏ trống")
+			Double servings) {
+		Optional<Food> food = foods.matchName(foodName);
+		if (food.isEmpty()) {
+			FoodImpactResult empty = new FoodImpactResult(INSTRUCTION_FOOD_EMPTY, null, null);
+			toolCallLog.record("checkFoodImpact", "không có món");
+			return empty;
+		}
+		MealImpactResponse impact = impacts.impact(currentUser.id(), LocalDate.now(), List.of(food.get()),
+				List.of(servingsOf(servings)), List.of());
+		String facts = MealImpactText.facts(impact);
+		// Ghi cả facts (số kiểu Việt) lẫn khối số gốc làm căn cứ NumberGuard.
+		toolCallLog.record("checkFoodImpact", facts + " " + impact);
+		toolCallLog.recordCard(CardResponse.mealImpact(impact));
+		return new FoodImpactResult(INSTRUCTION_FOOD, facts, impact);
+	}
+
+	/**
+	 * Số khẩu phần do người tập nói (model chỉ chép lại), đưa về bước 0,5 trong 0,5–10 như thực đơn. Không nói hay số
+	 * vô lý thì 1: người tập chỉnh trên thẻ.
+	 */
+	static BigDecimal servingsOf(Double servings) {
+		if (servings == null || servings.isNaN() || servings < 0.25 || servings > 10) {
+			return BigDecimal.ONE;
+		}
+		return BigDecimal.valueOf(servings * 2).setScale(0, RoundingMode.HALF_UP).divide(BigDecimal.TWO)
+				.max(new BigDecimal("0.5"));
 	}
 }

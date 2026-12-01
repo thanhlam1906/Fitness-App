@@ -10,6 +10,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.fitness.assistant.dto.AskRequest;
+import com.fitness.assistant.dto.CardResponse;
 import com.fitness.assistant.dto.ExerciseCardResponse;
 import com.fitness.assistant.entity.AssistantMessage;
 import com.fitness.assistant.repository.AssistantMessageRepository;
@@ -499,6 +500,47 @@ class AssistantServiceIntegrationTest extends PostgresIntegrationTest {
 
 	private void stubModelReply(String text) {
 		when(chatModel.call(any(org.springframework.ai.chat.prompt.Prompt.class))).thenReturn(reply(text));
+	}
+
+	/** "Ăn thêm X thì sao" (design-thuc-don-v1 §8.3): câu của model giữ khi số khớp tool, kèm thẻ ảnh hưởng. */
+	@Test
+	void hoiAnThemTraSua_giuCauModel_kemThe() {
+		UUID userId = newAuthedUser(Role.USER).userId();
+		asUser(userId);
+		String name = "Trà sữa thử " + UUID.randomUUID();
+		jdbc.update("INSERT INTO foods (name_vi, portion_label, kcal, protein_g, carb_g, fat_g, source) "
+				+ "VALUES (?, '1 ly', 650, 1, 100, 20, 'https://nguon.test')", name);
+		when(chatModel.call(any(org.springframework.ai.chat.prompt.Prompt.class))).thenAnswer(inv -> {
+			assistantTools.checkFoodImpact(name, 2.0);
+			return reply("Thêm 2 ly thì cả ngày thành 1.300 calo.");
+		});
+
+		AssistantService.Answer answer = assistantService.ask(userId, UUID.randomUUID(), "uống 2 ly trà sữa thì sao");
+
+		assertThat(answer.guardResult()).isEqualTo("OK");
+		assertThat(answer.text()).isEqualTo("Thêm 2 ly thì cả ngày thành 1.300 calo.");
+		assertThat(answer.card().kind()).isEqualTo(CardResponse.MEAL_IMPACT);
+		assertThat(answer.sourceTitles()).isEmpty();
+	}
+
+	/** Model bịa số: thay bằng câu mẫu của code nhưng GIỮ thẻ, như thẻ bài (không mất thẻ vì một câu sai). */
+	@Test
+	void hoiAnThem_modelBiaSo_thayCauMau_giuThe() {
+		UUID userId = newAuthedUser(Role.USER).userId();
+		asUser(userId);
+		String name = "Trà sữa thử " + UUID.randomUUID();
+		jdbc.update("INSERT INTO foods (name_vi, portion_label, kcal, protein_g, carb_g, fat_g, source) "
+				+ "VALUES (?, '1 ly', 650, 1, 100, 20, 'https://nguon.test')", name);
+		when(chatModel.call(any(org.springframework.ai.chat.prompt.Prompt.class))).thenAnswer(inv -> {
+			assistantTools.checkFoodImpact(name, null);
+			return reply("Ly này khoảng 9999 calo.");
+		});
+
+		AssistantService.Answer answer = assistantService.ask(userId, UUID.randomUUID(), "uống trà sữa thì sao");
+
+		assertThat(answer.guardResult()).isEqualTo("NUMBERS_UNGROUNDED");
+		assertThat(answer.text()).doesNotContain("9999").startsWith("Nếu ăn thêm " + name).contains("650 calo");
+		assertThat(answer.card().kind()).isEqualTo(CardResponse.MEAL_IMPACT);
 	}
 
 	private static ChatResponse reply(String text) {

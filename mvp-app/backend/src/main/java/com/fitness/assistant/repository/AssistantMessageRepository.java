@@ -5,10 +5,20 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 
 public interface AssistantMessageRepository extends JpaRepository<AssistantMessage, UUID> {
+
+	/**
+	 * Khoá dòng tin khi ghi "đã ăn" từ thẻ (design-thuc-don-v1 §8.2): hai lần bấm cùng lúc (bấm đúp, hai tab) thì lần
+	 * sau đợi lần trước xong, thấy thẻ đã ghi và trả 409 thay vì ghi trùng món.
+	 */
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("select m from AssistantMessage m where m.id = :id")
+	Optional<AssistantMessage> findByIdForUpdate(UUID id);
 
 	/** Bộ nhớ hội thoại — N lượt gần nhất cùng thread, §6. */
 	List<AssistantMessage> findByUserIdAndThreadIdOrderByCreatedAtAsc(UUID userId, UUID threadId);

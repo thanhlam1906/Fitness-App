@@ -2,9 +2,12 @@ package com.fitness.assistant.service.tools;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.fitness.assistant.dto.CardResponse;
 import com.fitness.assistant.dto.ExerciseCardResponse;
 import com.fitness.auth.entity.Role;
 import com.fitness.content.repository.ExerciseRepository;
+import com.fitness.nutrition.entity.Food;
+import com.fitness.nutrition.repository.FoodRepository;
 import com.fitness.program.entity.LoadDecision;
 import com.fitness.program.entity.Program;
 import com.fitness.program.entity.ScheduledExercise;
@@ -334,6 +337,41 @@ class AssistantToolsIntegrationTest extends PostgresIntegrationTest {
 		SetLog log = new SetLog(sessionId, exerciseId, (short) 0);
 		log.apply(reps, reps, loadKg, (short) 8, false, null);
 		setLogs.save(log);
+	}
+
+	@Autowired
+	private FoodRepository foods;
+
+	/** "Ăn thêm món X thì sao" (design-thuc-don-v1 §8.3): code tính, tool trả số đã định dạng cho model dùng. */
+	@Test
+	void checkFoodImpact_traTheVaGhiLog() {
+		asUser(newAuthedUser(Role.USER).userId());
+		Food tea = foods.save(new Food("Trà sữa thử " + UUID.randomUUID(), "1 ly", new BigDecimal("650"),
+				BigDecimal.ONE, new BigDecimal("100"), new BigDecimal("20"), "https://nguon.test"));
+		toolCallLog.clear();
+
+		AssistantTools.FoodImpactResult r = tools.checkFoodImpact(tea.getNameVi(), 2.0);
+
+		assertThat(r.impact().items()).singleElement().satisfies(i -> assertThat(i.servings()).isEqualByComparingTo("2"));
+		assertThat(r.impact().after().kcal()).isEqualTo(1300);
+		// NumberGuard coi "1.300" khác "1300": tool đưa sẵn số kiểu Việt để câu của model qua được kiểm số.
+		assertThat(r.facts()).contains("1.300 calo");
+		assertThat(toolCallLog.card().kind()).isEqualTo(CardResponse.MEAL_IMPACT);
+		assertThat(toolCallLog.contextText()).contains("1.300");
+		toolCallLog.clear();
+	}
+
+	@Test
+	void checkFoodImpact_khongCoMon_khongDoanSo() {
+		asUser(newAuthedUser(Role.USER).userId());
+		toolCallLog.clear();
+
+		AssistantTools.FoodImpactResult r = tools.checkFoodImpact("món không ai biết xyz", null);
+
+		assertThat(r.impact()).isNull();
+		assertThat(r.instruction()).contains("chưa có trong danh sách");
+		assertThat(toolCallLog.card()).isNull();
+		toolCallLog.clear();
 	}
 
 	private void asUser(UUID userId) {
