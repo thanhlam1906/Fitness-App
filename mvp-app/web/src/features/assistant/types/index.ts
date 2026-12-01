@@ -30,7 +30,8 @@ export type MealImpactItem = Nutrients & { foodId: string; nameVi: string; porti
 
 /**
  * Thẻ "Nếu ăn thêm" (MealImpactResponse, design-thuc-don-v1 §8.2): ảnh chụp số lúc hỏi. before = Dự kiến cả ngày lúc
- * đó; loggedMeal khác null khi đã bấm "Ghi là đã ăn"; unknownNames = món AI thấy mà danh sách không có.
+ * đó; loggedMeal khác null khi đã bấm "Ghi là đã ăn"; unknownNames = món AI thấy mà danh sách không có; loggedItems =
+ * món thực sự đã ghi (người tập có thể đã đổi món trên thẻ).
  */
 export type MealImpact = {
   date: string
@@ -40,6 +41,7 @@ export type MealImpact = {
   target: NutritionTarget | null
   loggedMeal: Meal | null
   unknownNames: string[]
+  loggedItems?: MealImpactItem[] | null
 }
 
 /**

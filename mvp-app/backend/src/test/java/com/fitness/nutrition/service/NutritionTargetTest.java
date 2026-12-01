@@ -23,7 +23,7 @@ class NutritionTargetTest {
 	@Test
 	void nam70kg175cm30tuoi4buoiTangCo() {
 		// 10×70 + 6,25×175 − 5×30 + 5 = 1648,75; ×1,55 = 2555,56; ×1,10 = 2811,1 → 2810
-		NutritionTargetResponse t = compute(in("70", "175", 1996, "MALE", 4, "MUSCLE"));
+		NutritionTargetResponse t = compute(in("70", "175", 1996, "M", 4, "MUSCLE"));
 		assertThat(t.kcal()).isEqualTo(2810);
 		assertThat(t.proteinG()).isEqualTo(126);
 		assertThat(t.fatG()).isEqualTo(78);
@@ -36,7 +36,7 @@ class NutritionTargetTest {
 	@Test
 	void nu45kg150cm50tuoi2buoiGiamMo_chamSan1200() {
 		// 976,5 × 1,375 × 0,85 = 1141,3 → 1140, dưới sàn 1200
-		NutritionTargetResponse t = compute(in("45", "150", 1976, "FEMALE", 2, "FAT_LOSS"));
+		NutritionTargetResponse t = compute(in("45", "150", 1976, "F", 2, "FAT_LOSS"));
 		assertThat(t.kcal()).isEqualTo(1200);
 		assertThat(t.proteinG()).isEqualTo(90);
 		assertThat(t.fatG()).isEqualTo(33);
@@ -53,35 +53,41 @@ class NutritionTargetTest {
 		assertThat(t.carbG()).isEqualTo(336);
 	}
 
+	/** Review 12-01: app lưu giới tính là M / F / OTHER; OTHER cũng dùng trung bình như không nói. */
+	@Test
+	void gioiTinhKhac_dungTrungBinh() {
+		assertThat(compute(in("60", "165", 1996, "OTHER", 3, "GENERAL")).kcal()).isEqualTo(2180);
+	}
+
 	@Test
 	void nam_sanLa1500() {
-		NutritionTargetResponse t = compute(in("45", "150", 1956, "MALE", 2, "FAT_LOSS"));
+		NutritionTargetResponse t = compute(in("45", "150", 1956, "M", 2, "FAT_LOSS"));
 		assertThat(t.kcal()).isEqualTo(1500);
 	}
 
 	@Test
 	void thieuCanNang_rong() {
-		assertThat(NutritionTarget.compute(in(null, "175", 1996, "MALE", 4, "MUSCLE"), 2026)).isEmpty();
+		assertThat(NutritionTarget.compute(in(null, "175", 1996, "M", 4, "MUSCLE"), 2026)).isEmpty();
 	}
 
 	@Test
 	void thieuChieuCao_rong() {
-		assertThat(NutritionTarget.compute(in("70", null, 1996, "MALE", 4, "MUSCLE"), 2026)).isEmpty();
+		assertThat(NutritionTarget.compute(in("70", null, 1996, "M", 4, "MUSCLE"), 2026)).isEmpty();
 	}
 
 	@Test
 	void thieuNamSinh_rong() {
-		assertThat(NutritionTarget.compute(in("70", "175", null, "MALE", 4, "MUSCLE"), 2026)).isEmpty();
+		assertThat(NutritionTarget.compute(in("70", "175", null, "M", 4, "MUSCLE"), 2026)).isEmpty();
 	}
 
 	@Test
 	void soBuoi5_heSo1725() {
-		assertThat(compute(in("70", "175", 1996, "MALE", 5, "GENERAL")).basis().activityFactor()).isEqualByComparingTo("1.725");
+		assertThat(compute(in("70", "175", 1996, "M", 5, "GENERAL")).basis().activityFactor()).isEqualByComparingTo("1.725");
 	}
 
 	@Test
 	void soBuoiNull_heSo1375() {
-		assertThat(compute(in("70", "175", 1996, "MALE", null, "GENERAL")).basis().activityFactor())
+		assertThat(compute(in("70", "175", 1996, "M", null, "GENERAL")).basis().activityFactor())
 				.isEqualByComparingTo("1.375");
 	}
 }

@@ -26,6 +26,8 @@ public class MealService {
 	static final Set<String> MEALS = Set.of("BREAKFAST", "LUNCH", "DINNER", "SNACK");
 	private static final BigDecimal MIN_SERVINGS = new BigDecimal("0.5");
 	private static final BigDecimal MAX_SERVINGS = BigDecimal.TEN;
+	/** Đủ cho mọi thực đơn thật; chặn chép qua lại hai ngày làm số dòng tăng vọt (review bảo mật 12-01). */
+	static final int MAX_PER_DAY = 100;
 
 	private final MealEntryRepository entries;
 	private final FoodService foods;
@@ -50,6 +52,7 @@ public class MealService {
 
 	@Transactional
 	public List<MealEntryResponse> add(UUID userId, LocalDate date, List<MealAddRequest.ItemRequest> items) {
+		checkRoom(userId, date, items.size());
 		return items.stream().map(item -> {
 			checkMeal(item.meal());
 			checkServings(item.servings());
@@ -91,11 +94,19 @@ public class MealService {
 		if (from.equals(to)) {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Chọn một ngày khác để chép");
 		}
-		return entries.findByUserIdAndEatDateOrderByCreatedAt(userId, from).stream()
+		List<MealEntry> source = entries.findByUserIdAndEatDateOrderByCreatedAt(userId, from);
+		checkRoom(userId, to, source.size());
+		return source.stream()
 				.map(e -> MealEntryResponse.from(entries.save(new MealEntry(userId, to, e.getMeal(), e.getServings(),
 						false, e.getFoodId(), e.getFoodName(), e.getPortionLabel(), e.getKcal(), e.getProteinG(),
 						e.getCarbG(), e.getFatG()))))
 				.toList();
+	}
+
+	private void checkRoom(UUID userId, LocalDate date, int adding) {
+		if (entries.countByUserIdAndEatDate(userId, date) + adding > MAX_PER_DAY) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Mỗi ngày tối đa " + MAX_PER_DAY + " món");
+		}
 	}
 
 	static MealTotalsResponse sum(Collection<MealEntry> list) {

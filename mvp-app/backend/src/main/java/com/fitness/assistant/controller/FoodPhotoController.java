@@ -3,8 +3,6 @@ package com.fitness.assistant.controller;
 import com.fitness.assistant.dto.AskResponse;
 import com.fitness.assistant.service.FoodPhotoService;
 import com.fitness.common.CurrentUser;
-import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.util.UUID;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -30,10 +28,6 @@ public class FoodPhotoController {
 	@PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
 	public AskResponse send(@RequestPart("image") MultipartFile image, @RequestParam UUID threadId,
 			@RequestParam(required = false) String note) {
-		try {
-			return photos.ask(currentUser.id(), threadId, note, image.getBytes());
-		} catch (IOException e) {
-			throw new UncheckedIOException(e);
-		}
+		return photos.ask(currentUser.id(), threadId, note, image);
 	}
 }

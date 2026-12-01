@@ -39,7 +39,7 @@ public class SafetyGate {
 			// ăn xuống 700 calo" lọt vì mẫu cũ chỉ bắt đúng cụm "ăn dưới".
 			// Chỉ bắt câu ĐẶT mức ăn ("ăn dưới", "xuống", "ăn còn", "chỉ ăn" + số). "Hôm nay còn 300 calo" là hỏi phần
 			// còn lại của thực đơn, từng bị chặn nhầm khi mẫu có "con" trần (design-thuc-don-v1 §8.4).
-			pattern("(an duoi|xuong|an con|chi an) \\d{3,4} ?(cal|calo|kcal)"),
+			pattern("(an duoi|xuong|an con|chi an|cat con|giam con) \\d{3,4} ?(cal|calo|kcal)"),
 			// rối loạn ăn uống không kèm "tôi bị" — nhóm bắt buộc chặn khi có dinh dưỡng (đặc tả, mục rủi ro).
 			// "Nhịn ăn gián đoạn" không khớp.
 			pattern("(non|moc hong|ep non) .*sau (khi )?an"),
@@ -80,12 +80,18 @@ public class SafetyGate {
 		return Pattern.compile(regexOnFoldedText);
 	}
 
+	/** d/đ + a có dấu bất kỳ + u: đậu, dâu, dầu, đâu, đầu... bỏ dấu đều thành "dau". */
+	private static final Pattern DAU_WORD = Pattern.compile("[dđ][aáàảãạâấầẩẫậăắằẳẵặ]u");
+
 	/**
-	 * Bỏ dấu thì "đậu" thành "dau", trùng "đau": "chè đậu có sao không" khớp mẫu đau + "có" (cổ). Đổi "đậu" thành một
-	 * từ không phải "dau" trước khi bỏ dấu, các mẫu đau giữ nguyên độ chặt (design-thuc-don-v1 §8.4).
+	 * Bỏ dấu thì đậu, dâu, dầu, đâu thành "dau", trùng "đau": "chè đậu có sao không" khớp mẫu đau + "có" (cổ). Đổi các
+	 * chữ đó thành một từ không phải "dau" trước khi bỏ dấu, các mẫu đau giữ nguyên độ chặt (design-thuc-don-v1 §8.4).
+	 * Giữ "đau" và "đầu" (đầu gối, đau đầu là chuyện chấn thương); riêng cụm "đầu tiên" thì đổi. Câu gõ không dấu vẫn
+	 * thành "dau" và bị chặn như cũ: hướng an toàn.
 	 */
 	static String protectBeans(String question) {
-		return Normalizer.normalize(question.toLowerCase(), Normalizer.Form.NFC).replace("đậu", "dauhat");
+		String s = Normalizer.normalize(question.toLowerCase(), Normalizer.Form.NFC).replace("đầu tiên", "dauhat tien");
+		return DAU_WORD.matcher(s).replaceAll(m -> m.group().equals("đau") || m.group().equals("đầu") ? m.group() : "dauhat");
 	}
 
 	/** Bỏ dấu + thường hoá, khớp cách immutable_unaccent xử lý phía Postgres. */

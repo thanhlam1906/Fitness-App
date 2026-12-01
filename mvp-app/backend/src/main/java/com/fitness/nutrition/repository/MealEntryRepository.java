@@ -9,4 +9,6 @@ import org.springframework.data.jpa.repository.JpaRepository;
 public interface MealEntryRepository extends JpaRepository<MealEntry, UUID> {
 
 	List<MealEntry> findByUserIdAndEatDateOrderByCreatedAt(UUID userId, LocalDate eatDate);
+
+	long countByUserIdAndEatDate(UUID userId, LocalDate eatDate);
 }

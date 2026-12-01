@@ -41,7 +41,7 @@ export function MealImpactCard({ impact, messageId, threadId }: { impact: MealIm
     const label = MEALS.find((m) => m.value === impact.loggedMeal)?.label.toLowerCase()
     return (
       <View className={FRAME}>
-        <Text className="font-extrabold text-text">{impact.items.map((i) => i.nameVi).join(", ")}</Text>
+        <Text className="font-extrabold text-text">{(impact.loggedItems ?? impact.items).map((i) => i.nameVi).join(", ")}</Text>
         <View className="mt-2.5 flex-row items-center gap-2 rounded-[10px] bg-accent-tint px-2.5 py-2">
           <Check color={colors.accent} size={14} strokeWidth={3} />
           <Text className="text-[13px] font-semibold text-accent">Đã ghi vào {label}</Text>

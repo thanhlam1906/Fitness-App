@@ -7,8 +7,6 @@ import com.fitness.profile.repository.BodyMetricRepository;
 import com.fitness.profile.repository.ProfileRepository;
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.util.List;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
@@ -30,10 +28,12 @@ public class NutritionService {
 		if (profile == null) {
 			return Optional.empty();
 		}
-		// Một lần đo có thể chỉ ghi cân nặng (Lịch sử cân nặng): chiều cao lấy lần gần nhất có ghi chiều cao.
-		List<BodyMetric> metrics = bodyMetrics.findByUserIdOrderByMeasuredOnDesc(userId);
-		BigDecimal weight = metrics.stream().map(BodyMetric::getWeightKg).filter(Objects::nonNull).findFirst().orElse(null);
-		BigDecimal height = metrics.stream().map(BodyMetric::getHeightCm).filter(Objects::nonNull).findFirst().orElse(null);
+		// Một lần đo có thể chỉ ghi cân nặng (Lịch sử cân nặng): chiều cao lấy lần gần nhất có ghi chiều cao. Mỗi thứ
+		// một truy vấn trả một dòng: tab gọi 7 ngày một lượt, không đọc cả lịch sử số đo mỗi lần (review hiệu năng 12-01).
+		BigDecimal weight = bodyMetrics.findFirstByUserIdAndWeightKgNotNullOrderByMeasuredOnDesc(userId)
+				.map(BodyMetric::getWeightKg).orElse(null);
+		BigDecimal height = bodyMetrics.findFirstByUserIdAndHeightCmNotNullOrderByMeasuredOnDesc(userId)
+				.map(BodyMetric::getHeightCm).orElse(null);
 		return NutritionTarget.compute(new NutritionTarget.Inputs(weight, height, profile.getBirthYear(),
 				profile.getGender(), profile.getSessionsPerWeek(), profile.getGoal()), LocalDate.now().getYear());
 	}

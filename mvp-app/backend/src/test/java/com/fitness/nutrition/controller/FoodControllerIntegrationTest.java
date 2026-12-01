@@ -80,6 +80,23 @@ class FoodControllerIntegrationTest extends PostgresIntegrationTest {
 				.active()).isFalse();
 	}
 
+	/** Review 12-01: admin xoá nhầm thì tạo lại cùng tên là bật lại món đó (tên là UNIQUE). */
+	@Test
+	void taoLaiMonDaXoa_batLai() {
+		HttpHeaders admin = adminHeaders();
+		String name = "Bún riêu " + UUID.randomUUID();
+		FoodResponse first = create(admin, request(name));
+		rest.exchange("/api/v1/admin/foods/" + first.id(), HttpMethod.DELETE, new HttpEntity<>(admin), FoodResponse.class);
+
+		FoodRequest again = new FoodRequest(name, "1 tô", new BigDecimal("480"), BigDecimal.TEN, BigDecimal.TEN,
+				BigDecimal.ONE, "https://nguon.test/moi");
+		FoodResponse back = create(admin, again);
+
+		assertThat(back.id()).isEqualTo(first.id());
+		assertThat(back.active()).isTrue();
+		assertThat(back.kcal()).isEqualByComparingTo("480");
+	}
+
 	@Test
 	void nguoiTapGoiApiAdmin_403() {
 		var response = rest.exchange("/api/v1/admin/foods", HttpMethod.POST,

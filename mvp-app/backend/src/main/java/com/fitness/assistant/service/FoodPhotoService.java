@@ -36,6 +36,7 @@ import javax.imageio.ImageIO;
 import javax.imageio.ImageReadParam;
 import javax.imageio.ImageReader;
 import javax.imageio.stream.ImageInputStream;
+import javax.imageio.stream.MemoryCacheImageInputStream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.chat.client.ChatClient;
@@ -45,6 +46,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.util.MimeTypeUtils;
 import org.springframework.web.client.ResourceAccessException;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
@@ -58,8 +60,15 @@ public class FoodPhotoService {
 	static final int MAX_BYTES = 8 * 1024 * 1024;
 	/** Cạnh dài ảnh gửi model: Spring AI 1.1.8 không cho đặt `detail: low`, thu nhỏ cho chi phí tương đương. */
 	static final int MAX_EDGE = 768;
-	/** Ảnh khai kích thước vô lý (ảnh "bom giải nén") thì từ chối trước khi giải mã. */
-	private static final long MAX_PIXELS = 200_000_000L;
+	/**
+	 * Ảnh khai kích thước vô lý (ảnh "bom giải nén") thì từ chối trước khi giải mã. Chặn cả từng cạnh: PNG vài trăm byte
+	 * khai rộng hàng chục triệu điểm làm bộ đọc xin trước hàng trăm MB cho một hàng (review bảo mật 12-01). Ảnh 48 MP
+	 * của điện thoại (8000×6000) vẫn qua.
+	 */
+	private static final int MAX_SIDE = 12_000;
+	private static final long MAX_PIXELS = 50_000_000L;
+	/** Chữ gõ kèm chỉ là gợi ý tên món: câu dài vô lý còn làm các mẫu regex của SafetyGate chạy rất lâu. */
+	static final int MAX_NOTE_CHARS = 500;
 	private static final int MAX_DISHES = 5;
 	private static final int MAX_UNKNOWN = 3;
 
@@ -110,9 +119,27 @@ public class FoodPhotoService {
 		this.openAi = circuitBreakers.circuitBreaker("openai");
 	}
 
-	public AskResponse ask(UUID userId, UUID threadId, String note, byte[] image) {
-		String text = note == null ? "" : note.strip();
+	/**
+	 * Kiểm lượt và cỡ file TRƯỚC khi đọc file vào bộ nhớ: multipart cho tới 60 MB (dùng chung với video), đọc trước rồi
+	 * mới kiểm thì vài request song song là đầy heap (review hiệu năng 12-01).
+	 */
+	public AskResponse ask(UUID userId, UUID threadId, String note, MultipartFile image) {
 		rateLimits.check("assistant", userId.toString());
+		if (image.getSize() > MAX_BYTES) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Ảnh tối đa 8 MB");
+		}
+		try {
+			return ask(userId, threadId, note, image.getBytes());
+		} catch (IOException e) {
+			throw unreadable();
+		}
+	}
+
+	AskResponse ask(UUID userId, UUID threadId, String note, byte[] image) {
+		String text = note == null ? "" : note.strip();
+		if (text.length() > MAX_NOTE_CHARS) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Chữ gõ kèm tối đa " + MAX_NOTE_CHARS + " ký tự");
+		}
 		// Kiểm ảnh trước khi ghi gì: ảnh hỏng thì người tập chọn lại, cuộc trò chuyện không có tin gửi ảnh thừa.
 		byte[] shrunk = shrink(image);
 		userMessages.recordPhoto(userId, threadId, text);
@@ -129,8 +156,9 @@ public class FoodPhotoService {
 		Map<UUID, Food> matched = new LinkedHashMap<>();
 		orEmpty(seen.dishes()).stream().limit(MAX_DISHES).map(foods::byExactName).flatMap(java.util.Optional::stream)
 				.forEach(f -> matched.putIfAbsent(f.getId(), f));
+		// Tên AI tự viết đi thẳng tới người dùng: bỏ tên có chữ số để model không mang được con số nào ra (bất biến 1).
 		List<String> unknown = orEmpty(seen.unknownDishes()).stream().filter(Objects::nonNull).map(String::strip)
-				.filter(n -> !n.isEmpty()).limit(MAX_UNKNOWN).map(n -> n.length() > 60 ? n.substring(0, 60) : n).toList();
+				.filter(n -> !n.isEmpty() && n.chars().noneMatch(Character::isDigit)).limit(MAX_UNKNOWN).map(n -> n.length() > 60 ? n.substring(0, 60) : n).toList();
 
 		List<Food> list = List.copyOf(matched.values());
 		MealImpactResponse impact = impacts.impact(userId, LocalDate.now(), list,
@@ -174,7 +202,8 @@ public class FoodPhotoService {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Chỉ nhận ảnh JPEG hoặc PNG");
 		}
 		BufferedImage src;
-		try (ImageInputStream in = ImageIO.createImageInputStream(new ByteArrayInputStream(image))) {
+		// Bộ đệm trong bộ nhớ: createImageInputStream mặc định chép ảnh gốc (còn EXIF, GPS) ra file tạm.
+		try (ImageInputStream in = new MemoryCacheImageInputStream(new ByteArrayInputStream(image))) {
 			Iterator<ImageReader> readers = ImageIO.getImageReaders(in);
 			if (!readers.hasNext()) {
 				throw unreadable();
@@ -184,7 +213,7 @@ public class FoodPhotoService {
 				reader.setInput(in, true, true);
 				int w = reader.getWidth(0);
 				int h = reader.getHeight(0);
-				if (w <= 0 || h <= 0 || (long) w * h > MAX_PIXELS) {
+				if (w <= 0 || h <= 0 || w > MAX_SIDE || h > MAX_SIDE || (long) w * h > MAX_PIXELS) {
 					throw unreadable();
 				}
 				ImageReadParam param = reader.getDefaultReadParam();

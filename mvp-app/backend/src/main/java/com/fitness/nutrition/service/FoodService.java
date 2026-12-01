@@ -38,8 +38,15 @@ public class FoodService {
 	@Transactional
 	public FoodResponse create(FoodRequest r) {
 		String name = r.nameVi().strip();
-		if (foods.existsByNameVi(name)) {
+		Food existing = foods.findByNameVi(name).orElse(null);
+		if (existing != null && existing.isActive()) {
 			throw new ResponseStatusException(HttpStatus.CONFLICT, "Đã có món tên này");
+		}
+		if (existing != null) {
+			// Tên là UNIQUE: món đã xoá mềm mà tạo lại cùng tên thì bật lại với số mới, không thì xoá nhầm là mất hẳn.
+			existing.apply(name, r.portionLabel().strip(), r.kcal(), r.proteinG(), r.carbG(), r.fatG(), r.source().strip());
+			existing.activate();
+			return FoodResponse.from(existing);
 		}
 		return FoodResponse.from(foods.save(new Food(name, r.portionLabel().strip(), r.kcal(), r.proteinG(), r.carbG(),
 				r.fatG(), r.source().strip())));

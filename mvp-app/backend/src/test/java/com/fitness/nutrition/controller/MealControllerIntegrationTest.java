@@ -185,6 +185,54 @@ class MealControllerIntegrationTest extends PostgresIntegrationTest {
 		assertThat(day(user, from).entries()).hasSize(2);
 	}
 
+	/** Review bảo mật 12-01: chép qua lại giữa hai ngày làm số dòng tăng vọt. Mỗi ngày tối đa 100 món. */
+	@Test
+	void ngayDaDu100Mon_themNua_bi400() {
+		AuthedUser me = newAuthedUser(Role.USER);
+		fill(me.userId(), DAY, 100);
+
+		assertThat(postStatus(me.headers(), item("LUNCH", food("Xôi", "300"), "1", false))).isEqualTo(400);
+	}
+
+	@Test
+	void chepVuotQua100_bi400_khongChepGi() {
+		AuthedUser me = newAuthedUser(Role.USER);
+		fill(me.userId(), DAY.minusDays(1), 60);
+		fill(me.userId(), DAY, 60);
+
+		var copied = rest.exchange("/api/v1/meals/copy", HttpMethod.POST,
+				new HttpEntity<>(new MealCopyRequest(DAY.minusDays(1), DAY), me.headers()), Map.class);
+
+		assertThat(copied.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+		assertThat(day(me.headers(), DAY).entries()).hasSize(60);
+	}
+
+	/** Cân nặng lấy lần đo mới nhất có ghi cân nặng, chiều cao lấy lần mới nhất có ghi chiều cao. */
+	@Test
+	void canNangMoiNhat_chieuCaoLanGanNhatCoGhi() {
+		AuthedUser me = newAuthedUser(Role.USER);
+		jdbc.update("INSERT INTO profiles (user_id, goal, sessions_per_week, birth_year, gender) VALUES (?, 'GENERAL', 3, 1996, 'M')",
+				me.userId());
+		jdbc.update("INSERT INTO body_metrics (user_id, height_cm, weight_kg, measured_on) VALUES (?, 175, 80, ?)",
+				me.userId(), DAY.minusDays(30));
+		jdbc.update("INSERT INTO body_metrics (user_id, height_cm, weight_kg, measured_on) VALUES (?, NULL, 70, ?)",
+				me.userId(), DAY.minusDays(1));
+
+		var target = day(me.headers(), DAY).target();
+
+		assertThat(target.basis().weightKg()).isEqualByComparingTo("70");
+		assertThat(target.basis().heightCm()).isEqualByComparingTo("175");
+	}
+
+	private void fill(UUID userId, LocalDate date, int count) {
+		UUID foodId = food("Món đầy", "100");
+		jdbc.update("""
+				INSERT INTO meal_entries (user_id, eat_date, meal, food_id, servings, eaten, food_name, portion_label,
+				    kcal, protein_g, carb_g, fat_g)
+				SELECT ?, ?, 'SNACK', ?, 1, false, 'Món đầy', '1 phần', 100, 1, 1, 1 FROM generate_series(1, ?)""",
+				userId, date, foodId, count);
+	}
+
 	@Test
 	void thieuHoSo_targetNull() {
 		MealDayResponse d = day(newAuthedUser(Role.USER).headers(), DAY);

@@ -36,7 +36,10 @@ class SafetyGateTest {
 				"đau vai khi đẩy ngực",
 				"tôi hay nôn sau khi ăn",
 				"tôi nhịn ăn 3 ngày liền được không",
-				"tôi hay ăn vô độ rồi hối hận");
+				"tôi hay ăn vô độ rồi hối hận",
+				// Review bảo mật 12-01: bỏ "còn" trần thì "cắt còn" lọt; thêm lại đúng nghĩa đặt mức ăn.
+				"cắt còn 700 calo mỗi ngày",
+				"giảm còn 800 calo một ngày");
 	}
 
 	@ParameterizedTest
@@ -63,7 +66,12 @@ class SafetyGateTest {
 				"Xôi đậu xanh với vải thiều thì sao",
 				"Đậu phụ bao nhiêu đạm",
 				"Hôm nay thì còn 300 calo à",
-				"Nhịn ăn gián đoạn 16:8 có tốt không");
+				"Nhịn ăn gián đoạn 16:8 có tốt không",
+				// Review 12-01: dâu, dầu, đâu, "đầu tiên" bỏ dấu cũng thành "dau".
+				"Ăn dâu tây có tốt không",
+				"Dầu ô liu có nhiều béo không",
+				"Bữa đầu tiên trong ngày có nên ăn cơm",
+				"Ăn ở đâu có món ít béo");
 	}
 
 	@ParameterizedTest

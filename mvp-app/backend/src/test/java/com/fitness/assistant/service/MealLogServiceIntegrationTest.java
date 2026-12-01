@@ -123,5 +123,9 @@ class MealLogServiceIntegrationTest extends PostgresIntegrationTest {
 
 		assertThat(jdbc.queryForObject("SELECT kcal FROM meal_entries WHERE user_id = ? AND food_id = ?",
 				BigDecimal.class, user, ga.getId())).isEqualByComparingTo("380");
+		// Review 12-01: thẻ đã ghi phải hiện đúng món đã ghi (phở gà), không phải món AI nhận lúc đầu.
+		var card = cards.build(messages.findById(message).orElseThrow().getCards(), user);
+		assertThat(card.mealImpact().loggedItems()).extracting(i -> i.nameVi()).containsExactly(ga.getNameVi());
+		assertThat(card.mealImpact().items()).extracting(i -> i.foodId()).doesNotContain(ga.getId());
 	}
 }

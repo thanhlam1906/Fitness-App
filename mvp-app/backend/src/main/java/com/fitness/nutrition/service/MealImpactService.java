@@ -36,6 +36,6 @@ public class MealImpactService {
 					f.getProteinG(), f.getCarbG(), f.getFatG()));
 		}
 		return new MealImpactResponse(date, items, before, after.total(), nutrition.target(userId).orElse(null), null,
-				List.copyOf(unknownNames));
+				List.copyOf(unknownNames), null);
 	}
 }

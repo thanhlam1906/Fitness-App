@@ -37,8 +37,9 @@ public final class NutritionTarget {
 		double kg = in.weightKg().doubleValue();
 		double cm = in.heightCm().doubleValue();
 		int age = currentYear - in.birthYear();
-		boolean male = "MALE".equals(in.gender());
-		double s = male ? S_MALE : "FEMALE".equals(in.gender()) ? S_FEMALE : S_UNKNOWN;
+		// Mã lưu ở profiles.gender (web/mobile GENDERS): M, F, OTHER hoặc trống.
+		boolean male = "M".equals(in.gender());
+		double s = male ? S_MALE : "F".equals(in.gender()) ? S_FEMALE : S_UNKNOWN;
 		BigDecimal activity = activityFactor(in.sessionsPerWeek());
 		BigDecimal goalFactor = goalFactor(in.goal());
 

@@ -5,8 +5,10 @@ import com.fitness.assistant.dto.MealLogRequest;
 import com.fitness.assistant.entity.AssistantMessage;
 import com.fitness.assistant.repository.AssistantMessageRepository;
 import com.fitness.nutrition.dto.MealAddRequest;
+import com.fitness.nutrition.dto.MealEntryResponse;
 import com.fitness.nutrition.dto.MealImpactResponse;
 import com.fitness.nutrition.service.MealService;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -44,9 +46,14 @@ public class MealLogService {
 			throw new ResponseStatusException(HttpStatus.CONFLICT, "Đã ghi các món này rồi");
 		}
 		// Ghi vào đúng ngày của thẻ (ngày lúc hỏi), không phải hôm nay: bấm ghi thẻ hôm qua thì món vào hôm qua.
-		meals.add(userId, impact.date(), request.items().stream()
+		List<MealEntryResponse> saved = meals.add(userId, impact.date(), request.items().stream()
 				.map(i -> new MealAddRequest.ItemRequest(request.meal(), i.foodId(), i.servings(), true)).toList());
-		CardResponse logged = CardResponse.mealImpact(impact.logged(request.meal()));
+		// Giữ món AI nhận lúc hỏi làm dẫn chứng, thêm món thực sự đã ghi để thẻ hiện đúng (review 12-01).
+		List<MealImpactResponse.ItemResponse> loggedItems = saved.stream()
+				.map(e -> new MealImpactResponse.ItemResponse(e.foodId(), e.foodName(), e.portionLabel(), e.servings(),
+						e.kcal(), e.proteinG(), e.carbG(), e.fatG()))
+				.toList();
+		CardResponse logged = CardResponse.mealImpact(impact.logged(request.meal(), loggedItems));
 		message.setCards(cards.keyOf(logged, null));
 		messages.save(message);
 		return logged;

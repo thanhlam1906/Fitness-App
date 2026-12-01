@@ -41,7 +41,7 @@ export function MealImpactCard({ impact, messageId, threadId }: { impact: MealIm
     const label = MEALS.find((m) => m.value === impact.loggedMeal)?.label.toLowerCase()
     return (
       <div className={cn(CARD_FRAME, "mt-2")}>
-        <p className="font-extrabold">{impact.items.map((i) => i.nameVi).join(", ")}</p>
+        <p className="font-extrabold">{(impact.loggedItems ?? impact.items).map((i) => i.nameVi).join(", ")}</p>
         <p className="mt-2.5 flex items-center gap-2 rounded-[var(--radius-md)] bg-[var(--color-accent-tint)] px-2.5 py-2 text-meta font-semibold text-[var(--color-accent)]">
           <Check aria-hidden className="size-3.5" strokeWidth={3} />
           Đã ghi vào {label}

@@ -108,6 +108,15 @@ describe("MealImpactCard", () => {
     expect(screen.queryByRole("button", { name: "Ghi là đã ăn" })).toBeNull()
   })
 
+  it("đã ghi sau khi đổi món: hiện món thật đã ghi", () => {
+    const ghi = { ...pho, foodId: "f2", nameVi: "Phở gà", servings: 2, kcal: 380 }
+    renderCard(impact({ loggedMeal: "DINNER", loggedItems: [ghi] }))
+
+    expect(screen.getByText("Phở gà")).toBeTruthy()
+    expect(screen.queryByText("Phở bò")).toBeNull()
+    expect(screen.getByText("Đã ghi vào bữa tối")).toBeTruthy()
+  })
+
   it("món chưa có trong danh sách: hiện tên AI thấy và nút Chọn món", async () => {
     renderCard(impact({ items: [], after: { kcal: 2150, proteinG: 98, carbG: 262, fatG: 71 }, unknownNames: ["Bánh pía"] }))
     expect(screen.queryByRole("button", { name: "Ghi là đã ăn" })).toBeNull()

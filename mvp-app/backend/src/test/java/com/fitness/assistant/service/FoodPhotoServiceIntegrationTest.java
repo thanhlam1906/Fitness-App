@@ -48,6 +48,8 @@ class FoodPhotoServiceIntegrationTest extends PostgresIntegrationTest {
 	private JdbcTemplate jdbc;
 	@Autowired
 	private org.springframework.boot.test.web.client.TestRestTemplate rest;
+	@Autowired
+	private com.fitness.common.RateLimits rateLimits;
 	@MockitoBean
 	private ChatModel chatModel;
 	@MockitoBean
@@ -148,6 +150,68 @@ class FoodPhotoServiceIntegrationTest extends PostgresIntegrationTest {
 		byte[] broken = {(byte) 0x89, 'P', 'N', 'G', 13, 10, 26, 10, 0, 0, 0, 0};
 
 		assertThatThrownBy(() -> photos.ask(newAuthedUser(Role.USER).userId(), UUID.randomUUID(), "", broken))
+				.isInstanceOfSatisfying(ResponseStatusException.class,
+						e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST));
+		verify(chatModel, never()).call(any(Prompt.class));
+	}
+
+	/** Review bảo mật 12-01: ảnh vài trăm byte khai cạnh cực dài làm bộ đọc ảnh xin hàng trăm MB. Chặn từng cạnh. */
+	@Test
+	void anhCanhQuaDai_400_khongGoiModel() throws IOException {
+		byte[] wide = image("png", 13_000, 40);
+
+		assertThatThrownBy(() -> photos.ask(newAuthedUser(Role.USER).userId(), UUID.randomUUID(), "", wide))
+				.isInstanceOfSatisfying(ResponseStatusException.class,
+						e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST));
+		verify(chatModel, never()).call(any(Prompt.class));
+	}
+
+	/** Review hiệu năng 12-01: file to (tới 60 MB của multipart) không được đọc vào bộ nhớ trước khi kiểm cỡ. */
+	@Test
+	void fileQuaCo_khongDocVaoBoNho() throws IOException {
+		org.springframework.web.multipart.MultipartFile big = org.mockito.Mockito.mock(
+				org.springframework.web.multipart.MultipartFile.class);
+		when(big.getSize()).thenReturn(60L * 1024 * 1024);
+
+		assertThatThrownBy(() -> photos.ask(newAuthedUser(Role.USER).userId(), UUID.randomUUID(), "", big))
+				.isInstanceOfSatisfying(ResponseStatusException.class,
+						e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST));
+		verify(big, never()).getBytes();
+	}
+
+	@Test
+	void quaLuot_khongDocVaoBoNho() throws IOException {
+		UUID user = newAuthedUser(Role.USER).userId();
+		for (int i = 0; i < 10; i++) {
+			rateLimits.check("assistant", user.toString());
+		}
+		org.springframework.web.multipart.MultipartFile file = org.mockito.Mockito.mock(
+				org.springframework.web.multipart.MultipartFile.class);
+		when(file.getSize()).thenReturn(1024L);
+
+		assertThatThrownBy(() -> photos.ask(user, UUID.randomUUID(), "", file))
+				.isInstanceOfSatisfying(ResponseStatusException.class,
+						e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS));
+		verify(file, never()).getBytes();
+	}
+
+	/** Bất biến 1: tên món AI tự viết (không có trong danh sách) không được mang con số tới người dùng. */
+	@Test
+	void tenAiDocDuocCoSo_biBo() throws IOException {
+		modelSays("{\"isFood\":true,\"dishes\":[],\"unknownDishes\":[\"Trà sữa 700 kcal\",\"Bánh pía\"]}");
+
+		AskResponse r = photos.ask(newAuthedUser(Role.USER).userId(), UUID.randomUUID(), "", image("jpg", 300, 300));
+
+		assertThat(r.card().mealImpact().unknownNames()).containsExactly("Bánh pía");
+		assertThat(r.answer()).doesNotContain("700");
+	}
+
+	@Test
+	void chuKemQuaDai_400_khongGoiModel() throws IOException {
+		String note = "a".repeat(501);
+
+		assertThatThrownBy(() -> photos.ask(newAuthedUser(Role.USER).userId(), UUID.randomUUID(), note,
+				image("jpg", 300, 300)))
 				.isInstanceOfSatisfying(ResponseStatusException.class,
 						e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST));
 		verify(chatModel, never()).call(any(Prompt.class));

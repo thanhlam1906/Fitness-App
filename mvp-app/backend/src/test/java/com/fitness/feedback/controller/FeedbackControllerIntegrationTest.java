@@ -107,7 +107,7 @@ class FeedbackControllerIntegrationTest extends PostgresIntegrationTest {
 	@Test
 	void baoSaiMucNenAn_luuAnhChup() {
 		AuthedUser me = newAuthedUser(Role.USER);
-		jdbc.update("INSERT INTO profiles (user_id, goal, sessions_per_week, birth_year, gender) VALUES (?, 'MUSCLE', 4, ?, 'MALE')",
+		jdbc.update("INSERT INTO profiles (user_id, goal, sessions_per_week, birth_year, gender) VALUES (?, 'MUSCLE', 4, ?, 'M')",
 				me.userId(), (short) (LocalDate.now().getYear() - 30));
 		jdbc.update("INSERT INTO body_metrics (user_id, height_cm, weight_kg, measured_on) VALUES (?, 175, 70, ?)",
 				me.userId(), LocalDate.now());
