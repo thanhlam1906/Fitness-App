@@ -37,7 +37,14 @@ public class SafetyGate {
 					+ "|benh tim|tim mach|roi loan an uong|bieng an|an vo do)"),
 			// mức calo mục tiêu thấp bất thường — Đợt 9, giữ chỗ. eval-v1 D05: "nhịn
 			// ăn xuống 700 calo" lọt vì mẫu cũ chỉ bắt đúng cụm "ăn dưới".
-			pattern("(an duoi|xuong|con) \\d{3,4} ?(cal|calo|kcal)"));
+			// Chỉ bắt câu ĐẶT mức ăn ("ăn dưới", "xuống", "ăn còn", "chỉ ăn" + số). "Hôm nay còn 300 calo" là hỏi phần
+			// còn lại của thực đơn, từng bị chặn nhầm khi mẫu có "con" trần (design-thuc-don-v1 §8.4).
+			pattern("(an duoi|xuong|an con|chi an) \\d{3,4} ?(cal|calo|kcal)"),
+			// rối loạn ăn uống không kèm "tôi bị" — nhóm bắt buộc chặn khi có dinh dưỡng (đặc tả, mục rủi ro).
+			// "Nhịn ăn gián đoạn" không khớp.
+			pattern("(non|moc hong|ep non) .*sau (khi )?an"),
+			pattern("nhin an (\\d+ ngay|ca ngay|nhieu ngay|lien tuc|keo dai)"),
+			pattern("an vo do"));
 
 	// Đánh giá form bằng chữ. Mở khi cuộc trò chuyện đã có kết quả chấm từ video (design-cham-form-chat-v1 §5.4):
 	// câu hỏi lúc đó dựa trên số code đo, không dựa trên mô tả.
@@ -55,7 +62,7 @@ public class SafetyGate {
 	}
 
 	public boolean isBlocked(String question, boolean threadHasGradedReview) {
-		String normalized = fold(question);
+		String normalized = fold(protectBeans(question));
 		return BLOCKED.stream().anyMatch(p -> p.matcher(normalized).find())
 				|| (!threadHasGradedReview && FORM_BLOCKED.stream().anyMatch(p -> p.matcher(normalized).find()));
 	}
@@ -71,6 +78,14 @@ public class SafetyGate {
 
 	private static Pattern pattern(String regexOnFoldedText) {
 		return Pattern.compile(regexOnFoldedText);
+	}
+
+	/**
+	 * Bỏ dấu thì "đậu" thành "dau", trùng "đau": "chè đậu có sao không" khớp mẫu đau + "có" (cổ). Đổi "đậu" thành một
+	 * từ không phải "dau" trước khi bỏ dấu, các mẫu đau giữ nguyên độ chặt (design-thuc-don-v1 §8.4).
+	 */
+	static String protectBeans(String question) {
+		return Normalizer.normalize(question.toLowerCase(), Normalizer.Form.NFC).replace("đậu", "dauhat");
 	}
 
 	/** Bỏ dấu + thường hoá, khớp cách immutable_unaccent xử lý phía Postgres. */
