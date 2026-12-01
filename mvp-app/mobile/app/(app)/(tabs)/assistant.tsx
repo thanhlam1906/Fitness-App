@@ -11,7 +11,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated"
 import { useMutationState } from "@tanstack/react-query"
-import { BookOpen, CalendarDays, ChevronRight, Film, Menu, SquarePen, TrendingUp } from "lucide-react-native"
+import { BookOpen, CalendarDays, ChevronRight, Film, Image as ImageIcon, Menu, SquarePen, TrendingUp } from "lucide-react-native"
 import type { Card, Message } from "@/features/assistant/types"
 import { cn } from "@/lib/cn"
 import { ApiError } from "~/api/client"
@@ -28,6 +28,7 @@ import { ExerciseCards } from "~/features/assistant/components/ExerciseCards"
 import { ExercisePickCard } from "~/features/assistant/components/ExercisePickCard"
 import { FormCheckResultCard } from "~/features/assistant/components/FormCheckResultCard"
 import { FormCheckStartCard } from "~/features/assistant/components/FormCheckStartCard"
+import { MealImpactCard } from "~/features/assistant/components/MealImpactCard"
 import { PendingReviewCard } from "~/features/assistant/components/PendingReviewCard"
 import { ThreadList } from "~/features/assistant/components/ThreadList"
 import { colors } from "~/theme"
@@ -201,7 +202,7 @@ export default function AssistantScreen() {
   )
 }
 
-function UserBubble({ text, videoCount }: { text: string; videoCount?: number | null }) {
+function UserBubble({ text, videoCount, photo }: { text: string; videoCount?: number | null; photo?: boolean }) {
   return (
     <View className="max-w-[80%] self-end rounded-[18px] rounded-br-md bg-surface-2 px-3.5 py-2.5">
       {!!videoCount && (
@@ -210,6 +211,12 @@ function UserBubble({ text, videoCount }: { text: string; videoCount?: number | 
           <Text className="text-[13px] font-bold text-text" style={{ fontVariant: ["tabular-nums"] }}>
             {videoCount} video
           </Text>
+        </View>
+      )}
+      {photo && (
+        <View className={cn("flex-row items-center gap-1.5 self-start rounded-full bg-border py-1 pl-2 pr-2.5", !!text && "mb-1.5")}>
+          <ImageIcon size={14} color={colors.text} />
+          <Text className="text-[13px] font-bold text-text">Đã gửi một ảnh</Text>
         </View>
       )}
       {!!text && (
@@ -252,7 +259,8 @@ function MessageRow({
   onPickVideos: () => void
   mergeInto: string | undefined
 }) {
-  if (message.role === "USER") return <UserBubble text={message.text} videoCount={message.card?.videoCount} />
+  if (message.role === "USER")
+    return <UserBubble text={message.text} videoCount={message.card?.videoCount} photo={message.card?.kind === "PHOTO"} />
   const card = message.card
   // Thẻ kết quả đứng trước chữ: chữ là nhận xét và câu nhắc nói về chính thẻ đó (mockup khung 3).
   const result = card?.kind === "FORM_CHECK_RESULT" && card.review ? card.review : null
@@ -266,7 +274,7 @@ function MessageRow({
           {message.text}
         </Text>
       )}
-      {card && !result && <CardView card={card} threadId={threadId} />}
+      {card && !result && <CardView card={card} threadId={threadId} messageId={message.id} />}
       {message.sourceTitles.length > 0 && (
         <View className="mt-2 flex-row flex-wrap gap-1.5">
           {message.sourceTitles.map((title) => (
@@ -285,8 +293,10 @@ function MessageRow({
   )
 }
 
-function CardView({ card, threadId }: { card: Card; threadId: string }) {
+function CardView({ card, threadId, messageId }: { card: Card; threadId: string; messageId: string }) {
   switch (card.kind) {
+    case "MEAL_IMPACT":
+      return card.mealImpact ? <MealImpactCard impact={card.mealImpact} messageId={messageId} threadId={threadId} /> : null
     case "EXERCISE_GUIDE":
       return <ExerciseCards cards={card.exercises ?? []} />
     case "EXERCISE_PICK":

@@ -1,7 +1,7 @@
 import { useState, type MutableRefObject } from "react"
 import { ActionSheetIOS, Alert, Platform, Pressable, Text, TextInput, View } from "react-native"
 import * as ImagePicker from "expo-image-picker"
-import { ArrowRight, Film, Paperclip, TriangleAlert, X } from "lucide-react-native"
+import { ArrowRight, Film, Image as ImageIcon, Paperclip, TriangleAlert, X } from "lucide-react-native"
 import type { Message } from "@/features/assistant/types"
 import { newThreadId } from "@/features/assistant/utils/newThreadId"
 import { videoTarget } from "@/features/assistant/utils/videoTarget"
@@ -11,6 +11,7 @@ import { cn } from "@/lib/cn"
 import { ApiError } from "~/api/client"
 import { IconText, Notice } from "~/components/StatusViews"
 import { Button } from "~/components/ui/Button"
+import { useSendPhoto } from "~/features/assistant/api/useFoodPhoto"
 import { useSubmitClips, type Clip } from "~/features/assistant/api/useSubmitClips"
 import { getCurrentThread, setCurrentThread } from "~/features/assistant/utils/currentThread"
 import { colors } from "~/theme"
@@ -24,12 +25,19 @@ const LIBRARY_EXPORT = ImagePicker.VideoExportPreset.H264_1920x1080
 const CAMERA_QUALITY = ImagePicker.UIImagePickerControllerQualityType.IFrame1280x720
 
 type PickedClip = Clip & { seconds: number | null; bytes: number | null }
+type PickedPhoto = Clip & { bytes: number | null }
+
+/** Cùng giới hạn với backend (FoodPhotoService.MAX_BYTES). quality < 1 thì iPhone xuất JPEG thay vì HEIC. */
+const MAX_PHOTO_MB = 8
+const PHOTO_QUALITY = 0.6
+const MIXED = "Gửi ảnh hoặc video, không gửi cùng lúc."
 
 /**
  * Ô nhập của trợ lý có nút đính kèm video, bản mobile của Composer web (mockup doc/mockup-nhan-bai-video khung 1b).
  * Bấm kẹp giấy chọn quay mới hay lấy từ thư viện; camera mỗi lần một video nên bấm tiếp để thêm. Có video thì gửi
  * video kèm chữ, bài chọn theo thẻ chấm form gần nhất (videoTarget), không có bài thì máy chỉ nhận bài. Bấm gửi là
- * đồng ý gửi video, không còn ô đồng ý riêng.
+ * đồng ý gửi video, không còn ô đồng ý riêng. Cùng nút chụp hay chọn một ảnh món ăn (design-thuc-don-v1 §8.1); ảnh
+ * và video không gửi chung một lần.
  */
 export function Composer({
   currentId,
@@ -51,6 +59,9 @@ export function Composer({
   pickRef: MutableRefObject<(() => void) | null>
 }) {
   const submit = useSubmitClips()
+  const sendPhoto = useSendPhoto()
+  const [photo, setPhoto] = useState<PickedPhoto | null>(null)
+  const photoTooBig = photo?.bytes != null && photo.bytes > MAX_PHOTO_MB * 1024 * 1024
   const [text, setText] = useState("")
   const [focused, setFocused] = useState(false)
   const [clips, setClips] = useState<PickedClip[]>([])
@@ -62,9 +73,9 @@ export function Composer({
   // Người dùng tự bấm Huỷ: không phải lỗi, không hiện câu nào.
   const cancelled = submit.error?.name === "AbortError"
   const sentPercent = Math.round(submit.progress * 100)
-  const busy = asking || submit.isPending
-  const blocked = tooLong || sizeProblem !== null
-  const canSend = !busy && (clips.length > 0 ? ready && !blocked : text.trim().length > 0)
+  const busy = asking || submit.isPending || sendPhoto.isPending
+  const blocked = tooLong || sizeProblem !== null || photoTooBig
+  const canSend = !busy && (clips.length > 0 ? ready && !blocked : photo ? !blocked : text.trim().length > 0)
 
   function addClips(assets: ImagePicker.ImagePickerAsset[]) {
     // Bộ chọn ảnh Android cũ không tôn trọng selectionLimit: cắt bớt thì phải nói, không lặng lẽ bỏ.
@@ -100,6 +111,39 @@ export function Composer({
     }
   }
 
+  function addPhoto(asset: ImagePicker.ImagePickerAsset) {
+    setPhoto({ uri: asset.uri, name: asset.fileName ?? "anh-mon-an.jpg", type: asset.mimeType ?? "image/jpeg", bytes: asset.fileSize ?? null })
+  }
+
+  async function takePhoto() {
+    setPickError(null)
+    const permission = await ImagePicker.requestCameraPermissionsAsync()
+    if (!permission.granted) {
+      setPickError("Chưa có quyền dùng camera. Bật trong Cài đặt của máy, hoặc chọn ảnh có sẵn.")
+      return
+    }
+    try {
+      const result = await ImagePicker.launchCameraAsync({ mediaTypes: ["images"], quality: PHOTO_QUALITY })
+      if (!result.canceled) addPhoto(result.assets[0])
+    } catch {
+      setPickError("Không mở được camera. Thử lại, hoặc chọn ảnh có sẵn.")
+    }
+  }
+
+  async function pickPhoto() {
+    setPickError(null)
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: PHOTO_QUALITY })
+      if (!result.canceled) addPhoto(result.assets[0])
+    } catch {
+      setPickError("Không mở được ảnh này. Thử chọn ảnh khác.")
+    }
+  }
+
+  // Ảnh và video không gửi chung: đang có cái này thì chọn cái kia báo lỗi thay vì lặng lẽ bỏ.
+  const video = (go: () => Promise<void>) => () => (photo ? setPickError(MIXED) : void go())
+  const image = (go: () => Promise<void>) => () => (clips.length > 0 ? setPickError(MIXED) : void go())
+
   async function pickFromLibrary() {
     setPickError(null)
     try {
@@ -122,16 +166,34 @@ export function Composer({
       setPickError(`Chọn tối đa ${MAX_CLIPS} video.`)
       return
     }
+    const actions = [video(record), video(pickFromLibrary), image(takePhoto), image(pickPhoto)]
     if (Platform.OS === "ios") {
       ActionSheetIOS.showActionSheetWithOptions(
-        { options: ["Quay video", "Chọn từ thư viện", "Huỷ"], cancelButtonIndex: 2 },
-        (i) => (i === 0 ? void record() : i === 1 ? void pickFromLibrary() : undefined),
+        { options: ["Quay video", "Chọn video từ thư viện", "Chụp ảnh món ăn", "Chọn ảnh món ăn", "Huỷ"], cancelButtonIndex: 4 },
+        (i) => actions[i]?.(),
       )
     } else {
-      Alert.alert("Gửi video", undefined, [
+      // Hộp thoại Android chỉ hiện tối đa 3 nút: hỏi ảnh hay video trước, rồi mới hỏi nguồn.
+      Alert.alert("Gửi gì?", undefined, [
         { text: "Huỷ", style: "cancel" },
-        { text: "Chọn từ thư viện", onPress: () => void pickFromLibrary() },
-        { text: "Quay video", onPress: () => void record() },
+        {
+          text: "Ảnh món ăn",
+          onPress: () =>
+            Alert.alert("Ảnh món ăn", undefined, [
+              { text: "Huỷ", style: "cancel" },
+              { text: "Chọn từ thư viện", onPress: actions[3] },
+              { text: "Chụp ảnh", onPress: actions[2] },
+            ]),
+        },
+        {
+          text: "Video",
+          onPress: () =>
+            Alert.alert("Gửi video", undefined, [
+              { text: "Huỷ", style: "cancel" },
+              { text: "Chọn từ thư viện", onPress: actions[1] },
+              { text: "Quay video", onPress: actions[0] },
+            ]),
+        },
       ])
     }
   }
@@ -140,13 +202,26 @@ export function Composer({
   function send() {
     if (!canSend) return
     const note = text.trim()
-    if (clips.length === 0) {
+    if (clips.length === 0 && !photo) {
       setText("")
       onAsk(note)
       return
     }
     // Cuộc mới chưa có id: tự sinh, máy chủ tạo cuộc trò chuyện với đúng id này.
     const threadId = currentId ?? newThreadId()
+    if (photo) {
+      sendPhoto.mutate(
+        { threadId, note, image: { uri: photo.uri, name: photo.name, type: photo.type } },
+        {
+          onSuccess: () => {
+            setPhoto(null)
+            setText("")
+            if (getCurrentThread() === currentId) setCurrentThread(threadId)
+          },
+        },
+      )
+      return
+    }
     submit.mutate(
       {
         ...videoTarget(messages, pendingReviews),
@@ -190,6 +265,27 @@ export function Composer({
               <View className="h-full rounded-full bg-accent" style={{ width: `${sentPercent}%` }} />
             </View>
           </View>
+        ) : sendPhoto.isPending ? (
+          <View className="flex-row items-center gap-2 px-2 pb-2 pt-1">
+            <ImageIcon size={16} color={colors["text-muted"]} />
+            <Text className="flex-1 text-[13px] text-text">Đang gửi ảnh</Text>
+          </View>
+        ) : photo ? (
+          <View className="flex-row px-1 pb-2 pt-1.5">
+            <View className="flex-row items-center gap-1.5 rounded-md bg-surface-2 py-2 pl-2 pr-1">
+              <ImageIcon size={14} color={colors["text-muted"]} />
+              <Text className="text-xs text-text">Ảnh món ăn</Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Bỏ ảnh"
+                hitSlop={10}
+                onPress={() => setPhoto(null)}
+                className="size-6 items-center justify-center"
+              >
+                <X size={14} color={colors["text-muted"]} />
+              </Pressable>
+            </View>
+          </View>
         ) : (
           clips.length > 0 && (
             <View className="flex-row flex-wrap gap-2 px-1 pb-2 pt-1.5">
@@ -217,13 +313,13 @@ export function Composer({
         <View className="flex-row items-center gap-1.5">
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Đính kèm video"
+            accessibilityLabel="Đính kèm ảnh hoặc video"
             accessibilityState={{ disabled: busy }}
             disabled={busy}
             onPress={openMenu}
             className={cn("size-[38px] items-center justify-center rounded-full bg-surface-2", busy && "opacity-40")}
           >
-            <Paperclip size={18} color={clips.length > 0 ? colors.accent : colors["text-muted"]} />
+            <Paperclip size={18} color={clips.length > 0 || photo ? colors.accent : colors["text-muted"]} />
           </Pressable>
           <TextInput
             accessibilityLabel="Câu hỏi"
@@ -266,6 +362,11 @@ export function Composer({
           Tổng các video quá {MAX_TOTAL_MB} MB. Bỏ bớt video hoặc quay ngắn hơn.
         </Notice>
       )}
+      {photoTooBig && (
+        <Notice icon={TriangleAlert} tone="warn" alert className="mt-2">
+          Ảnh tối đa {MAX_PHOTO_MB} MB. Bỏ ảnh đó rồi chọn ảnh khác.
+        </Notice>
+      )}
       {pickError && <IconText className="mt-2">{pickError}</IconText>}
       {quotaExceeded && (
         <IconText tone="warn" className="mt-2">
@@ -274,6 +375,7 @@ export function Composer({
         </IconText>
       )}
       {submit.isError && !quotaExceeded && !cancelled && <IconText className="mt-2">{submit.error.message}</IconText>}
+      {sendPhoto.isError && <IconText className="mt-2">{sendPhoto.error.message}</IconText>}
     </View>
   )
 }
