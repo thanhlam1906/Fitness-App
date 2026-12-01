@@ -63,13 +63,13 @@ function useGroups(): { title: string; items: Item[] }[] {
       title: "Chấm form",
       items: [
         { label: "Bài tập và quy chuẩn", to: "/admin/exercises", count: exercises.data?.length, Icon: Gauge },
-        { label: "Món ăn", to: "/admin/foods", count: foods.data?.length, Icon: Utensils },
       ],
     },
     {
       title: "Cấu hình",
       items: [
         { label: "Template chương trình", to: "/admin/templates", count: templates.data?.length, Icon: ClipboardList },
+        { label: "Món ăn", to: "/admin/foods", count: foods.data?.length, Icon: Utensils },
         { label: "Kho kiến thức", to: "/admin/corpus", count: corpus.data?.length, Icon: BookOpen },
       ],
     },
