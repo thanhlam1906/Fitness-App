@@ -26,6 +26,7 @@ CREATE TABLE meal_entries (
     servings   numeric(3, 1) NOT NULL CHECK (servings BETWEEN 0.5 AND 10 AND servings * 2 = trunc(servings * 2)),
     eaten      boolean NOT NULL DEFAULT false,
     food_name  text NOT NULL,
+    portion_label text NOT NULL,
     kcal       numeric(6, 1) NOT NULL,
     protein_g  numeric(5, 1) NOT NULL,
     carb_g     numeric(5, 1) NOT NULL,

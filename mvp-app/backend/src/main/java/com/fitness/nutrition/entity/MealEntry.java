@@ -43,6 +43,9 @@ public class MealEntry {
 	@Column(name = "food_name", nullable = false)
 	private String foodName;
 
+	@Column(name = "portion_label", nullable = false)
+	private String portionLabel;
+
 	@Column(nullable = false)
 	private BigDecimal kcal;
 
@@ -62,7 +65,7 @@ public class MealEntry {
 	}
 
 	public MealEntry(UUID userId, LocalDate eatDate, String meal, BigDecimal servings, boolean eaten, UUID foodId,
-			String foodName, BigDecimal kcal, BigDecimal proteinG, BigDecimal carbG, BigDecimal fatG) {
+			String foodName, String portionLabel, BigDecimal kcal, BigDecimal proteinG, BigDecimal carbG, BigDecimal fatG) {
 		this.userId = userId;
 		this.eatDate = eatDate;
 		this.meal = meal;
@@ -70,6 +73,7 @@ public class MealEntry {
 		this.eaten = eaten;
 		this.foodId = foodId;
 		this.foodName = foodName;
+		this.portionLabel = portionLabel;
 		this.kcal = kcal;
 		this.proteinG = proteinG;
 		this.carbG = carbG;
@@ -118,6 +122,10 @@ public class MealEntry {
 
 	public String getFoodName() {
 		return foodName;
+	}
+
+	public String getPortionLabel() {
+		return portionLabel;
 	}
 
 	public BigDecimal getKcal() {

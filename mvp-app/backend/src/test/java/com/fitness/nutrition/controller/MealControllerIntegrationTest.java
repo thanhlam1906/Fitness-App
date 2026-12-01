@@ -1,0 +1,196 @@
+package com.fitness.nutrition.controller;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.fitness.auth.entity.Role;
+import com.fitness.nutrition.dto.FoodRequest;
+import com.fitness.nutrition.dto.MealAddRequest;
+import com.fitness.nutrition.dto.MealCopyRequest;
+import com.fitness.nutrition.dto.MealDayResponse;
+import com.fitness.nutrition.dto.MealEntryResponse;
+import com.fitness.nutrition.dto.MealPatchRequest;
+import com.fitness.support.PostgresIntegrationTest;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
+
+/** Thực đơn theo ngày (design-thuc-don-v1 §7). */
+class MealControllerIntegrationTest extends PostgresIntegrationTest {
+
+	private static final LocalDate DAY = LocalDate.of(2026, 12, 1);
+
+	@Autowired
+	private TestRestTemplate rest;
+	@Autowired
+	private JdbcTemplate jdbc;
+
+	private UUID food(String name, String kcal) {
+		return jdbc.queryForObject("""
+				INSERT INTO foods (name_vi, portion_label, kcal, protein_g, carb_g, fat_g, source)
+				VALUES (?, '1 phần', ?, 10, 20, 5, 'https://nguon.test') RETURNING id""", UUID.class,
+				name + " " + UUID.randomUUID(), new BigDecimal(kcal));
+	}
+
+	private static MealAddRequest.ItemRequest item(String meal, UUID foodId, String servings, boolean eaten) {
+		return new MealAddRequest.ItemRequest(meal, foodId, new BigDecimal(servings), eaten);
+	}
+
+	private List<MealEntryResponse> add(HttpHeaders user, LocalDate date, MealAddRequest.ItemRequest... items) {
+		var response = rest.exchange("/api/v1/meals", HttpMethod.POST,
+				new HttpEntity<>(new MealAddRequest(date, List.of(items)), user), MealEntryResponse[].class);
+		assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+		return List.of(response.getBody());
+	}
+
+	private MealDayResponse day(HttpHeaders user, LocalDate date) {
+		var response = rest.exchange("/api/v1/meals?date=" + date, HttpMethod.GET, new HttpEntity<>(user),
+				MealDayResponse.class);
+		assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+		return response.getBody();
+	}
+
+	private int postStatus(HttpHeaders user, MealAddRequest.ItemRequest item) {
+		return rest.exchange("/api/v1/meals", HttpMethod.POST,
+				new HttpEntity<>(new MealAddRequest(DAY, List.of(item)), user), Map.class).getStatusCode().value();
+	}
+
+	@Test
+	void them2Mon_tongDuKienVaDaAn() {
+		HttpHeaders user = newAuthedUser(Role.USER).headers();
+		add(user, DAY, item("DINNER", food("Phở bò", "450"), "1", false), item("SNACK", food("Trà sữa", "300"), "1.5", true));
+
+		MealDayResponse d = day(user, DAY);
+
+		assertThat(d.entries()).hasSize(2);
+		assertThat(d.planned().kcal()).isEqualTo(900);
+		assertThat(d.eaten().kcal()).isEqualTo(450);
+		// 10 g đạm × (1 + 1,5) khẩu phần
+		assertThat(d.planned().proteinG()).isEqualTo(25);
+	}
+
+	@Test
+	void ganMonDaXoa_bi400() {
+		HttpHeaders user = newAuthedUser(Role.USER).headers();
+		UUID id = food("Bánh pía", "380");
+		jdbc.update("UPDATE foods SET active = false WHERE id = ?", id);
+
+		assertThat(postStatus(user, item("LUNCH", id, "1", false))).isEqualTo(400);
+	}
+
+	@Test
+	void khauPhan0_3_bi400() {
+		assertThat(postStatus(newAuthedUser(Role.USER).headers(), item("LUNCH", food("Xôi", "300"), "0.3", false)))
+				.isEqualTo(400);
+	}
+
+	@Test
+	void khauPhan10_5_bi400() {
+		assertThat(postStatus(newAuthedUser(Role.USER).headers(), item("LUNCH", food("Xôi", "300"), "10.5", false)))
+				.isEqualTo(400);
+	}
+
+	@Test
+	void khauPhanLe0_7_bi400() {
+		assertThat(postStatus(newAuthedUser(Role.USER).headers(), item("LUNCH", food("Xôi", "300"), "0.7", false)))
+				.isEqualTo(400);
+	}
+
+	@Test
+	void buaLa_bi400() {
+		assertThat(postStatus(newAuthedUser(Role.USER).headers(), item("BRUNCH", food("Xôi", "300"), "1", false)))
+				.isEqualTo(400);
+	}
+
+	@Test
+	void adminSuaMonSauKhiThem_ngayCuGiuSoCu() {
+		HttpHeaders user = newAuthedUser(Role.USER).headers();
+		UUID id = food("Phở bò", "450");
+		add(user, DAY, item("LUNCH", id, "1", true));
+		String originalName = jdbc.queryForObject("SELECT name_vi FROM foods WHERE id = ?", String.class, id);
+
+		HttpHeaders admin = newAuthedUser(Role.ADMIN).headers();
+		rest.exchange("/api/v1/admin/foods/" + id, HttpMethod.PUT, new HttpEntity<>(new FoodRequest("Phở đổi tên "
+				+ UUID.randomUUID(), "1 tô", new BigDecimal("500"), BigDecimal.TEN, BigDecimal.TEN, BigDecimal.ONE,
+				"https://nguon.test"), admin), Map.class);
+		rest.exchange("/api/v1/admin/foods/" + id, HttpMethod.DELETE, new HttpEntity<>(admin), Map.class);
+
+		MealDayResponse d = day(user, DAY);
+		assertThat(d.entries().get(0).foodName()).isEqualTo(originalName);
+		assertThat(d.eaten().kcal()).isEqualTo(450);
+	}
+
+	@Test
+	void suaDongCuaNguoiKhac_404() {
+		UUID entry = add(newAuthedUser(Role.USER).headers(), DAY, item("LUNCH", food("Bún chả", "500"), "1", false))
+				.get(0).id();
+
+		var response = rest.exchange("/api/v1/meals/" + entry, HttpMethod.PATCH,
+				new HttpEntity<>(new MealPatchRequest(null, null, true), newAuthedUser(Role.USER).headers()), Map.class);
+
+		assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+	}
+
+	@Test
+	void xoaDongCuaNguoiKhac_404() {
+		UUID entry = add(newAuthedUser(Role.USER).headers(), DAY, item("LUNCH", food("Bún chả", "500"), "1", false))
+				.get(0).id();
+
+		var response = rest.exchange("/api/v1/meals/" + entry, HttpMethod.DELETE,
+				new HttpEntity<>(newAuthedUser(Role.USER).headers()), Map.class);
+
+		assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+	}
+
+	@Test
+	void suaKhauPhanVaDanhDau_xoa() {
+		HttpHeaders user = newAuthedUser(Role.USER).headers();
+		UUID entry = add(user, DAY, item("LUNCH", food("Cơm tấm", "600"), "1", false)).get(0).id();
+
+		var patched = rest.exchange("/api/v1/meals/" + entry, HttpMethod.PATCH,
+				new HttpEntity<>(new MealPatchRequest(new BigDecimal("2"), "DINNER", true), user), MealEntryResponse.class);
+		assertThat(patched.getStatusCode()).isEqualTo(HttpStatus.OK);
+		assertThat(day(user, DAY).eaten().kcal()).isEqualTo(1200);
+		assertThat(day(user, DAY).entries().get(0).meal()).isEqualTo("DINNER");
+
+		var deleted = rest.exchange("/api/v1/meals/" + entry, HttpMethod.DELETE, new HttpEntity<>(user), Void.class);
+		assertThat(deleted.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+		assertThat(day(user, DAY).entries()).isEmpty();
+	}
+
+	@Test
+	void chepNgay_themKhongXoa_chuaDanhDau() {
+		HttpHeaders user = newAuthedUser(Role.USER).headers();
+		LocalDate from = DAY.minusDays(1);
+		add(user, from, item("BREAKFAST", food("Bánh mì", "420"), "1", true), item("LUNCH", food("Cơm gà", "600"), "1", false));
+		add(user, DAY, item("DINNER", food("Phở gà", "420"), "1", true));
+
+		var copied = rest.exchange("/api/v1/meals/copy", HttpMethod.POST,
+				new HttpEntity<>(new MealCopyRequest(from, DAY), user), MealEntryResponse[].class);
+
+		assertThat(copied.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+		MealDayResponse d = day(user, DAY);
+		assertThat(d.entries()).hasSize(3);
+		assertThat(d.entries().stream().filter(MealEntryResponse::eaten)).hasSize(1);
+		assertThat(d.planned().kcal()).isEqualTo(1440);
+		assertThat(day(user, from).entries()).hasSize(2);
+	}
+
+	@Test
+	void thieuHoSo_targetNull() {
+		MealDayResponse d = day(newAuthedUser(Role.USER).headers(), DAY);
+
+		assertThat(d.target()).isNull();
+		assertThat(d.entries()).isEmpty();
+		assertThat(d.planned().kcal()).isZero();
+	}
+}
