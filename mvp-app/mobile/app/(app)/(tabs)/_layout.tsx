@@ -1,10 +1,11 @@
 import { Tabs } from "expo-router"
-import { CalendarDays, Settings } from "lucide-react-native"
+import { CalendarDays, Settings, Utensils } from "lucide-react-native"
 import { AssistantTabIcon } from "~/components/AssistantMark"
 import { colors } from "~/theme"
 
 // Cùng thứ tự, nhãn, icon với UserShell của web. Nhãn tối đa 2 chữ để các tab vừa một hàng;
-// icon gánh phần nhận diện, chữ chỉ để khỏi phải đoán icon. Chấm form nằm trong Trợ lý (design-cham-form-chat-v1).
+// icon gánh phần nhận diện, chữ chỉ để khỏi phải đoán icon. Chấm form nằm trong Trợ lý (design-cham-form-chat-v1),
+// Thực đơn giữa Lịch và Trợ lý (design-thuc-don-v1 §7).
 export default function TabsLayout() {
   return (
     <Tabs
@@ -20,6 +21,10 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="schedule"
         options={{ title: "Lịch", tabBarIcon: ({ color, size }) => <CalendarDays color={color} size={size} /> }}
+      />
+      <Tabs.Screen
+        name="meals"
+        options={{ title: "Thực đơn", tabBarIcon: ({ color, size }) => <Utensils color={color} size={size} /> }}
       />
       <Tabs.Screen
         name="assistant"
