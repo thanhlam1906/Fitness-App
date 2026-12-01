@@ -1,5 +1,6 @@
 import type { Review } from "@/features/review/types"
 import type { ViewCode } from "@/lib/formMeasures"
+import type { Meal, NutritionTarget, Nutrients, Totals } from "@/features/nutrition/types"
 
 /** Thẻ bài trả kèm câu trả lời (ExerciseCardResponse ở backend): nội dung đọc thẳng từ DB, trợ lý không tự viết. */
 export type ExerciseCard = {
@@ -24,17 +25,44 @@ export type FormCheckStart = {
   filmingGuide: string | null
 }
 
+/** Một món trên thẻ "Nếu ăn thêm": số là của MỘT khẩu phần, code nhân với khẩu phần. */
+export type MealImpactItem = Nutrients & { foodId: string; nameVi: string; portionLabel: string; servings: number }
+
+/**
+ * Thẻ "Nếu ăn thêm" (MealImpactResponse, design-thuc-don-v1 §8.2): ảnh chụp số lúc hỏi. before = Dự kiến cả ngày lúc
+ * đó; loggedMeal khác null khi đã bấm "Ghi là đã ăn"; unknownNames = món AI thấy mà danh sách không có.
+ */
+export type MealImpact = {
+  date: string
+  items: MealImpactItem[]
+  before: Totals
+  after: Totals
+  target: NutritionTarget | null
+  loggedMeal: Meal | null
+  unknownNames: string[]
+}
+
 /**
  * Khớp CardResponse (backend): kind quyết trường nào có giá trị. GONE = bài hay lần chấm của thẻ không còn. VIDEOS =
- * tin của người tập gửi kèm video ở ô nhập, chỉ có số video.
+ * tin của người tập gửi kèm video ở ô nhập, chỉ có số video. PHOTO = tin gửi ảnh món ăn (không lưu ảnh).
+ * MEAL_IMPACT = thẻ "Nếu ăn thêm".
  */
 export type Card = {
-  kind: "EXERCISE_GUIDE" | "EXERCISE_PICK" | "FORM_CHECK_START" | "FORM_CHECK_RESULT" | "GONE" | "VIDEOS"
+  kind:
+    | "EXERCISE_GUIDE"
+    | "EXERCISE_PICK"
+    | "FORM_CHECK_START"
+    | "FORM_CHECK_RESULT"
+    | "GONE"
+    | "VIDEOS"
+    | "PHOTO"
+    | "MEAL_IMPACT"
   exercises: ExerciseCard[] | null
   picks: ExercisePick[] | null
   formCheck: FormCheckStart | null
   review: Review | null
   videoCount?: number | null
+  mealImpact?: MealImpact | null
 }
 
 // Khớp AssistantController.AskResponse (backend). Không SSE, trả một lần.

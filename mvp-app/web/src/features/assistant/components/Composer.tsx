@@ -1,11 +1,12 @@
 import { useState, type RefObject } from "react"
-import { ArrowRight, Paperclip, TriangleAlert, Video, X } from "lucide-react"
+import { ArrowRight, Image as ImageIcon, Paperclip, TriangleAlert, Video, X } from "lucide-react"
 import { ApiError } from "@/api/client"
 import { IconText, Notice } from "@/components/StatusViews"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/cn"
 import type { Review } from "@/features/review/types"
 import { clipSizeProblem, MAX_CLIP_MB, MAX_TOTAL_MB } from "@/features/review/utils/clipLimits"
+import { useSendPhoto } from "@/features/assistant/api/useFoodPhoto"
 import { useSubmitClips } from "@/features/assistant/api/useSubmitClips"
 import { getCurrentThread, setCurrentThread } from "@/features/assistant/utils/currentThread"
 import { newThreadId } from "@/features/assistant/utils/newThreadId"
@@ -15,11 +16,15 @@ import type { Message } from "@/features/assistant/types"
 const MAX_CLIPS = 3
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)]"
 const MB = 1024 * 1024
+/** Cùng giới hạn với backend (FoodPhotoService.MAX_BYTES). */
+const MAX_PHOTO_MB = 8
+const isImage = (f: File) => f.type.startsWith("image/")
 
 /**
  * Ô nhập của trợ lý có nút đính kèm video (mockup doc/mockup-nhan-bai-video khung 1). Có video thì gửi video kèm chữ
  * gõ, bài chọn theo thẻ chấm form gần nhất (videoTarget); không có bài thì máy chỉ nhận bài. Không có video thì hỏi
  * trợ lý như thường. Bấm gửi là đồng ý gửi video, không còn ô đồng ý riêng.
+ * Cùng nút nhận một ảnh món ăn (design-thuc-don-v1 §8.1); ảnh và video không gửi chung một lần.
  */
 export function Composer({
   currentId,
@@ -41,6 +46,7 @@ export function Composer({
   fileRef: RefObject<HTMLInputElement | null>
 }) {
   const submit = useSubmitClips()
+  const photo = useSendPhoto()
   const [text, setText] = useState("")
   const [files, setFiles] = useState<File[]>([])
   const [problem, setProblem] = useState<string | null>(null)
@@ -48,7 +54,7 @@ export function Composer({
   // Người dùng tự bấm Huỷ: không phải lỗi, không hiện câu nào.
   const cancelled = submit.error instanceof DOMException && submit.error.name === "AbortError"
   const sentPercent = Math.round(submit.progress * 100)
-  const busy = asking || submit.isPending
+  const busy = asking || submit.isPending || photo.isPending
   const canSend = !busy && (files.length > 0 ? ready : text.trim().length > 0)
 
   function add(list: FileList | null) {
@@ -56,10 +62,17 @@ export function Composer({
     if (busy) return
     const merged = [...files, ...Array.from(list ?? [])]
     if (merged.length === files.length) return
+    const images = merged.filter(isImage)
     // Chặn trước khi gửi: quá cỡ thì máy chủ cắt giữa đường, người dùng chỉ thấy lỗi khó hiểu.
-    const size = clipSizeProblem(merged.map((f) => f.size))
+    const size = clipSizeProblem(merged.filter((f) => !isImage(f)).map((f) => f.size))
     const found =
-      merged.length > MAX_CLIPS
+      images.length > 0 && images.length < merged.length
+        ? "Gửi ảnh hoặc video, không gửi cùng lúc."
+        : images.length > 1
+          ? "Mỗi lần gửi một ảnh."
+          : images.some((f) => f.size > MAX_PHOTO_MB * MB)
+            ? `Ảnh tối đa ${MAX_PHOTO_MB} MB. Chọn ảnh nhỏ hơn.`
+            : merged.length > MAX_CLIPS
         ? `Chọn tối đa ${MAX_CLIPS} video.`
         : size === "clip"
           ? `Có video quá ${MAX_CLIP_MB} MB. Quay ngắn hơn rồi chọn lại.`
@@ -80,16 +93,21 @@ export function Composer({
     }
     // Cuộc mới chưa có id: tự sinh, máy chủ tạo cuộc trò chuyện với đúng id này.
     const threadId = currentId ?? newThreadId()
+    const done = () => {
+      setFiles([])
+      setText("")
+      // Người tập đã mở cuộc khác lúc đang gửi thì không kéo họ về.
+      if (getCurrentThread() === currentId) setCurrentThread(threadId)
+    }
+    if (isImage(files[0])) {
+      photo.mutate({ threadId, note, image: files[0] }, { onSuccess: done })
+      return
+    }
     const target = videoTarget(messages, pendingReviews)
     submit.mutate(
       { ...target, threadId, note, files },
       {
-        onSuccess: () => {
-          setFiles([])
-          setText("")
-          // Người tập đã mở cuộc khác lúc đang gửi thì không kéo họ về.
-          if (getCurrentThread() === currentId) setCurrentThread(threadId)
-        },
+        onSuccess: done,
       },
     )
   }
@@ -122,6 +140,11 @@ export function Composer({
               />
             </div>
           </div>
+        ) : photo.isPending ? (
+          <div className="flex items-center gap-2 px-2 pt-1 pb-2 text-meta">
+            <ImageIcon className="size-4 shrink-0 text-[var(--color-text-muted)]" aria-hidden />
+            <span className="min-w-0 flex-1 truncate">Đang gửi ảnh</span>
+          </div>
         ) : (
           files.length > 0 && (
             <ul className="flex gap-2 overflow-x-auto px-1 pt-1.5 pb-2">
@@ -131,7 +154,7 @@ export function Composer({
                   className="relative flex w-32 shrink-0 items-center gap-1.5 rounded-[var(--radius-md)] bg-[var(--color-surface-2)] p-2 text-xs"
                 >
                   <span className="grid size-7 shrink-0 place-items-center rounded-md bg-[var(--color-border)] text-[var(--color-text-muted)]">
-                    <Video className="size-3.5" aria-hidden />
+                    {isImage(file) ? <ImageIcon className="size-3.5" aria-hidden /> : <Video className="size-3.5" aria-hidden />}
                   </span>
                   <span className="min-w-0">
                     <span className="block truncate">{file.name}</span>
@@ -158,8 +181,8 @@ export function Composer({
         <div className="flex items-center gap-1.5">
           <button
             type="button"
-            aria-label="Đính kèm video"
-            title="Đính kèm video"
+            aria-label="Đính kèm ảnh hoặc video"
+            title="Đính kèm ảnh hoặc video"
             disabled={busy}
             onClick={() => fileRef.current?.click()}
             className={cn(
@@ -173,10 +196,10 @@ export function Composer({
           <input
             ref={fileRef}
             type="file"
-            accept="video/*"
+            accept="video/*,image/jpeg,image/png"
             multiple
             hidden
-            aria-label="Chọn video"
+            aria-label="Chọn ảnh hoặc video"
             onChange={(e) => {
               add(e.target.files)
               e.target.value = "" // chọn lại đúng file cũ vẫn phải gọi onChange
@@ -219,6 +242,7 @@ export function Composer({
         </IconText>
       )}
       {submit.isError && !quotaExceeded && !cancelled && <IconText className="mt-2">{submit.error.message}</IconText>}
+      {photo.isError && <IconText className="mt-2">{photo.error.message}</IconText>}
     </div>
   )
 }

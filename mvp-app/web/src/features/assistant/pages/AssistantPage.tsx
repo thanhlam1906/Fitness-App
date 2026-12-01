@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
 import { useMutationState } from "@tanstack/react-query"
-import { BookOpen, CalendarDays, ChevronRight, Menu, SquarePen, TrendingUp, Video } from "lucide-react"
+import { BookOpen, CalendarDays, ChevronRight, Image as ImageIcon, Menu, SquarePen, TrendingUp, Video } from "lucide-react"
 import { ApiError } from "@/api/client"
 import { AssistantMark } from "@/components/AssistantMark"
 import { Sheet } from "@/components/ui/sheet"
@@ -16,6 +16,7 @@ import { ExerciseCards } from "@/features/assistant/components/ExerciseCards"
 import { ExercisePickCard } from "@/features/assistant/components/ExercisePickCard"
 import { FormCheckResultCard } from "@/features/assistant/components/FormCheckResultCard"
 import { FormCheckStartCard } from "@/features/assistant/components/FormCheckStartCard"
+import { MealImpactCard } from "@/features/assistant/components/MealImpactCard"
 import { PendingReviewCard } from "@/features/assistant/components/PendingReviewCard"
 import { ThreadList } from "@/features/assistant/components/ThreadList"
 import type { Card, Message } from "@/features/assistant/types"
@@ -198,13 +199,19 @@ export function AssistantPage() {
   )
 }
 
-function UserBubble({ text, videoCount }: { text: string; videoCount?: number | null }) {
+function UserBubble({ text, videoCount, photo }: { text: string; videoCount?: number | null; photo?: boolean }) {
   return (
     <div className="max-w-[80%] self-end rounded-[18px] rounded-br-md bg-[var(--color-surface-2)] px-3.5 py-2.5 text-title leading-relaxed">
       {!!videoCount && (
         <span className={cn("num inline-flex items-center gap-1.5 rounded-full bg-[var(--color-border)] py-1 pr-2.5 pl-2 text-meta font-bold", text && "mb-1.5")}>
           <Video className="size-3.5" aria-hidden />
           {videoCount} video
+        </span>
+      )}
+      {photo && (
+        <span className={cn("inline-flex items-center gap-1.5 rounded-full bg-[var(--color-border)] py-1 pr-2.5 pl-2 text-meta font-bold", text && "mb-1.5")}>
+          <ImageIcon className="size-3.5" aria-hidden />
+          Đã gửi một ảnh
         </span>
       )}
       {text && <p className="whitespace-pre-wrap">{text}</p>}
@@ -241,7 +248,8 @@ function MessageRow({
   onPickVideos: () => void
   mergeInto: string | undefined
 }) {
-  if (message.role === "USER") return <UserBubble text={message.text} videoCount={message.card?.videoCount} />
+  if (message.role === "USER")
+    return <UserBubble text={message.text} videoCount={message.card?.videoCount} photo={message.card?.kind === "PHOTO"} />
   const card = message.card
   // Thẻ kết quả đứng trước chữ: chữ là nhận xét và câu nhắc nói về chính thẻ đó (mockup khung 3).
   const result = card?.kind === "FORM_CHECK_RESULT" && card.review ? card.review : null
@@ -251,7 +259,7 @@ function MessageRow({
         <FormCheckResultCard review={result} onSendMore={result.id === mergeInto ? onPickVideos : undefined} />
       )}
       {message.text && <p className={cn("whitespace-pre-wrap", result && "mt-2.5")}>{message.text}</p>}
-      {card && !result && <CardView card={card} threadId={threadId} />}
+      {card && !result && <CardView card={card} threadId={threadId} messageId={message.id} />}
       {message.sourceTitles.length > 0 && (
         <div className="mt-2 flex flex-wrap gap-1.5">
           {message.sourceTitles.map((title) => (
@@ -273,8 +281,10 @@ function MessageRow({
   )
 }
 
-function CardView({ card, threadId }: { card: Card; threadId: string }) {
+function CardView({ card, threadId, messageId }: { card: Card; threadId: string; messageId: string }) {
   switch (card.kind) {
+    case "MEAL_IMPACT":
+      return card.mealImpact && <MealImpactCard impact={card.mealImpact} messageId={messageId} threadId={threadId} />
     case "EXERCISE_GUIDE":
       return <ExerciseCards cards={card.exercises ?? []} />
     case "EXERCISE_PICK":

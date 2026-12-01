@@ -1,5 +1,5 @@
 import type { ComponentType, ReactNode } from "react"
-import { MessageCircle, Trash2 } from "lucide-react"
+import { Image as ImageIcon, MessageCircle, Trash2 } from "lucide-react"
 import { SettingsSubLayout } from "@/features/profile/components/SettingsSubLayout"
 
 /**
@@ -12,6 +12,10 @@ export function PrivacyPage() {
       <Card Icon={Trash2} title="Video bạn gửi">
         Video bị <b className="font-semibold text-[var(--color-text)]">xoá ngay sau khi chấm</b>, kể cả khi chấm lỗi.
         Không ai tải lại được, kể cả quản trị viên.
+      </Card>
+      <Card Icon={ImageIcon} title="Ảnh món ăn">
+        Ảnh được gửi tới OpenAI để nhận ra món, <b className="font-semibold text-[var(--color-text)]">app không lưu ảnh</b>.
+        Cuộc trò chuyện chỉ ghi là bạn đã gửi một ảnh.
       </Card>
       <Card Icon={MessageCircle} title="Trợ lý">
         Cuộc trò chuyện lưu <b className="font-semibold text-[var(--color-text)]">trên máy chủ</b>. Xoá một cuộc là

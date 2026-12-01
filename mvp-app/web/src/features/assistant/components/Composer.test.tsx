@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import type { Message } from "@/features/assistant/types"
 import { Composer } from "./Composer"
 
-const api = vi.hoisted(() => ({ get: vi.fn(), uploadForm: vi.fn() }))
+const api = vi.hoisted(() => ({ get: vi.fn(), uploadForm: vi.fn(), postForm: vi.fn() }))
 vi.mock("@/api/client", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/api/client")>()),
   api,
@@ -24,6 +24,11 @@ beforeEach(() => {
 })
 
 const MB = 1024 * 1024
+function image(name: string, size: number) {
+  const f = new File(["x"], name, { type: "image/jpeg" })
+  Object.defineProperty(f, "size", { value: size })
+  return f
+}
 function video(name: string, size: number) {
   const f = new File(["x"], name, { type: "video/mp4" })
   Object.defineProperty(f, "size", { value: size })
@@ -59,7 +64,7 @@ function renderComposer({ currentId = null as string | null, messages = [] as Me
       />
     </QueryClientProvider>,
   )
-  return { input: screen.getByLabelText("Chọn video") as HTMLInputElement, onAsk }
+  return { input: screen.getByLabelText("Chọn ảnh hoặc video") as HTMLInputElement, onAsk }
 }
 
 function sentQuery() {
@@ -120,5 +125,35 @@ describe("Composer", () => {
     fireEvent.click(screen.getByRole("button", { name: "Gửi" }))
     expect(onAsk).toHaveBeenCalledWith("RPE là gì?")
     expect(api.uploadForm).not.toHaveBeenCalled()
+  })
+
+  // Ảnh món ăn (design-thuc-don-v1 §8.1): cùng nút kẹp giấy, một ảnh mỗi lần, tối đa 8 MB, không trộn với video.
+  it("ảnh quá 8 MB, nhiều ảnh, hay trộn với video thì báo", () => {
+    const { input } = renderComposer()
+    fireEvent.change(input, { target: { files: [image("to.jpg", 9 * MB)] } })
+    expect(screen.getByRole("alert")).toHaveTextContent("Ảnh tối đa 8 MB")
+    fireEvent.change(input, { target: { files: [image("a.jpg", MB), image("b.jpg", MB)] } })
+    expect(screen.getByRole("alert")).toHaveTextContent("Mỗi lần gửi một ảnh")
+    fireEvent.change(input, { target: { files: [video("a.mp4", MB)] } })
+    fireEvent.change(input, { target: { files: [image("c.jpg", MB)] } })
+    expect(screen.getByRole("alert")).toHaveTextContent("Gửi ảnh hoặc video, không gửi cùng lúc")
+    expect(screen.queryByText("c.jpg")).not.toBeInTheDocument()
+  })
+
+  it("gửi ảnh: chữ và id cuộc trong thân request, mở cuộc đó", async () => {
+    api.postForm.mockResolvedValue({ threadId: "x" })
+    const { input, onAsk } = renderComposer()
+    fireEvent.change(input, { target: { files: [image("pho.jpg", 2 * MB)] } })
+    fireEvent.change(screen.getByLabelText("Câu hỏi"), { target: { value: "trưa nay" } })
+    fireEvent.click(screen.getByRole("button", { name: "Gửi" }))
+
+    await waitFor(() => expect(api.postForm).toHaveBeenCalledTimes(1))
+    const [path, form] = api.postForm.mock.calls[0] as [string, FormData]
+    expect(path).toBe("/assistant/photos")
+    expect(form.get("note")).toBe("trưa nay")
+    expect((form.get("image") as File).name).toBe("pho.jpg")
+    await waitFor(() => expect(thread.current).toBe(form.get("threadId")))
+    expect(api.uploadForm).not.toHaveBeenCalled()
+    expect(onAsk).not.toHaveBeenCalled()
   })
 })
