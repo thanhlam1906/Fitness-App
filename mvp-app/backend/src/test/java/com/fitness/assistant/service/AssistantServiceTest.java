@@ -3,6 +3,7 @@ package com.fitness.assistant.service;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fitness.assistant.dto.ExerciseCardResponse;
+import com.fitness.assistant.entity.AssistantMessage;
 import com.fitness.assistant.service.retrieval.FtsRetriever;
 import java.time.LocalDate;
 import java.util.List;
@@ -234,5 +235,17 @@ class AssistantServiceTest {
 	@Test
 	void withoutCardCount_khongCoThe_giuNguyen() {
 		assertThat(AssistantService.withoutCardCount("Có 0 bài.", List.of())).isEqualTo("Có 0 bài.");
+	}
+
+	/** Tin gửi ảnh không kèm chữ (design-thuc-don-v1 §8.1): model phải biết lượt đó là gửi ảnh món ăn, không phải video. */
+	@Test
+	void lichSu_tinAnhTrong_ghiLaGuiAnh() {
+		AssistantMessage photo = new AssistantMessage(UUID.randomUUID(), UUID.randomUUID(), "USER", "");
+		photo.setCards("{\"kind\":\"PHOTO\"}");
+		AssistantMessage video = new AssistantMessage(UUID.randomUUID(), UUID.randomUUID(), "USER", "");
+		video.setCards("{\"kind\":\"VIDEOS\",\"count\":1}");
+
+		assertThat(AssistantService.toPromptMessages(List.of(photo, video)))
+				.extracting(m -> m.getText()).containsExactly("(Gửi ảnh món ăn)", "(Gửi video chấm form)");
 	}
 }

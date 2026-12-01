@@ -214,11 +214,18 @@ public class AssistantService {
 		return kept.subList(Math.max(0, kept.size() - HISTORY_MESSAGES), kept.size());
 	}
 
-	private static List<Message> toPromptMessages(List<AssistantMessage> history) {
-		// Tin gửi video không kèm chữ có nội dung rỗng (design-nhan-bai-video-v1): model vẫn cần biết lượt đó là gửi video.
+	/** Package-private để test thuần, không cần Spring/DB. */
+	static List<Message> toPromptMessages(List<AssistantMessage> history) {
+		// Tin gửi video hay ảnh không kèm chữ có nội dung rỗng (design-nhan-bai-video-v1, design-thuc-don-v1 §8.1): model
+		// vẫn cần biết lượt đó là gửi gì.
 		return history.stream().<Message>map(m -> "USER".equals(m.getRole())
-				? new UserMessage(m.getContent().isBlank() ? "(Gửi video chấm form)" : m.getContent())
+				? new UserMessage(m.getContent().isBlank() ? blankUserText(m) : m.getContent())
 				: new org.springframework.ai.chat.messages.AssistantMessage(m.getContent())).toList();
+	}
+
+	private static String blankUserText(AssistantMessage m) {
+		return m.getCards() != null && m.getCards().contains("\"" + CardResponse.PHOTO + "\"")
+				? "(Gửi ảnh món ăn)" : "(Gửi video chấm form)";
 	}
 
 	private Answer answerWithModel(
