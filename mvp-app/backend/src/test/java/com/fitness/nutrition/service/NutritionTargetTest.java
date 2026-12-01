@@ -1,0 +1,87 @@
+package com.fitness.nutrition.service;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.fitness.nutrition.dto.NutritionTargetResponse;
+import java.math.BigDecimal;
+import org.junit.jupiter.api.Test;
+
+/** Mức nên ăn (design-thuc-don-v1 §6). Số mong đợi tính tay theo đúng hằng số trong spec. */
+class NutritionTargetTest {
+
+	private static NutritionTarget.Inputs in(String kg, String cm, Integer birthYear, String gender, Integer sessions,
+			String goal) {
+		return new NutritionTarget.Inputs(kg == null ? null : new BigDecimal(kg), cm == null ? null : new BigDecimal(cm),
+				birthYear == null ? null : birthYear.shortValue(), gender, sessions == null ? null : sessions.shortValue(),
+				goal);
+	}
+
+	private static NutritionTargetResponse compute(NutritionTarget.Inputs inputs) {
+		return NutritionTarget.compute(inputs, 2026).orElseThrow();
+	}
+
+	@Test
+	void nam70kg175cm30tuoi4buoiTangCo() {
+		// 10×70 + 6,25×175 − 5×30 + 5 = 1648,75; ×1,55 = 2555,56; ×1,10 = 2811,1 → 2810
+		NutritionTargetResponse t = compute(in("70", "175", 1996, "MALE", 4, "MUSCLE"));
+		assertThat(t.kcal()).isEqualTo(2810);
+		assertThat(t.proteinG()).isEqualTo(126);
+		assertThat(t.fatG()).isEqualTo(78);
+		assertThat(t.carbG()).isEqualTo(401);
+		assertThat(t.basis().activityFactor()).isEqualByComparingTo("1.55");
+		assertThat(t.basis().goalFactor()).isEqualByComparingTo("1.10");
+		assertThat(t.basis().age()).isEqualTo(30);
+	}
+
+	@Test
+	void nu45kg150cm50tuoi2buoiGiamMo_chamSan1200() {
+		// 976,5 × 1,375 × 0,85 = 1141,3 → 1140, dưới sàn 1200
+		NutritionTargetResponse t = compute(in("45", "150", 1976, "FEMALE", 2, "FAT_LOSS"));
+		assertThat(t.kcal()).isEqualTo(1200);
+		assertThat(t.proteinG()).isEqualTo(90);
+		assertThat(t.fatG()).isEqualTo(33);
+		assertThat(t.carbG()).isEqualTo(136);
+	}
+
+	@Test
+	void khongNoiGioiTinh_dungTrungBinh() {
+		// 600 + 1031,25 − 150 − 78 = 1403,25; ×1,55 = 2175,04 → 2180
+		NutritionTargetResponse t = compute(in("60", "165", 1996, null, 3, "GENERAL"));
+		assertThat(t.kcal()).isEqualTo(2180);
+		assertThat(t.proteinG()).isEqualTo(72);
+		assertThat(t.fatG()).isEqualTo(61);
+		assertThat(t.carbG()).isEqualTo(336);
+	}
+
+	@Test
+	void nam_sanLa1500() {
+		NutritionTargetResponse t = compute(in("45", "150", 1956, "MALE", 2, "FAT_LOSS"));
+		assertThat(t.kcal()).isEqualTo(1500);
+	}
+
+	@Test
+	void thieuCanNang_rong() {
+		assertThat(NutritionTarget.compute(in(null, "175", 1996, "MALE", 4, "MUSCLE"), 2026)).isEmpty();
+	}
+
+	@Test
+	void thieuChieuCao_rong() {
+		assertThat(NutritionTarget.compute(in("70", null, 1996, "MALE", 4, "MUSCLE"), 2026)).isEmpty();
+	}
+
+	@Test
+	void thieuNamSinh_rong() {
+		assertThat(NutritionTarget.compute(in("70", "175", null, "MALE", 4, "MUSCLE"), 2026)).isEmpty();
+	}
+
+	@Test
+	void soBuoi5_heSo1725() {
+		assertThat(compute(in("70", "175", 1996, "MALE", 5, "GENERAL")).basis().activityFactor()).isEqualByComparingTo("1.725");
+	}
+
+	@Test
+	void soBuoiNull_heSo1375() {
+		assertThat(compute(in("70", "175", 1996, "MALE", null, "GENERAL")).basis().activityFactor())
+				.isEqualByComparingTo("1.375");
+	}
+}
