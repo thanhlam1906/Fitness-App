@@ -106,6 +106,9 @@ app:
   # Q8 của đặc tả còn treo (PM chốt khi biết chi phí xử lý thật), để ở config
   # nên đổi không cần sửa code.
   review-weekly-limit: ${REVIEW_WEEKLY_LIMIT:10}
+  # Lần nhận bài (video gửi khi chưa biết bài, doc/design-nhan-bai-video-v1.md) không trừ lượt chấm ở trên, có giới hạn
+  # riêng để không ai gửi video liên tục làm nghẽn analyzer (người dùng chốt 12-01).
+  review-detect-weekly-limit: ${REVIEW_DETECT_WEEKLY_LIMIT:20}
 
   # Máy trích PDF chế độ hybrid (doc/design-nap-tai-lieu-v1.md §6). Backend chạy ngoài Docker gọi
   # cổng 5002 mở ra host; trong compose đặt PDF_HYBRID_URL=http://pdf-hybrid:5002.

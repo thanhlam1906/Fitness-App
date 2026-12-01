@@ -269,7 +269,8 @@ export function Composer({
       {pickError && <IconText className="mt-2">{pickError}</IconText>}
       {quotaExceeded && (
         <IconText tone="warn" className="mt-2">
-          Bạn đã dùng hết lượt chấm trong 7 ngày qua. Thử lại vào tuần sau.
+          {/* Câu của máy chủ: hết lượt chấm và gửi quá nhiều video chưa rõ bài là hai giới hạn khác nhau. */}
+          {submit.error?.message}
         </IconText>
       )}
       {submit.isError && !quotaExceeded && !cancelled && <IconText className="mt-2">{submit.error.message}</IconText>}

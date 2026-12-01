@@ -62,12 +62,14 @@ public class ReviewService {
 	private final VideoMessageService videoMessages;
 	private final ObjectMapper json;
 	private final int weeklyLimit;
+	private final int detectWeeklyLimit;
 
 	public ReviewService(
 			VideoReviewRequestRepository requests, VideoClipRepository clips, ReviewResultRepository results,
 			ExerciseRepository exercises, FormCheckRepository formChecks, ClipStorage clipStorage,
 			VideoMessageService videoMessages, ObjectMapper json,
-			@Value("${app.review-weekly-limit}") int weeklyLimit) {
+			@Value("${app.review-weekly-limit}") int weeklyLimit,
+			@Value("${app.review-detect-weekly-limit}") int detectWeeklyLimit) {
 		this.requests = requests;
 		this.clips = clips;
 		this.results = results;
@@ -77,12 +79,13 @@ public class ReviewService {
 		this.videoMessages = videoMessages;
 		this.json = json;
 		this.weeklyLimit = weeklyLimit;
+		this.detectWeeklyLimit = detectWeeklyLimit;
 	}
 
 	/**
 	 * C4 — opt-in bắt buộc và tường minh: không có optIn=true thì không nhận
 	 * clip, chứ không mặc định đồng ý. Giới hạn lượt/tuần theo §6.2 (con số ở
-	 * config, Q8 của đặc tả còn treo; lần nhận bài cũng tính vì cũng tốn analyzer).
+	 * config, Q8 của đặc tả còn treo). Lần nhận bài không trừ lượt chấm, có giới hạn riêng (người dùng chốt 12-01).
 	 *
 	 * Không có exerciseId = video gửi ở ô nhập khi chưa biết bài: chỉ nhận nhóm động tác (DETECT), bắt buộc gắn cuộc
 	 * trò chuyện vì kết quả trả về thành tin nhắn (design-nhan-bai-video-v1 §5). Gửi trong cuộc trò chuyện thì lưu một
@@ -126,8 +129,12 @@ public class ReviewService {
 		if (parentRequestId != null) {
 			checkParent(userId, exerciseId, parentRequestId);
 		}
-		long usedThisWeek = requests.countByUserIdAndCreatedAtAfter(userId, Instant.now().minus(7, ChronoUnit.DAYS));
-		if (usedThisWeek >= weeklyLimit) {
+		Instant weekAgo = Instant.now().minus(7, ChronoUnit.DAYS);
+		if (detect && requests.countByUserIdAndKindAndCreatedAtAfter(userId, "DETECT", weekAgo) >= detectWeeklyLimit) {
+			throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,
+					"Bạn đã gửi nhiều video chưa rõ bài trong 7 ngày qua. Bạn gõ tên bài muốn chấm rồi gửi lại video.");
+		}
+		if (!detect && requests.countByUserIdAndKindAndCreatedAtAfter(userId, "GRADE", weekAgo) >= weeklyLimit) {
 			throw new ResponseStatusException(
 					HttpStatus.TOO_MANY_REQUESTS, "Đã dùng hết " + weeklyLimit + " lượt chấm trong 7 ngày qua");
 		}

@@ -356,6 +356,21 @@ def test_detect_one_bad_clip_does_not_hide_family():
     assert db.features == {"detected": {"family": "SQUAT"}}
 
 
+def test_detect_accepts_confidence_from_half():
+    # Người dùng 12-01 hạ ngưỡng nhận bài xuống 0,5: video squat quay chính diện thật ra độ tin 0,53–0,61 vì lệch biên
+    # độ gối hai chân. Đoán sai chỉ làm trợ lý hỏi lại bài. Kiểm video sai bài lúc chấm vẫn giữ 0,7.
+    import analyzer.worker as w
+    from analyzer.pipeline.recognize import Recognition
+    real = w.recognize
+    try:
+        w.recognize = lambda frames, metrics: Recognition("squat", 0.55, {})
+        assert detect({"a.mp4": side()}).features == {"detected": {"family": "SQUAT"}}
+        w.recognize = lambda frames, metrics: Recognition("squat", 0.45, {})
+        assert detect({"a.mp4": side()}).features == {"detected": {"family": None}}
+    finally:
+        w.recognize = real
+
+
 def test_detect_different_families_unknown():
     # Một video squat, một video chống đẩy: không đoán bài nào, hỏi tên bài.
     assert detect({"s.mp4": side(), "p.mp4": clip(pushup_frame)}).features == {"detected": {"family": None}}

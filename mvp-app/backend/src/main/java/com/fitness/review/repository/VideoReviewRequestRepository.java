@@ -15,7 +15,7 @@ public interface VideoReviewRequestRepository extends JpaRepository<VideoReviewR
 	/** Màn chấm form (web, mobile) chỉ hiện các lần gửi gần đây, và poll danh sách này khi có lần đang chấm. */
 	List<VideoReviewRequest> findTop20ByUserIdOrderByCreatedAtDesc(UUID userId);
 
-	long countByUserIdAndCreatedAtAfter(UUID userId, Instant since);
+	long countByUserIdAndKindAndCreatedAtAfter(UUID userId, String kind, Instant since);
 
 	/** Chấm form trong trợ lý: các lần chấm của một cuộc trò chuyện, cũ trước. */
 	List<VideoReviewRequest> findByThreadIdOrderByCreatedAtAsc(UUID threadId);

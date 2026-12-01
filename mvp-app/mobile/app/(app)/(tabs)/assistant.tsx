@@ -76,9 +76,14 @@ export default function AssistantScreen() {
     if (notFound) setCurrentThread(null)
   }, [notFound])
 
+  // `pending` chỉ đổi sau lần vẽ lại kế tiếp: hai lần chạm sát nhau (giả lập chậm) cùng đọc giá trị cũ rồi cùng gửi,
+  // ra hai tin giống nhau và hai câu trả lời. Cờ ref đổi ngay lập tức (ee6c756 của feat/thu-vien-bai).
+  const sending = useRef(false)
+
   function send(question: string) {
-    if (!question || pending) return
-    ask.mutate({ question, threadId: currentId })
+    if (!question || pending || sending.current) return
+    sending.current = true
+    ask.mutate({ question, threadId: currentId }, { onSettled: () => (sending.current = false) })
   }
 
   function open(id: string | null) {

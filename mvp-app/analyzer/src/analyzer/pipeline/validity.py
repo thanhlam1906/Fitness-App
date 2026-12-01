@@ -17,6 +17,9 @@ IN_FRAME_JOINTS = ("nose", "l_sho", "r_sho", "l_hip", "r_hip", "l_knee", "r_knee
 MIN_IN_FRAME_RATIO = 0.8
 # ponytail: 0.7 đoán — dưới mức này nhận diện chưa đủ chắc để loại video. Đo lại trên clip thật.
 WRONG_MOVEMENT_MIN_CONFIDENCE = 0.7
+# Nhận bài từ video gửi khi chưa biết bài (design-nhan-bai-video-v1): người dùng 12-01 chọn 0,5. Video squat quay chính
+# diện thật ra 0,53–0,61 vì lệch biên độ gối hai chân; đoán sai chỉ làm trợ lý hỏi lại bài, không chấm sai.
+DETECT_MIN_CONFIDENCE = 0.5
 
 UNREADABLE = "UNREADABLE"
 OUT_OF_FRAME = "OUT_OF_FRAME"

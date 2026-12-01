@@ -82,7 +82,7 @@ def _family(path, reader, cfg) -> str | None:
     if v.in_frame_ratio(frames, total, cfg.min_visibility) < v.MIN_IN_FRAME_RATIO:
         return None
     rec = recognize(frames, [frame_metrics(f) for f in frames])
-    if rec.confidence < v.WRONG_MOVEMENT_MIN_CONFIDENCE:
+    if rec.confidence < v.DETECT_MIN_CONFIDENCE:
         return None
     return next((family for family, label in v.FAMILY_LABEL.items() if label == rec.label), None)
 

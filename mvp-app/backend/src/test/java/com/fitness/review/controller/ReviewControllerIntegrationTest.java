@@ -35,7 +35,7 @@ import org.springframework.util.MultiValueMap;
  * Khối C, C4 §6.2 ke-hoach-chi-tiet-chuc-nang-v1.md — gửi clip, opt-in bắt buộc, giới hạn lượt/tuần.
  * Màn camera và chọn lại bài: doc/design-cham-form-llm-v1.md §5.
  */
-@TestPropertySource(properties = "app.review-weekly-limit=2")
+@TestPropertySource(properties = {"app.review-weekly-limit=2", "app.review-detect-weekly-limit=3"})
 class ReviewControllerIntegrationTest extends PostgresIntegrationTest {
 
 	@Autowired
@@ -254,6 +254,36 @@ class ReviewControllerIntegrationTest extends PostgresIntegrationTest {
 		assertThat(resp.getStatusCode()).isEqualTo(HttpStatus.ACCEPTED);
 		assertThat(jdbc.queryForObject("SELECT title FROM assistant_threads WHERE id = ? AND user_id = ?", String.class,
 				thread, me.userId())).isEqualTo("Gửi video chấm form");
+	}
+
+	@Test
+	void nhanBai_khongTruLuotChamTuan() {
+		// Người dùng 12-01: lần nhận bài không trừ vào lượt chấm, có giới hạn riêng.
+		AuthedUser me = newAuthedUser(Role.USER);
+		submit(me.headers(), squatId(), true, 1);
+		submit(me.headers(), squatId(), true, 1);
+
+		var detect = rest.exchange("/api/v1/reviews?optIn=true&threadId=" + thread(me.userId()), HttpMethod.POST,
+				multipart(me.headers(), 1), String.class);
+
+		assertThat(detect.getStatusCode()).isEqualTo(HttpStatus.ACCEPTED);
+	}
+
+	@Test
+	void nhanBai_quaGioiHanRieng_429_lanChamVanDuoc() {
+		AuthedUser me = newAuthedUser(Role.USER);
+		UUID thread = thread(me.userId());
+		for (int i = 0; i < 3; i++) {
+			assertThat(rest.exchange("/api/v1/reviews?optIn=true&threadId=" + thread, HttpMethod.POST,
+					multipart(me.headers(), 1), String.class).getStatusCode()).isEqualTo(HttpStatus.ACCEPTED);
+		}
+
+		var fourth = rest.exchange("/api/v1/reviews?optIn=true&threadId=" + thread, HttpMethod.POST,
+				multipart(me.headers(), 1), String.class);
+
+		assertThat(fourth.getStatusCode()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
+		assertThat(fourth.getBody()).contains("gõ tên bài");
+		submit(me.headers(), squatId(), true, 1);
 	}
 
 	@Test
