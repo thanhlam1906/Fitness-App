@@ -543,6 +543,25 @@ class AssistantServiceIntegrationTest extends PostgresIntegrationTest {
 		assertThat(answer.card().kind()).isEqualTo(CardResponse.MEAL_IMPACT);
 	}
 
+	/**
+	 * Người dùng báo 12-02: hỏi "phở bò bao nhiêu calo" không ảnh thì model coi là kiến thức chung, trả "không có trong tài
+	 * liệu". Lời dặn hệ thống phải chỉ model gọi checkFoodImpact cho câu hỏi calo, đạm của một món.
+	 */
+	@Test
+	void cauHoiCaloMon_loiDanHeThongChiGoiTool() {
+		UUID userId = newAuthedUser(Role.USER).userId();
+		asUser(userId);
+		stubModelReply("Một tô phở bò khoảng bao nhiêu thì cần tra.");
+
+		assistantService.ask(userId, UUID.randomUUID(), "phở bò bao nhiêu calo");
+
+		org.mockito.ArgumentCaptor<org.springframework.ai.chat.prompt.Prompt> prompt =
+				org.mockito.ArgumentCaptor.forClass(org.springframework.ai.chat.prompt.Prompt.class);
+		verify(chatModel, org.mockito.Mockito.atLeastOnce()).call(prompt.capture());
+		String system = prompt.getValue().getSystemMessage().getText();
+		assertThat(system).contains("bao nhiêu calo").contains("checkFoodImpact");
+	}
+
 	private static ChatResponse reply(String text) {
 		return new ChatResponse(
 				List.of(new Generation(new org.springframework.ai.chat.messages.AssistantMessage(text))));

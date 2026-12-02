@@ -26,7 +26,7 @@ export function useSendPhoto() {
   })
 }
 
-/** "Ghi là đã ăn" trên thẻ: server lấy số từ DB, client chỉ gửi id món và khẩu phần. */
+/** "Thêm vào thực đơn hôm nay" trên thẻ (món vào thực đơn chưa tích đã ăn): server lấy số từ DB, client chỉ gửi id món và khẩu phần. */
 export function useLogMeal(threadId: string, date: string) {
   const queryClient = useQueryClient()
   return useMutation({

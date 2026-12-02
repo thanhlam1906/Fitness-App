@@ -68,6 +68,9 @@ public class AssistantService {
 			  Câu có tên bài mà không rõ muốn chấm form hay hỏi cách tập thì hỏi lại.
 			- Chỉ nói về form dựa trên "Kết quả chấm form" do hệ thống đưa vào hoặc tool getFormCheckResult trả.
 			  Không nói về mục không có trong kết quả, góc quay chưa gửi hay video chưa chấm được.
+			- Người dùng hỏi MỘT món ăn, đồ uống bao nhiêu calo, đạm, tinh bột, béo (vd "phở bò bao nhiêu calo"), hay ăn
+			  thêm món đó thì sao: PHẢI gọi checkFoodImpact với tên món, KHÔNG tự nói số, KHÔNG coi là câu hỏi kiến thức
+			  chung. Tool không có món thì nói món chưa có trong danh sách.
 			- Câu hỏi về lịch tập, tải, hay tiến bộ CỦA NGƯỜI DÙNG ĐANG HỎI: PHẢI gọi tool tương ứng để
 			  lấy số liệu thật, không tự đoán hay suy luận số.
 			- Người dùng hỏi cách tập, hướng dẫn, kỹ thuật MỘT bài cụ thể: PHẢI gọi findExerciseGuide. Có kết quả

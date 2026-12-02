@@ -25,7 +25,10 @@ import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.server.ResponseStatusException;
 
-/** Nút "Ghi là đã ăn" trên thẻ ảnh hưởng (design-thuc-don-v1 §8.2): ghi một lần, số lấy từ DB. */
+/**
+ * Nút "Thêm vào thực đơn hôm nay" trên thẻ ảnh hưởng (design-thuc-don-v1 §8.2): ghi một lần, số lấy từ DB. Món vào
+ * thực đơn là dự kiến, chưa tích đã ăn (người dùng chọn 12-02).
+ */
 class MealLogServiceIntegrationTest extends PostgresIntegrationTest {
 
 	private static final LocalDate DAY = LocalDate.of(2026, 12, 1);
@@ -68,7 +71,7 @@ class MealLogServiceIntegrationTest extends PostgresIntegrationTest {
 	}
 
 	@Test
-	void ghiDaAn_themDongEatenVaDanhDauThe() {
+	void themVaoThucDon_chuaTichDaAn_vaDanhDauThe() {
 		UUID user = newAuthedUser(Role.USER).userId();
 		Food pho = food("Phở bò", "450");
 		UUID message = messageWithCard(user, pho);
@@ -76,8 +79,10 @@ class MealLogServiceIntegrationTest extends PostgresIntegrationTest {
 		CardResponse card = mealLog.log(user, message, request("LUNCH", pho.getId()));
 
 		assertThat(card.mealImpact().loggedMeal()).isEqualTo("LUNCH");
-		assertThat(jdbc.queryForObject("SELECT count(*) FROM meal_entries WHERE user_id = ? AND eat_date = ? AND eaten",
+		assertThat(jdbc.queryForObject("SELECT count(*) FROM meal_entries WHERE user_id = ? AND eat_date = ? AND NOT eaten",
 				Integer.class, user, DAY)).isEqualTo(1);
+		assertThat(jdbc.queryForObject("SELECT count(*) FROM meal_entries WHERE user_id = ? AND eaten", Integer.class, user))
+				.isZero();
 		String saved = messages.findById(message).orElseThrow().getCards();
 		assertThat(cards.build(saved, user).mealImpact().loggedMeal()).isEqualTo("LUNCH");
 	}

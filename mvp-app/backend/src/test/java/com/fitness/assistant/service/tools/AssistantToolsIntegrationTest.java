@@ -356,6 +356,8 @@ class AssistantToolsIntegrationTest extends PostgresIntegrationTest {
 		assertThat(r.impact().after().kcal()).isEqualTo(1300);
 		// NumberGuard coi "1.300" khác "1300": tool đưa sẵn số kiểu Việt để câu của model qua được kiểm số.
 		assertThat(r.facts()).contains("1.300 calo");
+		// Câu "món X bao nhiêu calo" (12-02): facts nêu calo và 3 chất của chính món theo khẩu phần, không chỉ tổng cả ngày.
+		assertThat(r.facts()).contains("2 khẩu phần (1 ly) = 1.300 calo, đạm 2 g, tinh bột 200 g, béo 40 g");
 		assertThat(toolCallLog.card().kind()).isEqualTo(CardResponse.MEAL_IMPACT);
 		assertThat(toolCallLog.contextText()).contains("1.300");
 		toolCallLog.clear();

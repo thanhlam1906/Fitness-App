@@ -2,6 +2,7 @@ package com.fitness.assistant.service;
 
 import com.fitness.nutrition.dto.MealImpactResponse;
 import com.fitness.nutrition.dto.MealTotalsResponse;
+import com.fitness.nutrition.service.NutrientSum;
 import java.math.BigDecimal;
 import java.text.NumberFormat;
 import java.util.Locale;
@@ -38,8 +39,13 @@ public final class MealImpactText {
 	/** Số đưa cho model (kết quả tool) và làm căn cứ NumberGuard, đã in kiểu Việt. */
 	public static String facts(MealImpactResponse impact) {
 		StringBuilder s = new StringBuilder();
-		impact.items().forEach(i -> s.append("Món: ").append(i.nameVi()).append(", ").append(servings(i.servings()))
-				.append(" khẩu phần (").append(i.portionLabel()).append("). "));
+		// Calo và 3 chất của chính món theo khẩu phần: câu "phở bò bao nhiêu calo" cần số này, không chỉ tổng cả ngày.
+		impact.items().forEach(i -> {
+			MealTotalsResponse t = new NutrientSum().add(i.servings(), i.kcal(), i.proteinG(), i.carbG(), i.fatG()).total();
+			s.append("Món: ").append(i.nameVi()).append(", ").append(servings(i.servings())).append(" khẩu phần (")
+					.append(i.portionLabel()).append(") = ").append(vi(t.kcal())).append(" calo, đạm ").append(t.proteinG())
+					.append(" g, tinh bột ").append(t.carbG()).append(" g, béo ").append(t.fatG()).append(" g. ");
+		});
 		MealTotalsResponse b = impact.before();
 		MealTotalsResponse a = impact.after();
 		s.append("Cả ngày trước khi ăn: ").append(vi(b.kcal())).append(" calo; sau khi ăn: ").append(vi(a.kcal()))

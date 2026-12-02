@@ -9,7 +9,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * "Ghi là đã ăn" trên thẻ ảnh hưởng: các món đang hiện trên thẻ (người tập có thể đã đổi món, đổi khẩu phần). Chỉ gửi
+ * "Thêm vào thực đơn hôm nay" trên thẻ ảnh hưởng: các món đang hiện trên thẻ (người tập có thể đã đổi món, đổi khẩu phần). Chỉ gửi
  * id món và khẩu phần; số calo lấy lại từ DB, không nhận từ client.
  */
 public record MealLogRequest(@NotNull String meal, @NotEmpty @Size(max = 10) List<@Valid ItemRequest> items) {

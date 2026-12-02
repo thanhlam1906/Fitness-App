@@ -448,14 +448,15 @@ public class AssistantTools {
 	}
 
 	static final String INSTRUCTION_FOOD = "App đã hiện thẻ \"Nếu ăn thêm\" với đủ số dưới câu trả lời. Trả lời 1-2 câu "
-			+ "văn bản thuần: cả ngày sau khi ăn là bao nhiêu calo, so với mức nên ăn thì còn hay vượt bao nhiêu. CHỈ dùng "
-			+ "số có trong facts, viết y như facts. Không khuyên bớt món, không đổi thực đơn.";
+			+ "văn bản thuần: món đó (theo khẩu phần) bao nhiêu calo, rồi cả ngày sau khi ăn là bao nhiêu calo so với mức "
+			+ "nên ăn. CHỈ dùng số có trong facts, viết y như facts. Không khuyên bớt món, không đổi thực đơn.";
 	static final String INSTRUCTION_FOOD_EMPTY = "Danh sách món của app không có món này. Trả lời ngắn là món này chưa "
 			+ "có trong danh sách, mời chọn món gần giống ở tab Thực đơn. KHÔNG đoán calo hay bất kỳ số nào.";
 
-	@Tool(description = "Xem nếu ăn thêm MỘT món thì cả ngày hôm nay thành bao nhiêu calo, đạm, tinh bột, béo so với "
-			+ "thực đơn và mức nên ăn của người dùng. Dùng khi người dùng hỏi kiểu 'ăn thêm X thì sao', 'uống 1 ly trà "
-			+ "sữa có sao không', 'tối nay ăn phở được không'. Truyền tên món tiếng Việt như người dùng nói. servings là "
+	@Tool(description = "Tra MỘT món ăn, đồ uống trong danh sách món của app: món đó bao nhiêu calo, đạm, tinh bột, béo, "
+			+ "và nếu ăn thêm thì cả ngày hôm nay thành bao nhiêu so với thực đơn và mức nên ăn. Dùng khi người dùng hỏi "
+			+ "kiểu 'phở bò bao nhiêu calo', 'trà sữa nhiều đạm không', 'ăn thêm X thì sao', 'uống 1 ly trà sữa có sao "
+			+ "không', 'tối nay ăn phở được không'. Không dùng kho tài liệu cho câu hỏi số calo của một món. Truyền tên món tiếng Việt như người dùng nói. servings là "
 			+ "số khẩu phần người dùng NÓI RÕ (vd '2 ly' → 2); không nói thì bỏ trống, không tự đoán.")
 	public FoodImpactResult checkFoodImpact(
 			@ToolParam(description = "tên món tiếng Việt, ví dụ 'trà sữa trân châu', 'phở bò'") String foodName,

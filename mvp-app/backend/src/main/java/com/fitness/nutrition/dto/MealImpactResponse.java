@@ -7,7 +7,7 @@ import java.util.UUID;
 
 /**
  * Thẻ "Nếu ăn thêm" của trợ lý (design-thuc-don-v1 §8.2). Lưu nguyên khối này làm dẫn chứng của câu trả lời lúc hỏi:
- * món, khẩu phần, số một khẩu phần, tổng trước và sau, mức nên ăn. `loggedMeal` khác null khi đã bấm "Ghi là đã ăn".
+ * món, khẩu phần, số một khẩu phần, tổng trước và sau, mức nên ăn. `loggedMeal` khác null khi đã bấm "Thêm vào thực đơn hôm nay".
  * `unknownNames`: món AI thấy trong ảnh mà danh sách không có, chỉ để người tập biết AI đã thấy gì. `loggedItems`: món
  * và khẩu phần thực sự đã ghi (người tập có thể đã đổi món trên thẻ), số chụp từ DB lúc ghi.
  */

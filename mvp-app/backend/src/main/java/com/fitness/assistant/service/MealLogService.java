@@ -16,7 +16,8 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
- * Nút "Ghi là đã ăn" trên thẻ ảnh hưởng (design-thuc-don-v1 §8.2). Ghi món qua MealService của nutrition (feature sở
+ * Nút "Thêm vào thực đơn hôm nay" trên thẻ ảnh hưởng (design-thuc-don-v1 §8.2). Món vào thực đơn là dự kiến, chưa tích
+ * đã ăn: người tập hay hỏi trước lúc ăn, ăn xong tự tích ở tab Thực đơn (người dùng chọn 12-02). Ghi món qua MealService của nutrition (feature sở
  * hữu bảng), rồi đánh dấu thẻ đã ghi để không ghi lần hai.
  */
 @Service
@@ -47,7 +48,7 @@ public class MealLogService {
 		}
 		// Ghi vào đúng ngày của thẻ (ngày lúc hỏi), không phải hôm nay: bấm ghi thẻ hôm qua thì món vào hôm qua.
 		List<MealEntryResponse> saved = meals.add(userId, impact.date(), request.items().stream()
-				.map(i -> new MealAddRequest.ItemRequest(request.meal(), i.foodId(), i.servings(), true)).toList());
+				.map(i -> new MealAddRequest.ItemRequest(request.meal(), i.foodId(), i.servings(), false)).toList());
 		// Giữ món AI nhận lúc hỏi làm dẫn chứng, thêm món thực sự đã ghi để thẻ hiện đúng (review 12-01).
 		List<MealImpactResponse.ItemResponse> loggedItems = saved.stream()
 				.map(e -> new MealImpactResponse.ItemResponse(e.foodId(), e.foodName(), e.portionLabel(), e.servings(),

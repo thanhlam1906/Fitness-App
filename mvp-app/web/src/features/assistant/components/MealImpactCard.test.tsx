@@ -86,12 +86,12 @@ describe("MealImpactCard", () => {
     expect(caloRow().getByText("2.530")).toBeTruthy()
   })
 
-  it("Ghi là đã ăn gửi bữa chọn sẵn theo giờ và món hiện tại", async () => {
+  it("Thêm vào thực đơn hôm nay gửi bữa chọn sẵn theo giờ và món hiện tại", async () => {
     api.post.mockResolvedValue({ kind: "MEAL_IMPACT" })
     renderCard(impact())
     expect(screen.getByRole("radio", { name: "Trưa" }).getAttribute("aria-checked")).toBe("true")
 
-    fireEvent.click(screen.getByRole("button", { name: "Ghi là đã ăn" }))
+    fireEvent.click(screen.getByRole("button", { name: "Thêm vào thực đơn hôm nay" }))
 
     await waitFor(() =>
       expect(api.post).toHaveBeenCalledWith("/assistant/messages/m1/meal", {
@@ -104,8 +104,8 @@ describe("MealImpactCard", () => {
   it("đã ghi thì thu gọn, không ghi lần hai", () => {
     renderCard(impact({ loggedMeal: "LUNCH" }))
 
-    expect(screen.getByText("Đã ghi vào bữa trưa")).toBeTruthy()
-    expect(screen.queryByRole("button", { name: "Ghi là đã ăn" })).toBeNull()
+    expect(screen.getByText("Đã thêm vào bữa trưa")).toBeTruthy()
+    expect(screen.queryByRole("button", { name: "Thêm vào thực đơn hôm nay" })).toBeNull()
   })
 
   it("đã ghi sau khi đổi món: hiện món thật đã ghi", () => {
@@ -114,16 +114,16 @@ describe("MealImpactCard", () => {
 
     expect(screen.getByText("Phở gà")).toBeTruthy()
     expect(screen.queryByText("Phở bò")).toBeNull()
-    expect(screen.getByText("Đã ghi vào bữa tối")).toBeTruthy()
+    expect(screen.getByText("Đã thêm vào bữa tối")).toBeTruthy()
   })
 
   it("món chưa có trong danh sách: hiện tên AI thấy và nút Chọn món", async () => {
     renderCard(impact({ items: [], after: { kcal: 2150, proteinG: 98, carbG: 262, fatG: 71 }, unknownNames: ["Bánh pía"] }))
-    expect(screen.queryByRole("button", { name: "Ghi là đã ăn" })).toBeNull()
+    expect(screen.queryByRole("button", { name: "Thêm vào thực đơn hôm nay" })).toBeNull()
 
     fireEvent.click(screen.getByRole("button", { name: "Chọn món" }))
     fireEvent.click(await screen.findByRole("button", { name: /Phở gà/ }))
 
-    expect(screen.getByRole("button", { name: "Ghi là đã ăn" })).toBeTruthy()
+    expect(screen.getByRole("button", { name: "Thêm vào thực đơn hôm nay" })).toBeTruthy()
   })
 })

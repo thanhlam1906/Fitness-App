@@ -26,8 +26,8 @@ function toItem(food: Food): MealImpactItem {
 }
 
 /**
- * Thẻ "Nếu ăn thêm" (mockup doc/mockup-thuc-don khung 3, 3b, 3c). Là xem thử: chỉ khi bấm "Ghi là đã ăn" mới ghi vào
- * thực đơn. Chỉnh khẩu phần, đổi món (AI nhận nhầm) hay bỏ món thì code tính lại từ số đã có; số ghi do server lấy từ DB.
+ * Thẻ "Nếu ăn thêm" (mockup doc/mockup-thuc-don khung 3, 3b, 3c). Là xem thử: chỉ khi bấm "Thêm vào thực đơn hôm nay" mới ghi vào
+ * thực đơn (thành món dự kiến, chưa tích đã ăn). Chỉnh khẩu phần, đổi món (AI nhận nhầm) hay bỏ món thì code tính lại từ số đã có; số ghi do server lấy từ DB.
  */
 export function MealImpactCard({ impact, messageId, threadId }: { impact: MealImpact; messageId: string; threadId: string }) {
   const [items, setItems] = useState(impact.items)
@@ -44,7 +44,7 @@ export function MealImpactCard({ impact, messageId, threadId }: { impact: MealIm
         <p className="font-extrabold">{(impact.loggedItems ?? impact.items).map((i) => i.nameVi).join(", ")}</p>
         <p className="mt-2.5 flex items-center gap-2 rounded-[var(--radius-md)] bg-[var(--color-accent-tint)] px-2.5 py-2 text-meta font-semibold text-[var(--color-accent)]">
           <Check aria-hidden className="size-3.5" strokeWidth={3} />
-          Đã ghi vào {label}
+          Đã thêm vào {label}
         </p>
       </div>
     )
@@ -139,7 +139,7 @@ export function MealImpactCard({ impact, messageId, threadId }: { impact: MealIm
             disabled={log.isPending}
             onClick={() => log.mutate({ messageId, meal, items: items.map((it) => ({ foodId: it.foodId, servings: it.servings })) })}
           >
-            {log.isPending ? "Đang ghi…" : "Ghi là đã ăn"}
+            {log.isPending ? "Đang thêm…" : "Thêm vào thực đơn hôm nay"}
           </Button>
           {log.isError && <IconText className="mt-2">{log.error.message}</IconText>}
         </>
