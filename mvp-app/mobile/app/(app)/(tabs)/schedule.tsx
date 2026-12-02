@@ -140,8 +140,6 @@ export default function ScheduleScreen() {
         ))}
       </View>
 
-      <Legend />
-
       <DayCard cell={cell} workouts={workouts} />
     </Screen>
   )
@@ -232,25 +230,6 @@ function MonthNav({
     >
       {children}
     </Pressable>
-  )
-}
-
-function Legend() {
-  const items: { dot: string; label: string }[] = [
-    { dot: "bg-success", label: "Đã tập" },
-    { dot: "border-[1.5px] border-accent", label: "Sắp tới" },
-    { dot: "border-[1.5px] border-danger", label: "Bỏ lỡ" },
-    { dot: "bg-accent", label: "Hôm nay" },
-  ]
-  return (
-    <View className="mt-2.5 flex-row flex-wrap gap-x-3 gap-y-1">
-      {items.map((it) => (
-        <View key={it.label} className="flex-row items-center gap-1.5">
-          <View className={cn("size-2.5 rounded-full", it.dot)} />
-          <Text className="text-[11px] text-text-muted">{it.label}</Text>
-        </View>
-      ))}
-    </View>
   )
 }
 

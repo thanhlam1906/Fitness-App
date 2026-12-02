@@ -139,8 +139,6 @@ export function SchedulePage() {
         ))}
       </div>
 
-      <Legend />
-
       <DayCard cell={cell} workouts={workouts} />
 
     </div>
@@ -209,30 +207,6 @@ function MonthNav({
     >
       {children}
     </button>
-  )
-}
-
-function Legend() {
-  const dot = "inline-block size-2.5 rounded-full align-[-1px] mr-1.5"
-  return (
-    <div className="mt-2.5 flex flex-wrap gap-x-3 gap-y-1 text-2xs text-[var(--color-text-muted)]">
-      <span>
-        <i className={cn(dot, "bg-[var(--color-success)]")} />
-        Đã tập
-      </span>
-      <span>
-        <i className={cn(dot, "shadow-[inset_0_0_0_1.5px_var(--color-accent)]")} />
-        Sắp tới
-      </span>
-      <span>
-        <i className={cn(dot, "shadow-[inset_0_0_0_1.5px_var(--color-danger)]")} />
-        Bỏ lỡ
-      </span>
-      <span>
-        <i className={cn(dot, "bg-[var(--color-accent)]")} />
-        Hôm nay
-      </span>
-    </div>
   )
 }
 
