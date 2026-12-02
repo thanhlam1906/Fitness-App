@@ -1,9 +1,6 @@
 import { Info } from "lucide-react"
 import { Link } from "react-router"
-import { WrongFeedbackButton } from "@/features/feedback/components/WrongFeedbackButton"
 import { formatNumber } from "@/lib/format"
-import { diffLabel } from "@/lib/food"
-import { basisLine } from "@/features/nutrition/utils/meals"
 import type { MealDay, Totals } from "@/features/nutrition/types"
 
 const MACROS: { key: keyof Totals; label: string }[] = [
@@ -14,7 +11,8 @@ const MACROS: { key: keyof Totals; label: string }[] = [
 
 /**
  * Hai tổng của ngày (mockup khung 1, 1b): Dự kiến cả ngày (mọi món) và Đã ăn (món đã tích), so với mức nên ăn.
- * Vượt mức chỉ ghi "vượt N", thanh đầy, không đổi màu (spec §2: không phán xét).
+ * Vượt mức thì thanh đầy, không đổi màu (spec §2: không phán xét). Người dùng góp ý UI 12-02: bỏ chữ "còn N", dòng
+ * "Tính từ…" và nút "Góp ý này sai?" của mức nên ăn (ngoại lệ có chủ đích của luật nút báo sai, decisions 12-02).
  */
 export function TotalsPanel({ day }: { day: MealDay }) {
   const { planned, eaten, target } = day
@@ -26,7 +24,7 @@ export function TotalsPanel({ day }: { day: MealDay }) {
       <p className="mt-0.5 flex items-baseline gap-1.5">
         <b className="num text-page leading-none font-extrabold tracking-[-0.02em]">{formatNumber(planned.kcal)}</b>
         <span className="num text-title text-[var(--color-text-muted)]">
-          {target ? `/ ${formatNumber(target.kcal)} calo · ${diffLabel(planned.kcal, target.kcal)}` : "calo"}
+          {target ? `/ ${formatNumber(target.kcal)} calo` : "calo"}
         </span>
       </p>
       {target && (
@@ -52,12 +50,7 @@ export function TotalsPanel({ day }: { day: MealDay }) {
           </div>
         ))}
       </div>
-      {target ? (
-        <div className="mt-2.5 space-y-1">
-          <p className="text-xs leading-relaxed text-[var(--color-text-muted)]">{basisLine(target)}</p>
-          <WrongFeedbackButton source={{ nutritionTarget: true }} />
-        </div>
-      ) : (
+      {!target && (
         <p className="mt-2.5 flex items-start gap-2.5 rounded-[var(--radius-md)] bg-[var(--color-surface-2)] px-3 py-2.5 text-meta">
           <Info aria-hidden className="mt-[0.15em] size-[1.2em] shrink-0 text-[var(--color-accent)]" />
           <span>

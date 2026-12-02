@@ -74,15 +74,17 @@ afterEach(() => {
 })
 
 describe("MealsPage", () => {
-  it("có mức nên ăn: hai tổng, còn bao nhiêu, dòng tính từ, nút báo sai", async () => {
+  // Người dùng góp ý UI 12-02: khung tổng chỉ còn số / mức nên ăn, bỏ "còn N", dòng "Tính từ…" và nút báo sai.
+  it("có mức nên ăn: hai tổng so với mức, không còn chữ còn N, dòng tính từ, nút báo sai", async () => {
     api.get.mockImplementation((path: string) => Promise.resolve(path.startsWith("/meals") ? day() : []))
     renderPage()
 
     expect(await screen.findByText("2.150")).toBeTruthy()
-    expect(screen.getByText(/còn 660/)).toBeTruthy()
+    expect(screen.getByText("/ 2.810 calo")).toBeTruthy()
     expect(screen.getByText(/Đã ăn 1.050/)).toBeTruthy()
-    expect(screen.getByText("Mức nên ăn tính từ 70 kg, 175 cm, 30 tuổi, 4 buổi/tuần, Tăng cơ.")).toBeTruthy()
-    expect(screen.getByRole("button", { name: "Góp ý này sai?" })).toBeTruthy()
+    expect(screen.queryByText(/còn 660/)).toBeNull()
+    expect(screen.queryByText(/Mức nên ăn tính từ/)).toBeNull()
+    expect(screen.queryByRole("button", { name: "Góp ý này sai?" })).toBeNull()
     // Dòng món: 1,5 tô × 450 = 675
     expect(screen.getByText("1,5 tô")).toBeTruthy()
     expect(screen.getByText("675")).toBeTruthy()

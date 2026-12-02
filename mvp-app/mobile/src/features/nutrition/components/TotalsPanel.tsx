@@ -2,10 +2,7 @@ import { Text, View } from "react-native"
 import { useRouter } from "expo-router"
 import { Info } from "lucide-react-native"
 import type { MealDay, Totals } from "@/features/nutrition/types"
-import { basisLine } from "@/features/nutrition/utils/meals"
 import { formatNumber } from "@/lib/format"
-import { diffLabel } from "@/lib/food"
-import { WrongFeedbackButton } from "~/features/feedback/components/WrongFeedbackButton"
 import { colors } from "~/theme"
 
 const MACROS: { key: keyof Totals; label: string }[] = [
@@ -14,7 +11,10 @@ const MACROS: { key: keyof Totals; label: string }[] = [
   { key: "fatG", label: "Béo" },
 ]
 
-/** Bản mobile của TotalsPanel web: Dự kiến cả ngày và Đã ăn so với mức nên ăn; vượt mức chỉ ghi "vượt N". */
+/**
+ * Bản mobile của TotalsPanel web: Dự kiến cả ngày và Đã ăn so với mức nên ăn. Như web: bỏ chữ "còn N", dòng
+ * "Tính từ…" và nút "Góp ý này sai?" (người dùng góp ý UI 12-02, decisions 12-02).
+ */
 export function TotalsPanel({ day }: { day: MealDay }) {
   const router = useRouter()
   const { planned, eaten, target } = day
@@ -26,7 +26,7 @@ export function TotalsPanel({ day }: { day: MealDay }) {
       <View className="mt-0.5 flex-row items-baseline gap-1.5">
         <Text className="text-[28px] font-extrabold text-text">{formatNumber(planned.kcal)}</Text>
         <Text className="text-[15px] text-text-muted">
-          {target ? `/ ${formatNumber(target.kcal)} calo · ${diffLabel(planned.kcal, target.kcal)}` : "calo"}
+          {target ? `/ ${formatNumber(target.kcal)} calo` : "calo"}
         </Text>
       </View>
       {target && (
@@ -50,12 +50,7 @@ export function TotalsPanel({ day }: { day: MealDay }) {
           </View>
         ))}
       </View>
-      {target ? (
-        <View className="mt-2.5 gap-1">
-          <Text className="text-xs leading-relaxed text-text-muted">{basisLine(target)}</Text>
-          <WrongFeedbackButton source={{ nutritionTarget: true }} />
-        </View>
-      ) : (
+      {!target && (
         <View className="mt-2.5 flex-row items-start gap-2.5 rounded-[10px] bg-surface-2 px-3 py-2.5">
           <Info color={colors.accent} size={16} />
           <Text className="flex-1 text-[13px] text-text">
