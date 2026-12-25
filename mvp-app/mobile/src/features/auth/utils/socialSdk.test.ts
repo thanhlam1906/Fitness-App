@@ -13,12 +13,17 @@ jest.mock("@react-native-google-signin/google-signin", () => ({
 }))
 
 const mockFacebook = {
+  setLoginBehavior: jest.fn(),
   logInWithPermissions: jest.fn(),
   logOut: jest.fn(),
   getCurrentAccessToken: jest.fn(),
 }
 jest.mock("react-native-fbsdk-next", () => ({
-  LoginManager: { logInWithPermissions: mockFacebook.logInWithPermissions, logOut: mockFacebook.logOut },
+  LoginManager: {
+    setLoginBehavior: mockFacebook.setLoginBehavior,
+    logInWithPermissions: mockFacebook.logInWithPermissions,
+    logOut: mockFacebook.logOut,
+  },
   AccessToken: { getCurrentAccessToken: mockFacebook.getCurrentAccessToken },
 }))
 
@@ -61,6 +66,16 @@ test("Facebook: trả access token; huỷ thì null; luôn đăng xuất phiên 
   mockFacebook.logInWithPermissions.mockResolvedValue({ isCancelled: true })
   await expect(getSocialToken("facebook", "")).resolves.toBeNull()
   expect(mockFacebook.logOut).toHaveBeenCalledTimes(2)
+})
+
+test("Facebook: chọn đăng nhập qua trình duyệt TRƯỚC khi mở cửa sổ đăng nhập", async () => {
+  mockFacebook.logInWithPermissions.mockResolvedValue({ isCancelled: true })
+  await getSocialToken("facebook", "")
+
+  expect(mockFacebook.setLoginBehavior).toHaveBeenCalledWith("web_only")
+  expect(mockFacebook.setLoginBehavior.mock.invocationCallOrder[0]).toBeLessThan(
+    mockFacebook.logInWithPermissions.mock.invocationCallOrder[0],
+  )
 })
 
 test("Facebook: thiếu module native (Expo Go) báo câu tiếng Việt", async () => {

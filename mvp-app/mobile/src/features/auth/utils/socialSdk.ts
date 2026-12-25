@@ -47,6 +47,9 @@ async function facebookAccessToken(): Promise<string | null> {
   // fbsdk đọc thẳng NativeModules.FBLoginManager: thiếu (Expo Go) thì nó ném TypeError tiếng Anh, không phải "could not be found".
   if (!NativeModules.FBLoginManager) throw new Error("Đăng nhập Google/Facebook chỉ dùng được trong bản cài APK")
   const { AccessToken, LoginManager } = require("react-native-fbsdk-next") as typeof import("react-native-fbsdk-next")
+  // Trên Android luôn đăng nhập qua trình duyệt, không qua app Facebook có sẵn trong máy: app đó đòi mã khoá của bản
+  // cài khai sẵn trên developers.facebook.com, mà trang đó lưu xong là mất mã, bấm nút chỉ gặp lỗi (12-24).
+  LoginManager.setLoginBehavior("web_only")
   try {
     const res = await LoginManager.logInWithPermissions(["public_profile", "email"])
     if (res.isCancelled) return null
