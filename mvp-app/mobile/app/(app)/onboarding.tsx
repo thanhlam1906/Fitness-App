@@ -368,6 +368,8 @@ function BodyStep({
               onChange={([whole, tenth]) => setWeightKg(joinTenths(whole, tenth))}
             />
           </Field>
+          {/* Ô trống giữ chỗ, không thì Cân nặng giãn hết hàng. */}
+          <View className="grow basis-[45%]" />
         </View>
         <View className="gap-1.5">
           <Label>
@@ -562,8 +564,8 @@ function ExperienceStep({
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    // Hai ô một hàng: mỗi ô gần nửa bề rộng, trừ khoảng cách 10px ở giữa.
-    <View className="gap-1.5" style={{ width: "48.5%" }}>
+    // Hai ô một hàng, tự giãn cho khít mép phải.
+    <View className="grow basis-[45%] gap-1.5">
       <Label>{label}</Label>
       {children}
     </View>

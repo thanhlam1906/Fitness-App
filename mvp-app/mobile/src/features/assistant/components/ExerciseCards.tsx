@@ -45,7 +45,7 @@ function ExerciseRows({ cards }: { cards: ExerciseCard[] }) {
               onPress={() => setOpenSlug(open ? null : c.slug)}
               className="flex-row items-center gap-2.5 py-2 pl-2 pr-3 active:bg-surface-2"
             >
-              <ExerciseImage slug={c.slug} alt="" variant="thumb" inCard />
+              <ExerciseImage slug={c.slug} version={c.imageVersion} alt="" variant="thumb" inCard />
               <View className="flex-1">
                 <Text numberOfLines={1} className="text-sm font-bold text-text">
                   {c.nameEn}
@@ -89,6 +89,7 @@ function Chevron({ open }: { open: boolean }) {
 function bodyProps(c: ExerciseCard) {
   return {
     slug: c.slug,
+    imageVersion: c.imageVersion,
     muscleGroups: c.muscleGroups,
     equipment: c.equipment,
     stepsVi: c.stepsVi,

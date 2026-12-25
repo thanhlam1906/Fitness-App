@@ -20,6 +20,7 @@ import { colors } from "~/theme"
  */
 export function ExerciseGuideBody({
   slug,
+  imageVersion,
   title,
   description,
   muscleGroups,
@@ -29,6 +30,7 @@ export function ExerciseGuideBody({
   inCard,
 }: {
   slug: string
+  imageVersion?: string
   title?: string
   description?: string | null
   muscleGroups: string[]
@@ -42,7 +44,7 @@ export function ExerciseGuideBody({
     <View className={inCard ? "px-3.5 pb-3.5" : undefined}>
       {/* alt rỗng: tên bài luôn hiện thành chữ ngay cạnh (tiêu đề khung chi tiết hoặc `title` của thẻ), alt có chữ thì VoiceOver đọc tên hai lần. */}
       <View className={inCard ? "-mx-3.5" : undefined}>
-        <ExerciseImage slug={slug} alt="" variant="large" inCard={inCard} />
+        <ExerciseImage slug={slug} version={imageVersion} alt="" variant="large" inCard={inCard} />
       </View>
       {title && <Text className="mt-3 text-base font-extrabold tracking-[-0.2px] text-text">{title}</Text>}
       {description && <Text className="mt-3.5 text-sm leading-[22px] text-text">{description}</Text>}

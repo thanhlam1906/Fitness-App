@@ -62,7 +62,8 @@ export function DayCard({
 function TodayCard({ cell, workout }: { cell: MonthCell; workout: ScheduledWorkoutView }) {
   const router = useRouter()
   const session = useSessionOfDay(workout.id)
-  const inProgress = session.data?.status === "IN_PROGRESS"
+  // Lịch đã nói sẵn buổi này có đang dở không: khỏi hiện "Bắt đầu" rồi mới đổi thành "Tiếp tục" khi buổi tải xong.
+  const inProgress = session.data ? session.data.status === "IN_PROGRESS" : workout.inProgress
   return (
     <CardShell cell={cell} workout={workout} highlight pill={<Pill tone="accent">Hôm nay</Pill>}>
       <PlanList workout={workout} />
@@ -122,7 +123,7 @@ function DoneCard({ cell, workout }: { cell: MonthCell; workout: ScheduledWorkou
               <View className="flex-row justify-between gap-2">
                 <Text className="flex-1 text-sm text-text">{exercise.exerciseName}</Text>
                 <Text className="text-sm text-text-muted" style={NUM}>
-                  {loads.length === 0 ? "tự trọng" : loads.map((l) => formatKg(l)).join(" → ")}
+                  {loads.map((l) => formatKg(l)).join(" → ")}
                 </Text>
               </View>
               <View className="mt-1.5 flex-row flex-wrap items-center justify-end gap-1.5">
@@ -131,7 +132,7 @@ function DoneCard({ cell, workout }: { cell: MonthCell; workout: ScheduledWorkou
                 </Text>
                 {sets.length === 0 && (
                   <IconText icon={Minus} tone="muted" small>
-                    Không log set nào
+                    Không tập
                   </IconText>
                 )}
                 {sets.map((s) =>

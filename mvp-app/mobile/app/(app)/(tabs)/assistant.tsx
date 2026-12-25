@@ -1,15 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
-import { KeyboardAvoidingView, Pressable, ScrollView, Text, View } from "react-native"
+import { Animated, KeyboardAvoidingView, Pressable, ScrollView, Text, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
-import Animated, {
-  useAnimatedStyle,
-  useReducedMotion,
-  useSharedValue,
-  withDelay,
-  withRepeat,
-  withSequence,
-  withTiming,
-} from "react-native-reanimated"
 import { useMutationState } from "@tanstack/react-query"
 import { BookOpen, CalendarDays, ChevronRight, Film, Image as ImageIcon, Menu, SquarePen, TrendingUp } from "lucide-react-native"
 import type { Card, Message } from "@/features/assistant/types"
@@ -23,6 +14,7 @@ import { getCurrentThread, setCurrentThread, subscribe } from "~/features/assist
 import { ASK_KEY, useAssistant, type AskVariables } from "~/features/assistant/api/useAssistant"
 import { useThread } from "~/features/assistant/api/useThreads"
 import { Composer } from "~/features/assistant/components/Composer"
+import { plainText } from "@/features/assistant/utils/plainText"
 import { videoTarget } from "@/features/assistant/utils/videoTarget"
 import { ExerciseCards } from "~/features/assistant/components/ExerciseCards"
 import { ExercisePickCard } from "~/features/assistant/components/ExercisePickCard"
@@ -31,6 +23,7 @@ import { FormCheckStartCard } from "~/features/assistant/components/FormCheckSta
 import { MealImpactCard } from "~/features/assistant/components/MealImpactCard"
 import { PendingReviewCard } from "~/features/assistant/components/PendingReviewCard"
 import { ThreadList } from "~/features/assistant/components/ThreadList"
+import { useLoop } from "~/lib/useLoop"
 import { colors } from "~/theme"
 
 /** Ba câu mẫu phủ ba loại trợ lý trả lời được: lịch, tiến bộ (tool), kiến thức (tài liệu). */
@@ -271,7 +264,7 @@ function MessageRow({
       )}
       {!!message.text && (
         <Text selectable className={cn("text-[15px] leading-[24px] text-text", result && "mt-2.5")}>
-          {message.text}
+          {plainText(message.text)}
         </Text>
       )}
       {card && !result && <CardView card={card} threadId={threadId} messageId={message.id} />}
@@ -337,13 +330,11 @@ function TypingDots() {
 }
 
 function Dot({ delay }: { delay: number }) {
-  const y = useSharedValue(0)
-  const reduced = useReducedMotion()
-  useEffect(() => {
-    if (reduced) return
-    y.value = withDelay(delay, withRepeat(withSequence(withTiming(-4, { duration: 300 }), withTiming(0, { duration: 300 })), -1))
-  }, [delay, reduced, y])
-  const style = useAnimatedStyle(() => ({ transform: [{ translateY: y.value }] }))
-  // Style thường thay vì className: NativeWind không gắn class cho Animated.View của reanimated.
-  return <Animated.View style={[{ width: 6, height: 6, borderRadius: 3, backgroundColor: colors["text-muted"] }, style]} />
+  const translateY = useLoop(600, delay).interpolate({ inputRange: [0, 0.5, 1], outputRange: [0, -4, 0] })
+  // Style thường thay vì className: NativeWind không gắn class cho Animated.View.
+  return (
+    <Animated.View
+      style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: colors["text-muted"], transform: [{ translateY }] }}
+    />
+  )
 }

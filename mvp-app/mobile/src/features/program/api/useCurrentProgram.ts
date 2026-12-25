@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query"
+import { queryOptions, useQuery } from "@tanstack/react-query"
 import { api } from "~/api/client"
 
 export type CurrentProgram = {
@@ -15,10 +15,12 @@ export type CurrentProgram = {
 }
 
 /** Hồ sơ và màn Chương trình cùng đọc. 404 = chưa có chương trình, không cần thử lại. */
+export const currentProgramQuery = queryOptions({
+  queryKey: ["program-current"],
+  queryFn: () => api.get<CurrentProgram>("/programs/current"),
+  retry: false,
+})
+
 export function useCurrentProgram() {
-  return useQuery({
-    queryKey: ["program-current"],
-    queryFn: () => api.get<CurrentProgram>("/programs/current"),
-    retry: false,
-  })
+  return useQuery(currentProgramQuery)
 }

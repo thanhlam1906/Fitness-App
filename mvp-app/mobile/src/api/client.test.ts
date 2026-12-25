@@ -1,4 +1,4 @@
-import { clearSession, setSession } from "~/features/auth/utils/tokenStorage"
+import { clearSession, getAccessToken, setSession } from "~/features/auth/utils/tokenStorage"
 import { api, ApiError, onLoggedOut } from "./client"
 
 type Reply = { status: number; body?: unknown }
@@ -57,6 +57,95 @@ it("401 thì refresh đúng một lần rồi gọi lại với token mới", as
   await expect(api.get("/schedule")).resolves.toEqual({ ok: true })
   expect(m.mock.calls[1][0]).toBe("http://10.0.0.5:8080/api/v1/auth/refresh")
   expect(authOf(m, 2)).toBe("Bearer moi")
+})
+
+// Token sống 15 phút: mở app lần nào cũng gặp token cũ, gọi rồi mới nhận 401 là ba lượt mạng nối đuôi nhau.
+it("biết token đã quá hạn thì làm mới một lần trước, rồi mới gọi", async () => {
+  jest.useFakeTimers({ now: Date.now() })
+  try {
+    setSession("cu", "r1", "u", "USER")
+    jest.setSystemTime(Date.now() + 20 * 60_000)
+    const m = respond(
+      { status: 200, body: { accessToken: "moi", refreshToken: "r2" } },
+      { status: 200, body: {} },
+      { status: 200, body: {} },
+    )
+    await Promise.all([api.get("/me/profile"), api.get("/schedule")])
+    expect(m.mock.calls.map(([url]) => url.split("/api/v1")[1])).toEqual(["/auth/refresh", "/me/profile", "/schedule"])
+    expect(authOf(m, 1)).toBe("Bearer moi")
+  } finally {
+    jest.useRealTimers()
+  }
+})
+
+// Trợ lý trả lời mất vài giây, đủ để bấm Đăng xuất: hỏi đáp của người trước không được tới tay người đăng nhập sau.
+it("đăng xuất lúc đang chờ thì bỏ câu trả lời của phiên cũ", async () => {
+  setSession("a", "ra", "nguoi-a", "USER")
+  respond({ status: 200, body: { answer: "của A" } })
+  const waiting = api.post("/assistant/messages", {})
+  clearSession()
+  await expect(waiting).rejects.toMatchObject({ status: 401 })
+})
+
+it("đã sang người khác thì không gửi lại yêu cầu của người cũ bằng token của người mới", async () => {
+  setSession("a", "ra", "nguoi-a", "USER")
+  const m = respond({ status: 401 })
+  const waiting = api.post("/meals", {})
+  setSession("b", "rb", "nguoi-b", "USER")
+  await expect(waiting).rejects.toMatchObject({ status: 401 })
+  expect(m).toHaveBeenCalledTimes(1)
+  expect(getAccessToken()).toBe("b")
+})
+
+// Làm mới token cũng mất một lượt mạng, đủ để đăng xuất rồi người khác đăng nhập trên cùng máy.
+describe("sang người khác đúng lúc đang làm mới token", () => {
+  const refreshed = () => ({ ok: true, status: 200, json: async () => ({ accessToken: "a2", refreshToken: "ra2" }) })
+  const offline = () => {
+    throw new TypeError("Network request failed")
+  }
+  function switchUserDuringRefresh(reply: () => unknown) {
+    const paths: string[] = []
+    globalThis.fetch = jest.fn(async (url: string) => {
+      paths.push(url.split("/api/v1")[1])
+      if (!url.endsWith("/auth/refresh")) return { ok: false, status: 401, statusText: "", json: async () => ({}) }
+      setSession("b", "rb", "nguoi-b", "USER")
+      return reply()
+    }) as unknown as typeof fetch
+    return paths
+  }
+  afterEach(() => jest.useRealTimers())
+
+  it.each([
+    ["làm mới xong", refreshed],
+    ["làm mới lỗi mạng", offline],
+  ])("sau 401, %s: không gửi lại, không đá người mới ra", async (_name, reply) => {
+    setSession("a", "ra", "nguoi-a", "USER")
+    const paths = switchUserDuringRefresh(reply)
+    await expect(api.post("/meals", {})).rejects.toMatchObject({ status: 401 })
+    expect(paths).toEqual(["/meals", "/auth/refresh"])
+    expect(getAccessToken()).toBe("b")
+  })
+
+  it("làm mới trước vì token quá hạn: không gửi yêu cầu của người cũ", async () => {
+    jest.useFakeTimers({ now: Date.now() })
+    setSession("a", "ra", "nguoi-a", "USER")
+    jest.setSystemTime(Date.now() + 20 * 60_000)
+    const paths = switchUserDuringRefresh(refreshed)
+    await expect(api.post("/meals", {})).rejects.toMatchObject({ status: 401 })
+    expect(paths).toEqual(["/auth/refresh"])
+    expect(getAccessToken()).toBe("b")
+  })
+})
+
+it("đăng xuất lúc đang làm mới token thì phiên không sống lại", async () => {
+  setSession("het-han", "r1", "u", "USER")
+  globalThis.fetch = jest.fn(async (url: string) => {
+    if (!url.endsWith("/auth/refresh")) return { ok: false, status: 401, statusText: "", json: async () => ({}) }
+    clearSession()
+    return { ok: true, status: 200, json: async () => ({ accessToken: "moi", refreshToken: "r2" }) }
+  }) as unknown as typeof fetch
+  await expect(api.get("/schedule")).rejects.toBeInstanceOf(ApiError)
+  expect(getAccessToken()).toBeNull()
 })
 
 it("refresh hỏng thì xoá phiên và báo hết phiên", async () => {
@@ -152,6 +241,20 @@ describe("api.uploadForm — gửi video có tiến độ", () => {
     expect(onProgress).toHaveBeenCalledWith(0.25)
     expect(FakeXhr.last.headers.Authorization).toBe("Bearer A1")
     expect(FakeXhr.last.url).toBe("http://10.0.0.5:8080/api/v1/reviews")
+  })
+
+  it("postForm (ảnh món ăn) cũng đi XHR: fetch của Expo không đọc được file { uri } nằm trên máy", async () => {
+    globalThis.fetch = jest.fn(async () => {
+      throw new Error("Unsupported FormDataPart implementation")
+    }) as unknown as typeof fetch
+    const before = FakeXhr.last
+    const done = api.postForm<{ id: string }>("/assistant/photos", new FormData())
+    done.catch(() => {})
+    expect(FakeXhr.last).not.toBe(before)
+    FakeXhr.last.respond(200, { id: "m1" })
+
+    await expect(done).resolves.toEqual({ id: "m1" })
+    expect(FakeXhr.last.url).toBe("http://10.0.0.5:8080/api/v1/assistant/photos")
   })
 
   it("gửi quá lâu thì tự dừng sau 120 s TỔNG, kể cả khi video vẫn nhích, báo mạng chậm thay vì đứng mãi", async () => {

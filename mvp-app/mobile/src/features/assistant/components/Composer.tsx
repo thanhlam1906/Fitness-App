@@ -1,5 +1,5 @@
 import { useState, type MutableRefObject } from "react"
-import { ActionSheetIOS, Alert, Platform, Pressable, Text, TextInput, View } from "react-native"
+import { ActionSheetIOS, Alert, type AlertButton, Platform, Pressable, Text, TextInput, View } from "react-native"
 import * as ImagePicker from "expo-image-picker"
 import { ArrowRight, Film, Image as ImageIcon, Paperclip, TriangleAlert, X } from "lucide-react-native"
 import type { Message } from "@/features/assistant/types"
@@ -173,14 +173,15 @@ export function Composer({
         (i) => actions[i]?.(),
       )
     } else {
-      // Hộp thoại Android chỉ hiện tối đa 3 nút: hỏi ảnh hay video trước, rồi mới hỏi nguồn.
-      Alert.alert("Gửi gì?", undefined, [
-        { text: "Huỷ", style: "cancel" },
+      // Hộp thoại Android chỉ hiện tối đa 3 nút: hỏi ảnh hay video trước, rồi mới hỏi nguồn. cancelable: mặc định của
+      // React Native là không đóng được bằng nút lùi hay chạm ra ngoài.
+      const ask = (title: string, buttons: AlertButton[]) =>
+        Alert.alert(title, undefined, [{ text: "Huỷ", style: "cancel" }, ...buttons], { cancelable: true })
+      ask("Gửi gì?", [
         {
           text: "Ảnh món ăn",
           onPress: () =>
-            Alert.alert("Ảnh món ăn", undefined, [
-              { text: "Huỷ", style: "cancel" },
+            ask("Ảnh món ăn", [
               { text: "Chọn từ thư viện", onPress: actions[3] },
               { text: "Chụp ảnh", onPress: actions[2] },
             ]),
@@ -188,8 +189,7 @@ export function Composer({
         {
           text: "Video",
           onPress: () =>
-            Alert.alert("Gửi video", undefined, [
-              { text: "Huỷ", style: "cancel" },
+            ask("Gửi video", [
               { text: "Chọn từ thư viện", onPress: actions[1] },
               { text: "Quay video", onPress: actions[0] },
             ]),

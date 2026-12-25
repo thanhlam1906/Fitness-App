@@ -1,7 +1,7 @@
 import { useRef, useState } from "react"
 import { Pressable, ScrollView, Text, View, type TextInput } from "react-native"
 import { ChevronRight } from "lucide-react-native"
-import type { Exercise } from "@/features/exercise/types"
+import type { ExerciseRow } from "@/features/exercise/types"
 import { filterExercises, moreMatches, PICKER_LIMIT } from "@/lib/exerciseFilter"
 import { ExerciseImage } from "~/components/ExerciseImage"
 import { ExerciseSearch, NoMatch } from "~/components/ExerciseSearch"
@@ -17,17 +17,17 @@ export function ExercisePicker({
   onPick,
   autoFocus = false,
 }: {
-  exercises: Exercise[]
-  onPick: (exercise: Exercise) => void
+  /** Đã theo thứ tự tên: useExercises sắp sẵn. */
+  exercises: ExerciseRow[]
+  onPick: (exercise: ExerciseRow) => void
   /** Mở thành trang con trong khung: đưa focus vào ô tìm. */
   autoFocus?: boolean
 }) {
   const [query, setQuery] = useState("")
   const [muscle, setMuscle] = useState<string | null>(null)
   const searchRef = useRef<TextInput>(null)
-  const sorted = [...exercises].sort((a, b) => a.nameEn.localeCompare(b.nameEn))
   // Điện thoại càng không vẽ nổi 1.328 dòng kèm ảnh: chỉ vẽ PICKER_LIMIT dòng, như web.
-  const matches = filterExercises(sorted, query, muscle)
+  const matches = filterExercises(exercises, query, muscle)
   const visible = matches.slice(0, PICKER_LIMIT)
   const more = moreMatches(matches.length)
 
@@ -37,7 +37,7 @@ export function ExercisePicker({
         <ExerciseSearch
           inputRef={searchRef}
           autoFocus={autoFocus}
-          exercises={sorted}
+          exercises={exercises}
           query={query}
           muscle={muscle}
           onQuery={setQuery}
@@ -66,12 +66,12 @@ export function ExercisePicker({
             onPress={() => onPick(exercise)}
             className="flex-row items-center gap-2.5 rounded-md bg-bg p-2.5 active:bg-surface-2"
           >
-            <ExerciseImage slug={exercise.slug} alt="" variant="thumb" />
+            <ExerciseImage slug={exercise.slug} version={exercise.updatedAt} alt="" variant="thumb" />
             <View className="flex-1">
               <Text className="text-[15px] font-semibold text-text" numberOfLines={1}>
                 {exercise.nameEn}
               </Text>
-              {exercise.nameVi && (
+              {exercise.nameVi && exercise.nameVi.toLowerCase() !== exercise.nameEn.toLowerCase() && (
                 <Text className="text-[13px] text-text-muted" numberOfLines={1}>
                   {exercise.nameVi}
                 </Text>

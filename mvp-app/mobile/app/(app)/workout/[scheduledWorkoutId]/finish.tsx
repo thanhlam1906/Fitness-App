@@ -155,8 +155,10 @@ export default function FinishSessionScreen() {
 
       {finish.isError && <IconText className="mt-3">{finish.error.message}</IconText>}
 
+      {/* mt-auto về 0 khi nội dung cao hơn màn: khoảng cách tối thiểu phải nằm ở phần tử riêng. */}
+      <View className="mt-auto h-6" />
       <Button
-        className="mt-auto w-full"
+        className="w-full"
         disabled={finish.isPending}
         onPress={() =>
           finish.mutate(
@@ -180,7 +182,7 @@ function elapsed(startedAt: string): string {
 function Stat({ value, label }: { value: string; label: string }) {
   return (
     // Hai ô một hàng như lưới 2 cột của web.
-    <View className="rounded-md bg-surface p-3.5" style={{ width: "48.8%" }}>
+    <View className="grow basis-[45%] rounded-md bg-surface p-3.5">
       <Text className="text-[26px] font-bold leading-[28px] text-text" style={NUM}>
         {value}
       </Text>
@@ -222,7 +224,8 @@ function FinishSkeleton() {
         <Skeleton className="mt-3 h-11" />
         <Skeleton className="mt-6 h-5 w-40" />
         <Skeleton className="mt-3 h-56" />
-        <Skeleton className="mt-auto h-12" />
+        <View className="mt-auto h-6" />
+        <Skeleton className="h-12" />
       </View>
     </Screen>
   )

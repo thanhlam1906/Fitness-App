@@ -2,10 +2,13 @@ import { useMutation, useQueryClient } from "@tanstack/react-query"
 import type { AskResponse, Card } from "@/features/assistant/types"
 import type { Meal } from "@/features/nutrition/types"
 import { api } from "~/api/client"
-import { threadKey, threadsKey } from "~/features/assistant/api/useThreads"
+import { appendAnswer, threadKey, threadQuery } from "~/features/assistant/api/useThreads"
 import type { Clip } from "~/features/assistant/api/useSubmitClips"
+import { getCurrentThread } from "~/features/assistant/utils/currentThread"
 
 export type SendPhoto = { threadId: string; note: string; image: Clip }
+
+const PHOTO_CARD: Card = { kind: "PHOTO", exercises: null, picks: null, formCheck: null, review: null }
 
 /** Bản mobile của useFoodPhoto web: gửi ảnh món ăn ở ô nhập (design-thuc-don-v1 §8.1). */
 export function useSendPhoto() {
@@ -19,10 +22,9 @@ export function useSendPhoto() {
       if (note) form.append("note", note)
       return api.postForm<AskResponse>("/assistant/photos", form)
     },
-    onSuccess: (_, v) => {
-      void queryClient.invalidateQueries({ queryKey: threadKey(v.threadId) })
-      void queryClient.invalidateQueries({ queryKey: threadsKey })
-    },
+    // Ảnh là tin đầu thì cuộc mới này chưa có gì để tải: Composer chuyển sang nó ngay sau đây.
+    onSuccess: (res, v) =>
+      appendAnswer(queryClient, res, { text: v.note, card: PHOTO_CARD }, getCurrentThread() === null),
   })
 }
 
@@ -32,7 +34,15 @@ export function useLogMeal(threadId: string, date: string) {
   return useMutation({
     mutationFn: ({ messageId, meal, items }: { messageId: string; meal: Meal; items: { foodId: string; servings: number }[] }) =>
       api.post<Card>(`/assistant/messages/${messageId}/meal`, { meal, items }),
-    onSuccess: () => {
+    onSuccess: (card, { messageId }) => {
+      // Server trả thẻ "Đã thêm vào bữa…": thay ngay, không để nút Thêm sáng lại trong lúc tải lại cuộc trò chuyện.
+      queryClient.setQueryData(
+        threadQuery(threadId).queryKey,
+        (t) => t && { ...t, messages: t.messages.map((m) => (m.id === messageId ? { ...m, card } : m)) },
+      )
+    },
+    // Cả khi lỗi: món đã được thêm ở tab hay máy khác thì server báo trùng, tải lại để thẻ hiện "Đã thêm vào bữa…".
+    onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: threadKey(threadId) })
       void queryClient.invalidateQueries({ queryKey: ["meals", date] })
     },

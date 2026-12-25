@@ -1,4 +1,11 @@
-import { clearSession, getAccessToken, getRefreshToken, setTokens } from "~/features/auth/utils/tokenStorage"
+import {
+  clearSession,
+  getAccessToken,
+  getRefreshToken,
+  getStoredSession,
+  isAccessTokenExpired,
+  setTokens,
+} from "~/features/auth/utils/tokenStorage"
 import { API_URL } from "~/lib/config"
 
 /**
@@ -45,9 +52,19 @@ function isAuthEndpoint(path: string): boolean {
   return path.startsWith("/auth/")
 }
 
+/**
+ * Gọi ngay khi có trả lời. Người dùng đăng xuất hay đổi tài khoản trong lúc chờ thì bỏ: hỏi đáp, hồ sơ của người trước
+ * ghi vào bộ nhớ đệm lúc này là hiện cho người đăng nhập sau; gặp 401 mà làm mới token thì yêu cầu của người trước lại
+ * được gửi bằng tài khoản người sau.
+ */
+function assertSameUser(userId: string | undefined): void {
+  if (userId && getStoredSession()?.userId !== userId) throw new ApiError(401, STATUS_MESSAGE_VI[401])
+}
+
 let refreshInFlight: Promise<boolean> | null = null
 
 async function tryRefresh(): Promise<boolean> {
+  const userId = getStoredSession()?.userId
   const refreshToken = getRefreshToken()
   if (!refreshToken) return false
 
@@ -59,6 +76,8 @@ async function tryRefresh(): Promise<boolean> {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ refreshToken }),
         })
+        // Đăng xuất lúc chờ trả lời: không ghi cặp token vừa nhận vào máy, phiên không được sống lại ngầm.
+        if (getRefreshToken() !== refreshToken) return getRefreshToken() !== null
         if (!res.ok) return false
         const tokens = await res.json()
         setTokens(tokens.accessToken, tokens.refreshToken)
@@ -70,7 +89,11 @@ async function tryRefresh(): Promise<boolean> {
       }
     })()
   }
-  return refreshInFlight
+  const refreshed = await refreshInFlight
+  // Người dùng đổi trong lúc chờ làm mới: dừng ở đây. Đi tiếp là gửi yêu cầu của người trước bằng token người sau, hoặc
+  // (làm mới hỏng) xoá mất phiên của người sau.
+  assertSameUser(userId)
+  return refreshed
 }
 
 // Trên điện thoại mất Wi-Fi/sai mạng là chuyện thường: fetch ném TypeError tiếng Anh
@@ -84,21 +107,24 @@ async function send(url: string, init?: RequestInit): Promise<Response> {
 }
 
 async function request<T>(path: string, init?: RequestInit, isRetry = false): Promise<T> {
+  const userId = getStoredSession()?.userId
+  // Token sống 15 phút nên hầu như lần mở app nào cũng gặp token cũ. Gọi rồi mới nhận 401 là ba lượt mạng nối đuôi
+  // (401, làm mới, gọi lại); biết chắc đã hết hạn thì làm mới trước, còn hai. Làm mới hỏng thì đi tiếp đường 401 cũ.
+  if (!isRetry && !isAuthEndpoint(path) && isAccessTokenExpired()) await tryRefresh()
   // /auth/* là endpoint ẩn danh. Gắn access token cũ vào đây thì
   // BearerTokenAuthenticationFilter của Spring chặn NGAY ở tầng xác thực, trước
   // cả khi tới rule permitAll — nên ai còn token hết hạn sẽ
   // không bao giờ đăng nhập lại được, và 401 đó không có body để hiện lý do.
   const accessToken = isAuthEndpoint(path) ? null : getAccessToken()
-  // FormData tự đặt Content-Type kèm boundary — set tay là hỏng multipart.
-  const isFormData = init?.body instanceof FormData
   const res = await send(`${API_URL}/api/v1${path}`, {
     ...init,
     headers: {
-      ...(isFormData ? {} : { "Content-Type": "application/json" }),
+      "Content-Type": "application/json",
       ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
       ...init?.headers,
     },
   })
+  assertSameUser(userId)
 
   if (res.status === 401 && !isRetry && !isAuthEndpoint(path)) {
     const refreshed = await tryRefresh()
@@ -135,7 +161,7 @@ function errorFor(status: number, body: unknown, statusText: string): ApiError {
 
 // Cloudflare cắt request tải lên kéo dài quá khoảng 125 s (đo thật 10-23, doc/bay-trien-khai-v1.md 2.14).
 const UPLOAD_TIMEOUT_MS = 120_000
-const UPLOAD_TOO_SLOW = "Mạng chậm quá, video chưa gửi xong. Thử Wi-Fi hoặc quay video ngắn hơn."
+const UPLOAD_TOO_SLOW = "Mạng chậm quá nên chưa gửi xong. Thử lại bằng Wi-Fi, video thì quay ngắn hơn."
 const UPLOAD_LOST = "Mất kết nối khi đang gửi. Kiểm tra mạng rồi gửi lại."
 
 export type UploadOptions = { onProgress: (fraction: number) => void; signal: AbortSignal }
@@ -156,11 +182,15 @@ function parseJson(text: string): unknown {
 }
 
 /**
- * Gửi form kèm tiến độ tải lên (video chấm form), bản mobile của web/src/api/client.ts. fetch không báo được tiến
- * độ tải lên nên chỗ này dùng XHR, vẫn giữ luật của request(): gắn token, 401 thì refresh một lần rồi gửi lại,
- * lỗi ra ApiError câu tiếng Việt.
+ * Gửi form có file (video chấm form, ảnh món ăn), bản mobile của web/src/api/client.ts. Phải dùng XHR vì hai lẽ:
+ * fetch không báo được tiến độ tải lên, và fetch của Expo (app đang dùng, thay cho fetch của React Native) không đọc được
+ * file { uri } trong FormData: nó ném lỗi ngay trên máy, người dùng lại thấy "Không kết nối được máy chủ" (12-24).
+ * Vẫn giữ luật của request(): gắn token, 401 thì refresh một lần rồi gửi lại, lỗi ra ApiError câu tiếng Việt.
  */
-function upload<T>(path: string, form: FormData, opts: UploadOptions, isRetry = false): Promise<T> {
+async function upload<T>(path: string, form: FormData, opts: UploadOptions, isRetry = false): Promise<T> {
+  const userId = getStoredSession()?.userId
+  // Như request(). Ở đây còn đáng hơn: gửi bằng token hết hạn là gửi trọn video rồi mới nhận 401 và gửi lại từ đầu.
+  if (!isRetry && isAccessTokenExpired()) await tryRefresh()
   return new Promise<XMLHttpRequest>((resolve, reject) => {
     // Bấm Huỷ đúng lúc đang làm mới phiên đăng nhập: lần gửi lại không được bắt đầu. Signal đã huỷ thì không bắn
     // sự kiện abort lần nữa, nên nếu gửi tiếp thì nút Huỷ thành vô dụng.
@@ -197,6 +227,7 @@ function upload<T>(path: string, form: FormData, opts: UploadOptions, isRetry = 
     opts.signal.addEventListener("abort", () => xhr.abort(), { once: true })
     xhr.send(form)
   }).then(async (xhr) => {
+    assertSameUser(userId)
     if (xhr.status === 401 && !isRetry) {
       // Cloudflare nhận trọn video rồi mới trả 401: thanh đã 100% nhưng máy chủ chưa nhận gì. Đưa về 0 để nút Huỷ
       // (khoá ở 100%) mở lại trong lúc làm mới phiên, không thì mạng đứt lúc này là người dùng kẹt.
@@ -230,7 +261,7 @@ export const api = {
   patch: <T>(path: string, body: unknown) =>
     request<T>(path, { method: "PATCH", body: JSON.stringify(body) }),
   postForm: <T>(path: string, form: FormData) =>
-    request<T>(path, { method: "POST", body: form }),
+    upload<T>(path, form, { onProgress: () => {}, signal: new AbortController().signal }),
   uploadForm: <T>(path: string, form: FormData, opts: UploadOptions) => upload<T>(path, form, opts),
   del: <T>(path: string) => request<T>(path, { method: "DELETE" }),
 }

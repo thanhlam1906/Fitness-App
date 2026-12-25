@@ -10,7 +10,11 @@ const ACCESS_KEY = "fitness.accessToken"
 const REFRESH_KEY = "fitness.refreshToken"
 const USER_ID_KEY = "fitness.userId"
 const ROLE_KEY = "fitness.role"
-const KEYS = [ACCESS_KEY, REFRESH_KEY, USER_ID_KEY, ROLE_KEY]
+const ACCESS_SAVED_AT_KEY = "fitness.accessSavedAt"
+const KEYS = [ACCESS_KEY, REFRESH_KEY, USER_ID_KEY, ROLE_KEY, ACCESS_SAVED_AT_KEY]
+// Khớp JwtIssuer.ACCESS_TOKEN_TTL (15 phút), trừ nửa phút cho request đang bay. Lệch với backend cũng không hỏng gì:
+// client.ts vẫn gặp 401 thì làm mới như cũ.
+const ACCESS_LIFETIME_MS = 14.5 * 60_000
 
 export type StoredSession = { userId: string; role: string }
 
@@ -44,6 +48,15 @@ export function getAccessToken(): string | null {
   return cache.get(ACCESS_KEY) ?? null
 }
 
+/**
+ * Đếm từ lúc máy này nhận token, không đọc `exp` trong token: máy lệch giờ thì token vừa cấp cũng bị coi là hết hạn, và
+ * lần gọi nào cũng đi làm mới. Phiên lưu từ bản cũ chưa có mốc này thì coi như còn hạn.
+ */
+export function isAccessTokenExpired(): boolean {
+  const savedAt = cache.get(ACCESS_SAVED_AT_KEY)
+  return savedAt !== undefined && Date.now() - Number(savedAt) > ACCESS_LIFETIME_MS
+}
+
 export function getRefreshToken(): string | null {
   return cache.get(REFRESH_KEY) ?? null
 }
@@ -55,8 +68,7 @@ export function getStoredSession(): StoredSession | null {
 }
 
 export function setSession(accessToken: string, refreshToken: string, userId: string, role: string): void {
-  set(ACCESS_KEY, accessToken)
-  set(REFRESH_KEY, refreshToken)
+  setTokens(accessToken, refreshToken)
   set(USER_ID_KEY, userId)
   set(ROLE_KEY, role)
 }
@@ -65,6 +77,7 @@ export function setSession(accessToken: string, refreshToken: string, userId: st
 export function setTokens(accessToken: string, refreshToken: string): void {
   set(ACCESS_KEY, accessToken)
   set(REFRESH_KEY, refreshToken)
+  set(ACCESS_SAVED_AT_KEY, String(Date.now()))
 }
 
 export function clearSession(): void {

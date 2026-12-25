@@ -42,7 +42,7 @@ export default function ProfileScreen() {
   return (
     <SettingsSubLayout title="Hồ sơ">
       <View className="mt-5 gap-2">
-        <EditableRow label="Cân nặng" value={formatKg(metric?.weightKg)} accent>
+        <EditableRow label="Cân nặng" value={formatKg(metric?.weightKg)}>
           {(close) => (
             <MetricEditor
               unit="kg"
@@ -137,12 +137,10 @@ export default function ProfileScreen() {
 function EditableRow({
   label,
   value,
-  accent = false,
   children,
 }: {
   label: string
   value: string
-  accent?: boolean
   children: (close: () => void) => ReactNode
 }) {
   const [open, setOpen] = useState(false)
@@ -151,12 +149,13 @@ function EditableRow({
       <View className="flex-row items-center justify-between gap-3">
         <View className="flex-1">
           <Text className="text-[11px] text-text-muted">{label}</Text>
-          <Text className="mt-0.5 text-[19px] font-bold text-text" numberOfLines={1} style={{ fontVariant: ["tabular-nums"] }}>
+          {/* Xuống dòng thay vì cắt: dòng Thiết bị khai đủ 4–5 món là bị cắt mất món cuối. */}
+          <Text className="mt-0.5 text-[19px] font-bold text-text" style={{ fontVariant: ["tabular-nums"] }}>
             {value}
           </Text>
         </View>
         <Pressable accessibilityRole="button" accessibilityLabel={`${open ? "Đóng" : "Sửa"} ${label}`} onPress={() => setOpen((o) => !o)} hitSlop={12}>
-          <Text className={cn("text-[13px]", accent ? "text-accent" : "text-text-muted")}>{open ? "Đóng" : "Sửa"}</Text>
+          <Text className="text-[13px] text-text-muted">{open ? "Đóng" : "Sửa"}</Text>
         </Pressable>
       </View>
       {open && <View className="mt-3.5">{children(() => setOpen(false))}</View>}

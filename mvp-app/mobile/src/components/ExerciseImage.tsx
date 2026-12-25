@@ -6,6 +6,8 @@ import { API_URL } from "~/lib/config"
 
 type Props = {
   slug: string
+  /** Lần sửa bài gần nhất. Máy giữ hẳn ảnh theo địa chỉ, có nó thì admin thay ảnh là app thấy ảnh mới. */
+  version?: string
   alt: string
   variant: "thumb" | "large"
   /**
@@ -28,13 +30,13 @@ export function ExerciseImage(props: Props) {
   return <ExerciseImageBody key={props.slug} {...props} />
 }
 
-function ExerciseImageBody({ slug, alt, variant, inCard }: Props) {
+function ExerciseImageBody({ slug, version, alt, variant, inCard }: Props) {
   const [animatedBroken, setAnimatedBroken] = useState(false)
   const [broken, setBroken] = useState(false)
 
   if (broken) return null
 
-  const still = { uri: `${API_URL}${exerciseImageUrl(slug, "still")}` }
+  const still = { uri: `${API_URL}${exerciseImageUrl(slug, "still", version)}` }
 
   if (variant === "thumb") {
     return (
@@ -53,7 +55,7 @@ function ExerciseImageBody({ slug, alt, variant, inCard }: Props) {
     return (
       <View className={cn("items-center bg-white py-2.5", !inCard && "rounded-md")}>
         <Image
-          source={{ uri: `${API_URL}${exerciseImageUrl(slug, "animated")}` }}
+          source={{ uri: `${API_URL}${exerciseImageUrl(slug, "animated", version)}` }}
           accessibilityLabel={alt}
           onError={() => setAnimatedBroken(true)}
           className={inCard ? "size-[180px]" : "size-60"}

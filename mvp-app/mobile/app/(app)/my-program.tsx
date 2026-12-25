@@ -229,7 +229,7 @@ function ProgramDayCard({
             onPress={() => onGuide(ex)}
             className="flex-row items-center gap-2.5 border-t border-border py-2.5"
           >
-            <ExerciseImage slug={ex.exerciseSlug} alt="" variant="thumb" />
+            <ExerciseImage slug={ex.exerciseSlug} version={ex.imageVersion} alt="" variant="thumb" />
             <Text className="flex-1 text-sm text-text">{ex.exerciseName}</Text>
             <Text className="text-[13px] text-text-muted" style={NUM}>
               {formatTarget(ex)}

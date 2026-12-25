@@ -27,6 +27,7 @@ export function ExerciseGuideSheet({
       <ScrollView className="px-4" contentContainerClassName="pb-4">
         <ExerciseGuideBody
           slug={exercise.exerciseSlug}
+          imageVersion={exercise.imageVersion}
           description={exercise.description}
           muscleGroups={exercise.muscleGroups}
           stepsVi={exercise.stepsVi}

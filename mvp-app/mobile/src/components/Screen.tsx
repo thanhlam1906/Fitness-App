@@ -1,5 +1,5 @@
-import type { ReactNode } from "react"
-import { KeyboardAvoidingView, ScrollView, View } from "react-native"
+import { useState, type ReactNode } from "react"
+import { KeyboardAvoidingView, ScrollView, View, type ScrollViewProps } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { cn } from "@/lib/cn"
 
@@ -26,7 +26,7 @@ export function Screen({
     <KeyboardAvoidingView behavior="padding" className="flex-1 bg-bg">
       {background}
       {scroll ? (
-        <ScrollView
+        <ScreenScroll
           className="flex-1"
           contentContainerClassName={cn("px-5", className)}
           contentContainerStyle={[{ flexGrow: 1 }, padding]}
@@ -35,12 +35,29 @@ export function Screen({
           keyboardDismissMode="on-drag"
         >
           {children}
-        </ScrollView>
+        </ScreenScroll>
       ) : (
         <View className={cn("flex-1 px-5", className)} style={padding}>
           {children}
         </View>
       )}
     </KeyboardAvoidingView>
+  )
+}
+
+/**
+ * ScrollView của một màn. App vẽ tràn lên cả thanh trạng thái: cuộn rồi thì phải có dải nền trên cùng, không thì chữ
+ * đè lên đồng hồ, cột sóng của máy. Chưa cuộn thì để trống cho ảnh đầu màn chạy lên tận mép.
+ */
+export function ScreenScroll(props: ScrollViewProps) {
+  const insets = useSafeAreaInsets()
+  const [scrolled, setScrolled] = useState(false)
+  return (
+    <>
+      <ScrollView {...props} scrollEventThrottle={16} onScroll={(e) => setScrolled(e.nativeEvent.contentOffset.y > 0)} />
+      {scrolled && (
+        <View pointerEvents="none" className="absolute inset-x-0 top-0 bg-bg" style={{ height: insets.top }} />
+      )}
+    </>
   )
 }

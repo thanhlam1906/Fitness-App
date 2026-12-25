@@ -1,5 +1,13 @@
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query"
-import type { Message, ThreadDetail, ThreadSummary } from "@/features/assistant/types"
+import {
+  type InfiniteData,
+  type QueryClient,
+  queryOptions,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query"
+import type { AskResponse, Card, Message, ThreadDetail, ThreadSummary } from "@/features/assistant/types"
 import type { Review } from "@/features/review/types"
 import { stillRunning } from "@/features/review/utils/reviewView"
 import { api } from "~/api/client"
@@ -9,7 +17,55 @@ import { getCurrentThread, setCurrentThread } from "~/features/assistant/utils/c
 export const threadsKey = ["assistant", "threads"] as const
 export const threadKey = (id: string) => ["assistant", "thread", id] as const
 
-export const fetchThread = (id: string) => api.get<ThreadDetail>(`/assistant/threads/${id}`)
+export const threadQuery = (id: string) =>
+  queryOptions({
+    queryKey: threadKey(id),
+    queryFn: () => api.get<ThreadDetail>(`/assistant/threads/${id}`),
+    // 404 (đã xoá ở máy khác) thì thử lại vô ích; màn tự quay về cuộc mới.
+    retry: false,
+  })
+
+/**
+ * Ghép câu vừa hỏi và câu trả lời vào cuộc đang giữ để hiện ngay, rồi tải lại cả cuộc ở nền lấy bản của server (id thật
+ * của câu hỏi, giờ gửi). Đợi tải lại xong mới hiện là bắt người tập chờ thêm một lượt mạng sau khi đã có câu trả lời.
+ */
+export function appendAnswer(
+  client: QueryClient,
+  res: AskResponse,
+  question: { text: string; card: Card | null },
+  isNew: boolean,
+) {
+  const createdAt = new Date().toISOString()
+  client.setQueryData(threadQuery(res.threadId).queryKey, (t): ThreadDetail | undefined => {
+    // Cuộc cũ mà chưa tải được thì để nguyên: ghép vào chỗ trống là mất các tin trước đó tới khi tải xong.
+    if (!t && !isNew) return undefined
+    // Máy chủ lưu câu hỏi trước khi gọi AI: cuộc được tải lại trong lúc chờ (mở lại app) thì đã có câu này, có khi cả
+    // câu trả lời. Ghép thêm là hiện hai lần. So cả loại thẻ: tin gửi video và tin gửi ảnh mà không gõ chữ thì chữ đều
+    // rỗng, giống nhau.
+    const old = t?.messages.filter((m) => m.id !== res.messageId) ?? []
+    const last = old.at(-1)
+    const saved = last?.role === "USER" && last.text === question.text && last.card?.kind === question.card?.kind
+    return {
+      id: res.threadId,
+      title: t?.title ?? question.text,
+      pendingReviews: t?.pendingReviews ?? [],
+      messages: [
+        ...old,
+        ...(saved ? [] : [{ id: `hoi-${res.messageId}`, role: "USER" as const, sourceTitles: [], createdAt, ...question }]),
+        {
+          id: res.messageId,
+          role: "ASSISTANT",
+          text: res.answer,
+          sourceTitles: res.sourceTitles,
+          card: res.card,
+          createdAt,
+        },
+      ],
+    }
+  })
+  void client.invalidateQueries({ queryKey: threadKey(res.threadId) })
+  void client.invalidateQueries({ queryKey: threadsKey })
+}
 
 // Khớp AssistantThreadService.PAGE_SIZE: trang đủ cỡ này thì có thể còn trang sau.
 const THREAD_PAGE = 20
@@ -25,13 +81,7 @@ export function useThreads() {
 }
 
 export function useThread(id: string | null) {
-  return useQuery({
-    queryKey: threadKey(id ?? ""),
-    queryFn: () => fetchThread(id!),
-    enabled: !!id,
-    // 404 (đã xoá ở máy khác) thì thử lại vô ích; màn tự quay về cuộc mới.
-    retry: false,
-  })
+  return useQuery({ ...threadQuery(id ?? ""), enabled: !!id })
 }
 
 /** Xoá hẳn trên máy chủ. Đang mở đúng cuộc đó thì về cuộc mới. */
@@ -42,7 +92,11 @@ export function useDeleteThread() {
     onSuccess: (_, id) => {
       if (getCurrentThread() === id) setCurrentThread(null)
       queryClient.removeQueries({ queryKey: threadKey(id) })
-      return queryClient.invalidateQueries({ queryKey: threadsKey })
+      queryClient.setQueryData<InfiniteData<ThreadSummary[]>>(
+        threadsKey,
+        (list) => list && { ...list, pages: list.pages.map((page) => page.filter((t) => t.id !== id)) },
+      )
+      void queryClient.invalidateQueries({ queryKey: threadsKey })
     },
   })
 }
@@ -52,7 +106,13 @@ export function usePick(threadId: string) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (exerciseId: string) => api.post<Message>(`/assistant/threads/${threadId}/pick`, { exerciseId }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: threadKey(threadId) }),
+    onSuccess: (message) => {
+      queryClient.setQueryData(
+        threadQuery(threadId).queryKey,
+        (t) => t && { ...t, messages: [...t.messages, message] },
+      )
+      void queryClient.invalidateQueries({ queryKey: threadKey(threadId) })
+    },
   })
 }
 
@@ -62,21 +122,31 @@ export function useLiveReview(review: Review) {
     queryKey: ["review", review.id],
     queryFn: () => api.get<Review>(`/reviews/${review.id}`),
     initialData: review,
-    refetchInterval: (query) => (query.state.data && stillRunning(query.state.data) ? 3000 : false),
+    // Mỗi giây, bằng nhịp analyzer nhận việc: hỏi thưa hơn là chấm xong rồi người tập vẫn ngồi chờ lượt hỏi sau.
+    refetchInterval: (query) => (query.state.data && stillRunning(query.state.data) ? 1000 : false),
   })
 }
 
 /**
- * Tạo tin nhận xét khi lần chấm xong, rồi tải lại cuộc trò chuyện. Là query theo id lần chấm, staleTime vô hạn: màn
- * dựng lại bao nhiêu lần cũng chỉ gọi một lần; hai máy cùng gọi thì máy chủ vẫn trả đúng một tin (unique index V23).
- * Tách riêng options để test được không cần dựng màn.
+ * Nhờ máy chủ tạo tin nhận xét khi lần chấm xong, thay nó vào chỗ thẻ đang chấm, rồi tải lại cả cuộc ở nền. Là query
+ * theo id lần chấm, staleTime vô hạn: màn dựng lại bao nhiêu lần cũng chỉ gọi một lần; hai máy cùng gọi thì máy chủ
+ * vẫn trả đúng một tin (unique index V23). Tách riêng options để test được không cần dựng màn.
  */
 export function reviewCommentOptions(queryClient: QueryClient, threadId: string, requestId: string) {
   return {
     queryKey: ["assistant", "comment", requestId],
     queryFn: async () => {
       const message = await api.post<Message>(`/assistant/threads/${threadId}/reviews/${requestId}/comment`, {})
-      await queryClient.invalidateQueries({ queryKey: threadKey(threadId) })
+      queryClient.setQueryData(
+        threadQuery(threadId).queryKey,
+        (t) =>
+          t && {
+            ...t,
+            messages: [...t.messages.filter((m) => m.id !== message.id), message],
+            pendingReviews: t.pendingReviews.filter((r) => r.id !== requestId),
+          },
+      )
+      void queryClient.invalidateQueries({ queryKey: threadKey(threadId) })
       return message
     },
     staleTime: Infinity,

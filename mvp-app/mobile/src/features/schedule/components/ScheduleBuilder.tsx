@@ -67,26 +67,6 @@ export function ScheduleBuilder({ onCreated }: { onCreated: () => void }) {
     }))
   }
 
-  if (exercises.isLoading) {
-    // Khung của form: tiêu đề mục + 7 nút thứ, hàng ngày bắt đầu/số tuần, cảnh báo, nút tạo.
-    return (
-      <View accessible accessibilityLabel="Đang tải">
-        <Skeleton className="h-3 w-40" />
-        <View className="mt-2.5 flex-row gap-1.5">
-          {Array.from({ length: 7 }, (_, i) => (
-            <Skeleton key={i} className="h-[42px] flex-1 rounded-lg" />
-          ))}
-        </View>
-        <View className="mt-5 flex-row gap-3">
-          <Skeleton className="h-14 flex-1" />
-          <Skeleton className="h-14 w-28" />
-        </View>
-        <Skeleton className="mt-4 h-10" />
-        <Skeleton className="mt-4 h-11" />
-      </View>
-    )
-  }
-
   return (
     <View>
       <SectionTitle>Ngày tập trong tuần</SectionTitle>
@@ -189,7 +169,8 @@ export function ScheduleBuilder({ onCreated }: { onCreated: () => void }) {
         </View>
       </View>
 
-      {error && (
+      {/* Chưa chọn ngày nào thì nút Tạo đã mờ sẵn; báo lỗi khi người dùng chưa kịp làm gì là mắng oan. */}
+      {error && Object.keys(draft).length > 0 && (
         <IconText small className="mt-3">
           {error}
         </IconText>
@@ -215,23 +196,41 @@ export function ScheduleBuilder({ onCreated }: { onCreated: () => void }) {
 
       <Sheet open={picking !== null} onClose={() => setPicking(null)} label="Chọn bài">
         <SheetHeader title="Chọn bài" onCancel={() => setPicking(null)} />
-        <ExercisePicker
-          autoFocus
-          // Bỏ bài đã có trong ngày đó: set_logs khoá theo (buổi, bài, số set), hai dòng cùng bài đè set của nhau.
-          exercises={active.filter(
-            (e) => !picking || !draft[picking.day]?.some((x, i) => i !== picking.index && x.exerciseId === e.id),
-          )}
-          onPick={(exercise) => {
-            if (!picking) return
-            const { day, index } = picking
-            if (index === null) {
-              setDraft((prev) => ({ ...prev, [day]: [...prev[day], emptyExercise(exercise.id)] }))
-            } else {
-              patchExercise(day, index, { exerciseId: exercise.id })
-            }
-            setPicking(null)
-          }}
-        />
+        {exercises.isPending ? (
+          // Khung của ô tìm, hàng chip nhóm cơ và các dòng bài.
+          <View accessible accessibilityLabel="Đang tải" className="gap-1.5 px-4 pb-7">
+            <Skeleton className="h-12" />
+            <Skeleton className="h-9 w-3/4" />
+            {Array.from({ length: 6 }, (_, i) => (
+              <Skeleton key={i} className="h-16" />
+            ))}
+          </View>
+        ) : exercises.isError ? (
+          <View className="gap-2 px-4 pb-7">
+            <IconText>{exercises.error.message}</IconText>
+            <Button variant="secondary" size="sm" className="self-start" onPress={() => void exercises.refetch()}>
+              Thử lại
+            </Button>
+          </View>
+        ) : (
+          <ExercisePicker
+            autoFocus
+            // Bỏ bài đã có trong ngày đó: set_logs khoá theo (buổi, bài, số set), hai dòng cùng bài đè set của nhau.
+            exercises={active.filter(
+              (e) => !picking || !draft[picking.day]?.some((x, i) => i !== picking.index && x.exerciseId === e.id),
+            )}
+            onPick={(exercise) => {
+              if (!picking) return
+              const { day, index } = picking
+              if (index === null) {
+                setDraft((prev) => ({ ...prev, [day]: [...prev[day], emptyExercise(exercise.id)] }))
+              } else {
+                patchExercise(day, index, { exerciseId: exercise.id })
+              }
+              setPicking(null)
+            }}
+          />
+        )}
       </Sheet>
     </View>
   )

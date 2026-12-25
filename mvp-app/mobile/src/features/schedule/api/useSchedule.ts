@@ -1,15 +1,17 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query"
+import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useRouter } from "expo-router"
 import { api, ApiError } from "~/api/client"
 import type { SessionResponse } from "@/features/workout/types"
 import type { ScheduleResponse } from "@/features/schedule/types"
 
+export const scheduleQuery = queryOptions({
+  queryKey: ["schedule"],
+  queryFn: () => api.get<ScheduleResponse>("/schedule"),
+  retry: false, // 404 = chưa có chương trình, không phải lỗi tạm thời — không cần thử lại
+})
+
 export function useSchedule() {
-  return useQuery({
-    queryKey: ["schedule"],
-    queryFn: () => api.get<ScheduleResponse>("/schedule"),
-    retry: false, // 404 = chưa có chương trình, không phải lỗi tạm thời — không cần thử lại
-  })
+  return useQuery(scheduleQuery)
 }
 
 /**
@@ -48,10 +50,7 @@ export function useOpenFirstWorkout() {
   }
   return async () => {
     try {
-      const schedule = await queryClient.fetchQuery({
-        queryKey: ["schedule"],
-        queryFn: () => api.get<ScheduleResponse>("/schedule"),
-      })
+      const schedule = await queryClient.fetchQuery(scheduleQuery)
       const first = schedule.workouts.map((w) => w.scheduledOn).sort()[0]
       go(first ? `/schedule?ngay=${first}` : "/schedule")
     } catch {

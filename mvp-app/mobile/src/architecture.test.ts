@@ -1,6 +1,8 @@
 /// <reference types="node" />
 import { readdirSync, readFileSync, statSync } from "node:fs"
 import path from "node:path"
+import resolveConfig from "tailwindcss/resolveConfig"
+import tailwind from "../tailwind.config"
 
 // Chuẩn cấu trúc doc/design-chuan-cau-truc-v1.md §7.1 — đọc file nguồn, không thêm thư viện.
 // Màn nằm ở app/ (expo-router), nên feature không có pages/.
@@ -47,6 +49,29 @@ describe("chuẩn cấu trúc", () => {
         /Đang (tải|tìm|tính|chuẩn bị|tổng kết)/.test(
           readFileSync(path.join(MOBILE, f), "utf8").replaceAll('accessibilityLabel="Đang tải"', ""),
         ),
+    )
+    expect(wrong).toEqual([])
+  })
+
+  // withRepeat của reanimated: khung đóng lúc đang chạy thì mã của nó sót lại mãi trong sổ của thư viện. Mở màn nhiều nét
+  // vẽ (hình người ở Kết buổi) thì mỗi nét lại cập nhật hỏng từng mã sót và ghi hơn trăm dòng lỗi: đứng 6 giây (12-24).
+  it("hiệu ứng lặp mãi dùng useLoop, không dùng withRepeat", () => {
+    const wrong = files.filter((f) => !isTest(f) && /\bwithRepeat\(/.test(readFileSync(path.join(MOBILE, f), "utf8")))
+    expect(wrong).toEqual([])
+  })
+
+  // Tailwind của app là bản 3, của web là bản 4: class chép từ web mà thang bản 3 không có (mt-4.5, size-5.5) bị bỏ
+  // qua im lặng, khoảng cách thành 0. Thiếu bậc nào thì thêm vào tailwind.config.ts.
+  it("mọi khoảng cách, kích thước đều có trong thang của app", () => {
+    const { spacing } = (resolveConfig(tailwind as never) as unknown as { theme: { spacing: Record<string, string> } }).theme
+    const wrong = files.filter((f) => f.endsWith(".tsx")).flatMap((f) =>
+      [
+        ...readFileSync(path.join(MOBILE, f), "utf8").matchAll(
+          /(?<![\w-])-?(?:[mp][xytblr]?|[wh]|size|gap(?:-[xy])?|top|left|right|bottom|inset(?:-[xy])?)-(\d+(?:\.\d+)?)(?![\w./%])/g,
+        ),
+      ]
+        .filter((m) => !(m[1] in spacing))
+        .map((m) => `${f}: ${m[0]}`),
     )
     expect(wrong).toEqual([])
   })

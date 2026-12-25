@@ -6,6 +6,7 @@ import { colors } from "~/theme"
 export type InputProps = TextInputProps & { className?: string; invalid?: boolean }
 
 // Web tô viền accent bằng :focus và viền đỏ bằng aria-invalid; RN không có hai thứ đó nên giữ state.
+// py-0: ô nhập Android có sẵn lề trên dưới, ô thấp (h-9) là chữ bị cắt mất nửa trên.
 export const Input = forwardRef<TextInput, InputProps>(
   ({ className, invalid, onFocus, onBlur, ...props }, ref) => {
     const [focused, setFocused] = useState(false)
@@ -14,7 +15,7 @@ export const Input = forwardRef<TextInput, InputProps>(
         ref={ref}
         placeholderTextColor={colors["text-muted"]}
         className={cn(
-          "h-12 w-full rounded-md border border-border bg-surface px-3.5 text-base text-text",
+          "h-12 w-full rounded-md border border-border bg-surface px-3.5 py-0 text-base text-text",
           focused && "border-accent",
           invalid && "border-danger",
           className,

@@ -5,7 +5,7 @@ import Svg, { Circle, G, Path, Text as SvgText } from "react-native-svg"
 import { weightSeries } from "@/features/profile/utils/charts"
 import { WEIGHT_KG } from "@/features/profile/types"
 import { cn } from "@/lib/cn"
-import { formatDate, formatDayMonth, formatKg } from "@/lib/format"
+import { formatDate, formatDayMonth, formatDayMonthShort, formatKg, formatNumber } from "@/lib/format"
 import { Button } from "~/components/ui/Button"
 import { Skeleton } from "~/components/ui/Skeleton"
 import { MetricEditor } from "~/features/profile/components/MetricEditor"
@@ -18,12 +18,6 @@ const NUM = { fontVariant: ["tabular-nums" as const] }
 const W = 350
 const H = 130
 const PAD = 14
-const KG = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 1 })
-
-/** "+1,5" / "-0,8" / "0" — tự ghép dấu, không dựa vào signDisplay của Intl (Hermes chưa chắc có). */
-function signedKg(delta: number): string {
-  return `${delta > 0 ? "+" : delta < 0 ? "-" : ""}${KG.format(Math.abs(delta))}`
-}
 
 /**
  * Cài đặt › Lịch sử cân nặng — bản mobile của WeightHistoryPage web. Điểm và mức chênh do code tính
@@ -62,14 +56,15 @@ export default function WeightHistoryScreen() {
         <>
           <View className="mt-4 flex-row items-baseline gap-2.5">
             <Text className="text-[40px] font-extrabold leading-[44px] text-text" style={NUM}>
-              {KG.format(latest.weightKg!)}
+              {formatNumber(latest.weightKg!, 1)}
             </Text>
             <Text className="text-sm text-text-muted">kg · {formatDayMonth(latest.measuredOn)}</Text>
           </View>
           {series.delta != null && (
             <View className="mt-2 self-start rounded-full bg-surface-2 px-2.5 py-0.5">
               <Text className="text-xs font-bold text-text" style={NUM}>
-                {signedKg(series.delta)} kg từ {formatDayMonth(series.points[0].measuredOn)}
+                {series.delta > 0 && "+"}
+                {formatNumber(series.delta, 1)} kg từ {formatDayMonth(series.points[0].measuredOn)}
               </Text>
             </View>
           )}
@@ -103,8 +98,10 @@ export default function WeightHistoryScreen() {
                         fontSize={10}
                         textAnchor={i === 0 ? "start" : last ? "end" : "middle"}
                       >
-                        {/* Nhiều điểm thì chỉ ghi nhãn điểm đầu, cuối và cách một. */}
-                        {series.points.length <= 7 || last || i % 2 === 0 ? formatDayMonth(pt.measuredOn) : ""}
+                        {/* Nhiều điểm thì ghi nhãn cách một, luôn có điểm cuối; bỏ điểm sát cuối kẻo hai nhãn đè nhau. */}
+                        {last || (i % 2 === 0 && i !== series.points.length - 2) || series.points.length <= 7
+                          ? formatDayMonthShort(pt.measuredOn)
+                          : ""}
                       </SvgText>
                     </G>
                   )

@@ -2,7 +2,7 @@ import { useState } from "react"
 import { Pressable, Text, View } from "react-native"
 import { barHeights } from "@/features/profile/utils/charts"
 import { cn } from "@/lib/cn"
-import { formatDayMonth, formatNumber } from "@/lib/format"
+import { formatDayMonthShort, formatNumber } from "@/lib/format"
 import { Skeleton } from "~/components/ui/Skeleton"
 import { LoadState, SettingsSubLayout } from "~/features/profile/components/SettingsSubLayout"
 import { useProgress } from "~/features/profile/api/useProfile"
@@ -10,7 +10,6 @@ import { useProgress } from "~/features/profile/api/useProfile"
 const NUM = { fontVariant: ["tabular-nums" as const] }
 const RANGES = [4, 8, 12] as const
 const BAR_MAX_PX = 80
-const RPE = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 1 })
 
 /**
  * Cài đặt › Tiến bộ — bản mobile của ProgressPage web. Mọi số do backend tính (ProgressService,
@@ -60,7 +59,7 @@ export default function ProgressScreen() {
             <Tile label="Buổi đã tập" value={formatNumber(p.sessionsStarted)} note={`hoàn thành ${p.sessionsFinished}`} />
             <Tile
               label="RPE trung bình"
-              value={p.avgSessionRpe == null ? "—" : RPE.format(p.avgSessionRpe)}
+              value={p.avgSessionRpe == null ? "—" : formatNumber(p.avgSessionRpe, 1)}
               note={p.avgSessionRpe == null ? "chưa ghi RPE buổi nào" : "mỗi buổi"}
             />
             <View className="w-full rounded-md bg-surface p-3.5">
@@ -72,9 +71,10 @@ export default function ProgressScreen() {
                       className="w-full rounded-t-[5px] border-t-2 border-accent bg-accent-tint"
                       style={{ height: Math.max(heights[i], 2) }}
                     />
-                    {/* 12 tuần: chỉ ghi nhãn cách một để chữ không đè nhau. */}
-                    <Text className="text-[10px] text-text-muted" numberOfLines={1} style={NUM}>
-                      {p.weekly.length > 8 && i % 2 === 1 ? " " : formatDayMonth(w.from)}
+                    {/* 12 tuần: chỉ ghi nhãn cách một để chữ không đè nhau. Nhãn rộng hơn cột (w-10) thì mới đủ chỗ,
+                        Text của React Native không tự tràn ra ngoài cột như trên web. */}
+                    <Text className="w-10 text-center text-[10px] text-text-muted" numberOfLines={1} style={NUM}>
+                      {p.weekly.length > 8 && i % 2 === 1 ? " " : formatDayMonthShort(w.from)}
                     </Text>
                   </View>
                 ))}
@@ -93,7 +93,7 @@ export default function ProgressScreen() {
 function Tile({ label, value, note }: { label: string; value: string; note: string }) {
   return (
     // Hai ô một hàng như lưới 2 cột của web.
-    <View className="rounded-md bg-surface p-3.5" style={{ width: "48.8%" }}>
+    <View className="grow basis-[45%] rounded-md bg-surface p-3.5">
       <TileHead label={label} value={value} note={note} />
     </View>
   )

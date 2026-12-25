@@ -1,6 +1,7 @@
 import { Pressable, Text, View } from "react-native"
 import { useLocalSearchParams, useRouter } from "expo-router"
 import { ChevronLeft, ChevronRight, CircleCheckBig, CloudOff, SearchX } from "lucide-react-native"
+import { takenForSwap } from "@/features/workout/utils/exerciseLogger"
 import { ApiError } from "~/api/client"
 import { Screen } from "~/components/Screen"
 import { SegmentBar, type Segment } from "~/features/workout/components/SegmentBar"
@@ -103,6 +104,7 @@ export default function WorkoutScreen() {
         scheduledWorkoutId={scheduledWorkoutId}
         sessionId={session.data!.id}
         loggedSets={sets.filter((s) => s.exerciseId === exercise.exerciseId)}
+        taken={takenForSwap(exercise, workout, schedule.data!.workouts)}
       />
 
       <View className="mt-auto flex-row items-center gap-3 pt-6">

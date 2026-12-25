@@ -3,6 +3,7 @@ import { Image, Pressable, Text, TextInput, View } from "react-native"
 import { Check, Shuffle } from "lucide-react-native"
 import type { ScheduledExerciseView } from "@/features/schedule/types"
 import { SKIP_REASONS, type SetLogResponse } from "@/features/workout/types"
+import { lastLoadKg } from "@/features/workout/utils/exerciseLogger"
 import { cn } from "@/lib/cn"
 import { exerciseImageUrl } from "@/lib/exerciseImage"
 import { formatKg } from "@/lib/format"
@@ -29,15 +30,22 @@ export function ExerciseLogger({
   scheduledWorkoutId,
   sessionId,
   loggedSets,
+  taken,
 }: {
   exercise: ScheduledExerciseView
   scheduledWorkoutId: string
   sessionId: string
   loggedSets: SetLogResponse[]
+  /** Mã các bài không đưa ra khi thay bài (takenForSwap). */
+  taken: Set<string>
 }) {
   const setIndexes = Array.from({ length: exercise.targetSets }, (_, i) => i + 1)
   // Set đang làm = set đầu tiên chưa log. Xong hết thì không set nào nổi lên.
   const activeSetIndex = setIndexes.find((i) => !loggedSets.some((s) => s.setIndex === i))
+  const reps =
+    exercise.targetRepsMax > exercise.targetReps
+      ? `${exercise.targetReps}–${exercise.targetRepsMax}`
+      : `${exercise.targetReps}`
 
   return (
     <View>
@@ -48,13 +56,13 @@ export function ExerciseLogger({
 
       <CoachingPanel exercise={exercise} />
 
+      {/* Chưa có tạ gợi ý thì số to là rep: một dấu "—" to cạnh ô Tạ đang ghi 0 đọc như hai số nói ngược nhau. */}
       <View className="mt-1.5 flex-row items-end gap-2.5">
         <Text className="text-[64px] font-extrabold leading-[64px] tracking-[-2px] text-text" style={NUM}>
-          {exercise.targetLoadKg == null ? "—" : formatKg(exercise.targetLoadKg).replace(" kg", "")}
+          {exercise.targetLoadKg == null ? reps : formatKg(exercise.targetLoadKg).replace(" kg", "")}
         </Text>
         <Text className="pb-2 text-xl font-semibold text-text-muted" style={NUM}>
-          kg × {exercise.targetReps}
-          {exercise.targetRepsMax > exercise.targetReps && `–${exercise.targetRepsMax}`} rep
+          {exercise.targetLoadKg == null ? "rep" : `kg × ${reps} rep`}
         </Text>
       </View>
 
@@ -74,14 +82,15 @@ export function ExerciseLogger({
           const logged = loggedSets.find((s) => s.setIndex === setIndex)
           return setIndex === activeSetIndex ? (
             <ActiveSet
-              key={setIndex}
+              // Kèm mã bài: vừa "Thay bài" thì ô nhập làm mới, không giữ mức tạ của bài cũ.
+              key={`${exercise.exerciseId}-${setIndex}`}
               scheduledWorkoutId={scheduledWorkoutId}
               sessionId={sessionId}
               exerciseId={exercise.exerciseId}
               setIndex={setIndex}
               isLastSet={setIndex === exercise.targetSets}
               targetReps={exercise.targetRepsMax}
-              defaultLoadKg={exercise.targetLoadKg}
+              defaultLoadKg={exercise.targetLoadKg ?? lastLoadKg(loggedSets)}
               restSeconds={exercise.restSeconds}
             />
           ) : (
@@ -96,7 +105,7 @@ export function ExerciseLogger({
         })}
       </View>
 
-      <SubstitutePanel exercise={exercise} />
+      <SubstitutePanel exercise={exercise} taken={taken} />
     </View>
   )
 }
@@ -114,6 +123,7 @@ function SetSummaryRow({
   targetLoadKg: number | null
 }) {
   const done = logged != null
+  const trained = done && !logged.skipped
   return (
     <View className="flex-row items-center gap-3 rounded-md bg-surface px-3.5 py-3">
       <Text className="w-11 text-xs text-text-muted">Set {setIndex}</Text>
@@ -122,11 +132,11 @@ function SetSummaryRow({
           ? `bỏ set · ${SKIP_REASONS.find((r) => r.value === logged.skipReason)?.label ?? "khác"}`
           : `${logged?.reps ?? targetReps} rep · ${formatKg(logged?.loadKg ?? targetLoadKg)}`}
       </Text>
-      {done ? (
+      {trained ? (
         <View className="flex-row items-center gap-1">
-          {logged!.rpe != null && (
+          {logged.rpe != null && (
             <Text className="text-sm text-success" style={NUM}>
-              RPE {logged!.rpe}
+              RPE {logged.rpe}
             </Text>
           )}
           <Check size={16} strokeWidth={3} color={colors.success} />
@@ -227,7 +237,7 @@ function ActiveSet({
                 maxLength={2}
                 placeholder="—"
                 placeholderTextColor={colors["text-muted"]}
-                className="mt-1.5 h-11 w-20 rounded-md border border-border bg-surface px-3 text-center text-base text-text"
+                className="mt-1.5 h-11 w-20 rounded-md border border-border bg-surface px-3 py-0 text-center text-base text-text"
                 style={NUM}
                 value={rpe}
                 onChangeText={(t) => setRpe(t.replace(/\D/g, ""))}
@@ -353,13 +363,13 @@ function CoachingPanel({ exercise }: { exercise: ScheduledExerciseView }) {
 
   useEffect(() => {
     let alive = true
-    Image.prefetch(`${API_URL}${exerciseImageUrl(exercise.exerciseSlug, "still")}`)
+    Image.prefetch(`${API_URL}${exerciseImageUrl(exercise.exerciseSlug, "still", exercise.imageVersion)}`)
       .then((ok) => alive && setHasImage(ok))
       .catch(() => alive && setHasImage(false))
     return () => {
       alive = false
     }
-  }, [exercise.exerciseSlug])
+  }, [exercise.exerciseSlug, exercise.imageVersion])
 
   if (!hasDescription && !hasImage) return null
 
@@ -370,7 +380,12 @@ function CoachingPanel({ exercise }: { exercise: ScheduledExerciseView }) {
       </Pressable>
       {open && (
         <View className="mt-2.5">
-          <ExerciseImage slug={exercise.exerciseSlug} alt={exercise.exerciseName} variant="large" />
+          <ExerciseImage
+            slug={exercise.exerciseSlug}
+            version={exercise.imageVersion}
+            alt={exercise.exerciseName}
+            variant="large"
+          />
           {hasDescription && <Text className="mt-2 text-xs leading-5 text-text-muted">{exercise.description}</Text>}
         </View>
       )}
@@ -378,14 +393,19 @@ function CoachingPanel({ exercise }: { exercise: ScheduledExerciseView }) {
   )
 }
 
+/** Một nhóm cơ có thể hơn trăm bài thay, giống nhất xếp trước: hiện từng 12 bài, không đổ hết ra màn tập. */
+const SWAP_STEP = 12
+
 /**
  * §5.5 — người dùng báo thiếu thiết bị, hệ thống đề xuất, NGƯỜI DÙNG xác nhận rồi mới đổi.
  * Bài đau hai buổi liền (quyết định SUBSTITUTE) thì mở sẵn danh sách, đổi là đổi cả các buổi sau.
  */
-function SubstitutePanel({ exercise }: { exercise: ScheduledExerciseView }) {
+function SubstitutePanel({ exercise, taken }: { exercise: ScheduledExerciseView; taken: Set<string> }) {
   const painSwap = exercise.loadDecision?.direction === "SUBSTITUTE"
   const [open, setOpen] = useState(painSwap)
+  const [shown, setShown] = useState(SWAP_STEP)
   const suggestions = useSubstitutes(open ? exercise.exerciseId : null)
+  const choices = suggestions.data?.filter((s) => !taken.has(s.id))
   const substitute = useSubstitute()
 
   if (!open) {
@@ -409,13 +429,13 @@ function SubstitutePanel({ exercise }: { exercise: ScheduledExerciseView }) {
           <Skeleton className="h-8 w-24" />
         </View>
       )}
-      {suggestions.data?.length === 0 && (
+      {choices?.length === 0 && (
         <IconText icon={Shuffle} tone="muted" small>
           Không có bài thay thế hợp thiết bị của bạn
         </IconText>
       )}
       <View className="flex-row flex-wrap gap-2">
-        {suggestions.data?.map((s) => (
+        {choices?.slice(0, shown).map((s) => (
           <Button
             key={s.id}
             variant="secondary"
@@ -429,9 +449,16 @@ function SubstitutePanel({ exercise }: { exercise: ScheduledExerciseView }) {
           </Button>
         ))}
       </View>
-      <Pressable accessibilityRole="button" onPress={() => setOpen(false)} className="min-h-11 justify-center self-start">
-        <Text className="text-xs text-text-muted">Huỷ</Text>
-      </Pressable>
+      <View className="flex-row gap-5">
+        {choices && choices.length > shown && (
+          <Pressable accessibilityRole="button" onPress={() => setShown(shown + SWAP_STEP)} className="min-h-11 justify-center">
+            <Text className="text-xs font-semibold text-accent">Xem thêm</Text>
+          </Pressable>
+        )}
+        <Pressable accessibilityRole="button" onPress={() => setOpen(false)} className="min-h-11 justify-center">
+          <Text className="text-xs text-text-muted">Huỷ</Text>
+        </Pressable>
+      </View>
       {substitute.isError && <IconText small>{substitute.error.message}</IconText>}
     </View>
   )

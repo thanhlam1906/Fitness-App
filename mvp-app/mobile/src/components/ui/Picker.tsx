@@ -6,7 +6,8 @@ import { cn } from "@/lib/cn"
 import { Sheet, SheetHeader } from "~/components/ui/Sheet"
 import { colors } from "~/theme"
 
-// Chiều cao một ô trong cột. Cột cao 220 = 5 ô, dải chọn nằm ở ô giữa (88px) — như web.
+// Chiều cao một ô trong cột. Cột cao 220 = 5 ô, dải chọn nằm ở ô giữa (88px) — như web. Ô và dải chọn phải lấy chiều
+// cao từ hằng này, không dùng h-11: trên app h-11 là 38,5 chứ không phải 44, cột trôi lệch, hiện 70 mà lưu 65.
 const ITEM = 44
 const PAD = 88
 
@@ -76,8 +77,8 @@ export function PickerField({
         <View className="relative mx-4 h-[220px] flex-row overflow-hidden rounded-lg bg-bg">
           <View
             pointerEvents="none"
-            className="absolute inset-x-1.5 h-11 rounded-md border border-border bg-surface-2"
-            style={{ top: PAD }}
+            className="absolute inset-x-1.5 rounded-md border border-border bg-surface-2"
+            style={{ top: PAD, height: ITEM }}
           />
           {columns.map((values, i) => (
             <Fragment key={i}>
@@ -156,7 +157,8 @@ function WheelColumn({
         <Pressable
           key={v}
           onPress={() => ref.current?.scrollTo({ y: i * ITEM, animated: true })}
-          className="h-11 items-center justify-center"
+          className="items-center justify-center"
+          style={{ height: ITEM }}
         >
           <Text
             className={i === index ? "text-[22px] font-extrabold text-text" : "text-lg text-text-muted"}

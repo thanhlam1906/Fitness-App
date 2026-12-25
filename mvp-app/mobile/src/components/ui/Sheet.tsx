@@ -1,5 +1,5 @@
 import type { ReactNode } from "react"
-import { KeyboardAvoidingView, Modal, Platform, Pressable, Text, View } from "react-native"
+import { KeyboardAvoidingView, Modal, Pressable, Text, View } from "react-native"
 import Animated, { Keyframe } from "react-native-reanimated"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { cn } from "@/lib/cn"
@@ -44,8 +44,9 @@ export function Sheet({
       statusBarTranslucent
     >
       {/* Modal là cây riêng, KeyboardAvoidingView của Screen không tới đây: ô tìm bài tự focus trong khung
-          thì bàn phím che mất danh sách kết quả. */}
-      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} className="flex-1 justify-end">
+          thì bàn phím che mất danh sách kết quả. Android cũng cần: app cài thật vẽ tràn viền nên cửa sổ không tự co
+          khi bàn phím hiện (Expo Go thì có co), kết quả còn ít dòng là cả khung nằm gọn sau bàn phím. */}
+      <KeyboardAvoidingView behavior="padding" className="flex-1 justify-end">
         <Pressable
           accessibilityLabel="Đóng"
           className="absolute inset-0 bg-bg/70"

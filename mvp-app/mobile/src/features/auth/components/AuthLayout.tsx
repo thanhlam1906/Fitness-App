@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react"
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from "react-native"
+import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, Text, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import Svg, { Path } from "react-native-svg"
 import { Eye, EyeOff } from "lucide-react-native"
@@ -9,6 +9,7 @@ import type { SocialProvider } from "@/features/auth/types"
 import { cn } from "@/lib/cn"
 import { FadedImage } from "~/components/FadedImage"
 import { Logo } from "~/components/Logo"
+import { ScreenScroll } from "~/components/Screen"
 import { Input, type InputProps } from "~/components/ui/Input"
 import { Label } from "~/components/ui/Label"
 import { authApi } from "~/features/auth/api/authApi"
@@ -33,7 +34,7 @@ export function AuthLayout({
   return (
     <KeyboardAvoidingView behavior="padding" className="flex-1 bg-bg">
       <FadedImage path="/auth/bg.jpg" height={620} top={0.25} mid={0.7} midAt={0.55} />
-      <ScrollView
+      <ScreenScroll
         contentContainerClassName="px-4 pb-10"
         contentContainerStyle={{ paddingTop: insets.top + 24 }}
         keyboardShouldPersistTaps="handled"
@@ -44,7 +45,7 @@ export function AuthLayout({
         </Text>
         {subtitle && <Text className="mt-1.5 px-1 text-sm text-text-muted">{subtitle}</Text>}
         <View className="mt-5 rounded-lg border border-glass-border bg-glass p-4">{children}</View>
-      </ScrollView>
+      </ScreenScroll>
     </KeyboardAvoidingView>
   )
 }

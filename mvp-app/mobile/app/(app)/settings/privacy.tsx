@@ -13,8 +13,8 @@ export default function PrivacyScreen() {
     <SettingsSubLayout title="Dữ liệu & quyền riêng tư">
       <View className="mt-4 gap-2.5">
         <Card Icon={Camera} title="Chấm form">
-          Video chỉ gửi đi khi bạn <Text className="font-semibold text-text">tích đồng ý</Text> ở thẻ chấm form trong
-          Trợ lý. Máy phân tích, không ai xem video.
+          Video chỉ gửi đi khi bạn <Text className="font-semibold text-text">bấm gửi</Text> ở màn Trợ lý. Máy phân tích,
+          không ai xem video.
         </Card>
         <Card Icon={Trash2} title="Video bạn gửi">
           Video bị <Text className="font-semibold text-text">xoá ngay sau khi chấm</Text>, kể cả khi chấm lỗi. Không ai

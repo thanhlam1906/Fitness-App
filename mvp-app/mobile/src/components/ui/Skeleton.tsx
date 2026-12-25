@@ -1,15 +1,9 @@
-import { useEffect, useState } from "react"
-import { StyleSheet, View } from "react-native"
-import Animated, {
-  Easing,
-  useAnimatedStyle,
-  useReducedMotion,
-  useSharedValue,
-  withRepeat,
-  withTiming,
-} from "react-native-reanimated"
+import { useState } from "react"
+import { Animated, StyleSheet, View } from "react-native"
+import { useReducedMotion } from "react-native-reanimated"
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg"
 import { cn } from "@/lib/cn"
+import { useLoop } from "~/lib/useLoop"
 import { colors } from "~/theme"
 
 /**
@@ -19,15 +13,9 @@ import { colors } from "~/theme"
  */
 export function Skeleton({ className }: { className?: string }) {
   const [width, setWidth] = useState(0)
-  const x = useSharedValue(0)
+  const x = useLoop(1500)
   const reduced = useReducedMotion()
-
-  useEffect(() => {
-    if (reduced || width === 0) return
-    x.value = withRepeat(withTiming(1, { duration: 1500, easing: Easing.linear }), -1)
-  }, [reduced, width, x])
-
-  const shine = useAnimatedStyle(() => ({ transform: [{ translateX: (x.value * 2 - 1) * width }] }))
+  const shine = { transform: [{ translateX: x.interpolate({ inputRange: [0, 1], outputRange: [-width, width] }) }] }
 
   return (
     <View
