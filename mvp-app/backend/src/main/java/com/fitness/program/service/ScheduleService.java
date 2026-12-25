@@ -110,6 +110,9 @@ public class ScheduleService {
 		if (exercises.findById(request.exerciseId()).filter(Exercise::isActive).isEmpty()) {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Bài thay thế không tồn tại");
 		}
+		if (hasExercise(workout.getId(), request.exerciseId())) {
+			throw new ResponseStatusException(HttpStatus.CONFLICT, "Bài này đã có trong buổi, chọn bài khác");
+		}
 
 		UUID painfulExerciseId = target.getExerciseId();
 		boolean painRepeated = painSubstituteSuggested(program.getId(), painfulExerciseId, workout.getScheduledOn());
@@ -120,6 +123,8 @@ public class ScheduleService {
 			// chỉ đổi đúng buổi đó như trước.
 			scheduledWorkouts.findByProgramIdOrderByScheduledOn(program.getId()).stream()
 					.filter(w -> w.getScheduledOn().isAfter(workout.getScheduledOn()) && "PLANNED".equals(w.getStatus()))
+					// Buổi đã có sẵn bài thay thì để nguyên, người tập tự chọn bài khác khi tới buổi đó.
+					.filter(w -> !hasExercise(w.getId(), request.exerciseId()))
 					.flatMap(w -> scheduledExercises.findByScheduledWorkoutId(w.getId()).stream())
 					.filter(se -> se.getExerciseId().equals(painfulExerciseId))
 					.forEach(se -> {
@@ -147,6 +152,9 @@ public class ScheduleService {
 		requireEditable(userId, workout);
 		if (exercises.findById(request.exerciseId()).filter(Exercise::isActive).isEmpty()) {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Bài tập không tồn tại");
+		}
+		if (hasExercise(scheduledWorkoutId, request.exerciseId())) {
+			throw new ResponseStatusException(HttpStatus.CONFLICT, "Bài này đã có trong buổi, chọn bài khác");
 		}
 
 		// order_index unique theo buổi; max+1 vẫn đúng kể cả sau khi xoá bài ở giữa.
@@ -193,6 +201,12 @@ public class ScheduleService {
 		if (!"PLANNED".equals(workout.getStatus())) {
 			throw new ResponseStatusException(HttpStatus.CONFLICT, "Buổi này đã tập xong, không sửa được nữa");
 		}
+	}
+
+	/** set_logs khoá theo (buổi, bài, số set): hai dòng cùng một bài trong một buổi thì set của dòng này đè lên dòng kia. */
+	private boolean hasExercise(UUID scheduledWorkoutId, UUID exerciseId) {
+		return scheduledExercises.findByScheduledWorkoutId(scheduledWorkoutId).stream()
+				.anyMatch(se -> se.getExerciseId().equals(exerciseId));
 	}
 
 	private Program activeProgramOrThrow(UUID userId) {

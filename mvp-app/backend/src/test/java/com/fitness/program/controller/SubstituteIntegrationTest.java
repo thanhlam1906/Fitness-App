@@ -112,7 +112,7 @@ class SubstituteIntegrationTest extends PostgresIntegrationTest {
 
 		ScheduledExerciseResponse squat = getSchedule(user.headers()).workouts().get(0).exercises().stream()
 				.filter(e -> e.exerciseSlug().equals("barbell-back-squat")).findFirst().orElseThrow();
-		UUID replacement = exercises.findBySlug("romanian-deadlift").orElseThrow().getId();
+		UUID replacement = exercises.findBySlug("goblet-squat").orElseThrow().getId();
 		rest.exchange("/api/v1/schedule/exercises/" + squat.id() + "/substitute", HttpMethod.POST,
 				new HttpEntity<>(new SubstituteRequest(replacement), user.headers()), ScheduledExerciseResponse.class);
 
@@ -121,6 +121,49 @@ class SubstituteIntegrationTest extends PostgresIntegrationTest {
 				assertThat(w.exercises()).noneMatch(e -> e.exerciseSlug().equals("barbell-back-squat")));
 		assertThat(after.workouts().get(1).exercises())
 				.anyMatch(e -> e.exerciseId().equals(replacement) && "Barbell Back Squat".equals(e.substitutedFromName()));
+	}
+
+	/** Buổi sau đã có sẵn bài thay thì giữ nguyên buổi đó: đổi nữa là buổi đó có hai dòng cùng một bài. */
+	@Test
+	void substitute_sauKhiDauLapLai_giuNguyenBuoiDaCoBaiThay() {
+		var user = newAuthedUser(Role.USER);
+		saveProfile(user.userId(), "BARBELL_RACK", "DUMBBELL", "BENCH");
+		UUID templateId = templates.findBySlug("full-body-3x").orElseThrow().getId();
+		LocalDate start = LocalDate.now();
+		UUID programId = programService.createProgram(user.userId(), templateId, Map.of(), Set.of(), start);
+		UUID squatId = exercises.findBySlug("barbell-back-squat").orElseThrow().getId();
+		loadDecisions.save(new LoadDecision(user.userId(), programId, squatId, start.minusDays(1), "SUBSTITUTE",
+				null, "PAIN_REPEATED", "{}", "Báo đau lặp lại tuần thứ hai → đề xuất bài thay thế"));
+		// Buổi đầu không có romanian-deadlift, buổi kế có sẵn.
+		UUID replacement = exercises.findBySlug("romanian-deadlift").orElseThrow().getId();
+		ScheduledExerciseResponse squat = getSchedule(user.headers()).workouts().get(0).exercises().stream()
+				.filter(e -> e.exerciseId().equals(squatId)).findFirst().orElseThrow();
+
+		rest.exchange("/api/v1/schedule/exercises/" + squat.id() + "/substitute", HttpMethod.POST,
+				new HttpEntity<>(new SubstituteRequest(replacement), user.headers()), ScheduledExerciseResponse.class);
+
+		ScheduleResponse after = getSchedule(user.headers());
+		assertThat(after.workouts()).allSatisfy(w ->
+				assertThat(w.exercises()).extracting(ScheduledExerciseResponse::exerciseId).doesNotHaveDuplicates());
+		assertThat(after.workouts().get(1).exercises()).anyMatch(e -> e.exerciseId().equals(squatId));
+		assertThat(after.workouts().get(2).exercises()).noneMatch(e -> e.exerciseId().equals(squatId));
+	}
+
+	/** Set ghi theo (buổi, bài, số set): hai dòng cùng một bài trong một buổi thì set của dòng này đè lên dòng kia. */
+	@Test
+	void substitute_baiDaCoTrongBuoi_returns409() {
+		var user = newAuthedUser(Role.USER);
+		saveProfile(user.userId(), "BARBELL_RACK", "DUMBBELL", "BENCH");
+		UUID templateId = templates.findBySlug("full-body-3x").orElseThrow().getId();
+		programService.createProgram(user.userId(), templateId, Map.of(), Set.of(), LocalDate.now());
+		List<ScheduledExerciseResponse> before = getSchedule(user.headers()).workouts().get(0).exercises();
+
+		var resp = rest.exchange("/api/v1/schedule/exercises/" + before.get(0).id() + "/substitute", HttpMethod.POST,
+				new HttpEntity<>(new SubstituteRequest(before.get(1).exerciseId()), user.headers()), String.class);
+
+		assertThat(resp.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+		assertThat(resp.getBody()).contains("Bài này đã có trong buổi");
+		assertThat(getSchedule(user.headers()).workouts().get(0).exercises()).isEqualTo(before);
 	}
 
 	@Test

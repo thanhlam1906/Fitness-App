@@ -93,6 +93,36 @@ class EditScheduleIntegrationTest extends PostgresIntegrationTest {
 	}
 
 	@Test
+	void removeEveryExercise_scheduleStillOpens() {
+		var user = newAuthedUser(Role.USER);
+		createTwoWeekProgram(user.userId());
+		ScheduledWorkoutResponse first = getSchedule(user.headers()).workouts().get(0);
+
+		for (ScheduledExerciseResponse e : first.exercises()) {
+			rest.exchange("/api/v1/schedule/exercises/" + e.id(), HttpMethod.DELETE,
+					new HttpEntity<>(user.headers()), Void.class);
+		}
+
+		ScheduleResponse after = getSchedule(user.headers());
+		assertThat(after.workouts().get(0).exercises()).isEmpty();
+		assertThat(after.workouts().get(1).exercises()).isNotEmpty();
+	}
+
+	@Test
+	void add_baiDaCoTrongBuoi_returns409() {
+		var user = newAuthedUser(Role.USER);
+		createTwoWeekProgram(user.userId());
+		ScheduledWorkoutResponse first = getSchedule(user.headers()).workouts().get(0);
+
+		var resp = rest.exchange("/api/v1/schedule/workouts/" + first.id() + "/exercises", HttpMethod.POST,
+				new HttpEntity<>(new AddExerciseRequest(
+						first.exercises().get(0).exerciseId(), 3, 8, 8, null, 60), user.headers()), String.class);
+
+		assertThat(resp.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+		assertThat(getSchedule(user.headers()).workouts().get(0).exercises()).hasSameSizeAs(first.exercises());
+	}
+
+	@Test
 	void add_inactiveExercise_returns400() {
 		var user = newAuthedUser(Role.USER);
 		createTwoWeekProgram(user.userId());
