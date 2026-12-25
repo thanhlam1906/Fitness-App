@@ -502,6 +502,20 @@ class AssistantServiceIntegrationTest extends PostgresIntegrationTest {
 		when(chatModel.call(any(org.springframework.ai.chat.prompt.Prompt.class))).thenReturn(reply(text));
 	}
 
+	/** Câu dài vô lý vừa tốn tiền gọi model vừa làm các mẫu của SafetyGate chạy rất lâu. */
+	@Test
+	void cauHoiQuaDai_400_khongGoiModel() {
+		UUID userId = newAuthedUser(Role.USER).userId();
+		asUser(userId);
+
+		assertThatThrownBy(() -> assistantService.ask(userId, new AskRequest("a".repeat(2001), null)))
+				.isInstanceOfSatisfying(ResponseStatusException.class, e -> {
+					assertThat(e.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+					assertThat(e.getReason()).isEqualTo("Câu hỏi tối đa 2000 ký tự");
+				});
+		verify(chatModel, never()).call(any(org.springframework.ai.chat.prompt.Prompt.class));
+	}
+
 	/** "Ăn thêm X thì sao" (design-thuc-don-v1 §8.3): câu của model giữ khi số khớp tool, kèm thẻ ảnh hưởng. */
 	@Test
 	void hoiAnThemTraSua_giuCauModel_kemThe() {

@@ -38,4 +38,17 @@ public class MealImpactService {
 		return new MealImpactResponse(date, items, before, after.total(), nutrition.target(userId).orElse(null), null,
 				List.copyOf(unknownNames), null);
 	}
+
+	/** Gộp món vừa tra vào thẻ đã có. Tra lại món đã có thì lấy khẩu phần lần sau, không thành hai dòng. */
+	public MealImpactResponse merge(MealImpactResponse shown, MealImpactResponse added) {
+		List<MealImpactResponse.ItemResponse> items = new ArrayList<>(shown.items());
+		for (MealImpactResponse.ItemResponse it : added.items()) {
+			items.removeIf(old -> old.foodId().equals(it.foodId()));
+			items.add(it);
+		}
+		NutrientSum after = NutrientSum.from(shown.before());
+		items.forEach(i -> after.add(i.servings(), i.kcal(), i.proteinG(), i.carbG(), i.fatG()));
+		return new MealImpactResponse(shown.date(), items, shown.before(), after.total(), shown.target(), null,
+				shown.unknownNames(), null);
+	}
 }

@@ -91,6 +91,8 @@ public class AssistantService {
 			+ "Bạn hỏi lại cụ thể hơn được không?";
 
 	static final String UNAVAILABLE_MESSAGE = "Trợ lý đang gián đoạn, bạn thử lại sau ít phút.";
+	/** Câu dài vô lý vừa tốn tiền gọi model vừa làm các mẫu regex của SafetyGate chạy rất lâu, như chữ gõ kèm ảnh. */
+	static final int MAX_QUESTION_CHARS = 2000;
 
 	private static final Logger log = LoggerFactory.getLogger(AssistantService.class);
 
@@ -139,6 +141,9 @@ public class AssistantService {
 
 	/** Chưa có threadId = cuộc trò chuyện mới; web gửi lại threadId cũ để nối tiếp. */
 	public AskResponse ask(UUID userId, AskRequest request) {
+		if (request.question().length() > MAX_QUESTION_CHARS) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Câu hỏi tối đa " + MAX_QUESTION_CHARS + " ký tự");
+		}
 		// Trước khi lưu câu hỏi: câu bị chặn vì hỏi quá nhanh không vào lịch sử trò chuyện.
 		rateLimits.check("assistant", userId.toString());
 		UUID threadId = request.threadId() != null ? request.threadId() : UUID.randomUUID();

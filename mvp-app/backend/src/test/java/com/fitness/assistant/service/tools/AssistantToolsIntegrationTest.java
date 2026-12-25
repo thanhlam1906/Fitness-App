@@ -110,6 +110,23 @@ class AssistantToolsIntegrationTest extends PostgresIntegrationTest {
 		assertThat(r.nextWorkout().date()).isEqualTo(today.plusDays(1));
 		assertThat(r.workouts()).flatExtracting(AssistantTools.ScheduleDay::exercises)
 				.extracting(AssistantTools.ExerciseTarget::loadKg).doesNotContain(new BigDecimal("999.00"));
+		// Đích rep một số thì đưa cho model đúng một số: đưa hai số bằng nhau thì trợ lý viết "5-5 rep".
+		assertThat(r.nextWorkout().exercises()).extracting(AssistantTools.ExerciseTarget::reps).containsExactly("5");
+	}
+
+	@Test
+	void getSchedule_repsTheoKhoang_ghiLienMotChuoi() {
+		UUID pushUpId = exercises.findBySlug("push-up").orElseThrow().getId();
+		UUID me = newAuthedUser(Role.USER).userId();
+		LocalDate today = LocalDate.now();
+		Program p = programs.save(new Program(me, null, "{}", new Short[0], today));
+		ScheduledWorkout workout = scheduledWorkouts.save(new ScheduledWorkout(p.getId(), today, (short) 1, "Trên"));
+		scheduledExercises.save(new ScheduledExercise(workout.getId(), pushUpId, (short) 1, (short) 3, (short) 8,
+				(short) 15, null, (short) 60));
+
+		asUser(me);
+		assertThat(tools.getSchedule(today.toString(), today.toString(), null).workouts().get(0).exercises())
+				.extracting(AssistantTools.ExerciseTarget::reps).containsExactly("8–15");
 	}
 
 	@Test
@@ -296,6 +313,19 @@ class AssistantToolsIntegrationTest extends PostgresIntegrationTest {
 	}
 
 	@Test
+	void findExerciseGuide_mocGioSuaBaiChiODenApp() {
+		toolCallLog.clear();
+
+		List<ExerciseCardResponse> forModel = tools.findExerciseGuide("Push-up").exercises();
+
+		// Mốc giờ có năm, tháng, giờ, phút: lọt vào căn cứ hay tới tay model thì số bịa trùng nó qua được NumberGuard.
+		assertThat(forModel).extracting(ExerciseCardResponse::imageVersion).containsOnlyNulls();
+		assertThat(toolCallLog.contextText()).doesNotContain(String.valueOf(LocalDate.now().getYear()));
+		// Thẻ cho app vẫn mang mốc này để trình duyệt giữ ảnh.
+		assertThat(toolCallLog.exerciseCards()).extracting(ExerciseCardResponse::imageVersion).doesNotContainNull();
+	}
+
+	@Test
 	void findExerciseGuide_ghiThe() {
 		toolCallLog.clear();
 
@@ -360,6 +390,32 @@ class AssistantToolsIntegrationTest extends PostgresIntegrationTest {
 		assertThat(r.facts()).contains("2 khẩu phần (1 ly) = 1.300 calo, đạm 2 g, tinh bột 200 g, béo 40 g");
 		assertThat(toolCallLog.card().kind()).isEqualTo(CardResponse.MEAL_IMPACT);
 		assertThat(toolCallLog.contextText()).contains("1.300");
+		toolCallLog.clear();
+	}
+
+	/** Hỏi hai món trong một câu thì model gọi tool từng món: thẻ phải còn cả hai, món sau không đè món trước. */
+	@Test
+	void checkFoodImpact_haiMonTrongMotCau_theGiuCaHai() {
+		asUser(newAuthedUser(Role.USER).userId());
+		String ma = UUID.randomUUID().toString();
+		Food pho = foods.save(new Food("Phở thử " + ma, "1 tô", new BigDecimal("450"), new BigDecimal("27"),
+				new BigDecimal("54"), new BigDecimal("13"), "https://nguon.test"));
+		Food tea = foods.save(new Food("Trà sữa thử " + ma, "1 ly", new BigDecimal("650"), BigDecimal.ONE,
+				new BigDecimal("100"), new BigDecimal("20"), "https://nguon.test"));
+		toolCallLog.clear();
+
+		tools.checkFoodImpact(pho.getNameVi(), null);
+		tools.checkFoodImpact(tea.getNameVi(), null);
+		// Model hay gọi lại đúng món vừa tra: không thành hai dòng, lấy khẩu phần của lần sau.
+		AssistantTools.FoodImpactResult last = tools.checkFoodImpact(tea.getNameVi(), 2.0);
+
+		assertThat(toolCallLog.card().mealImpact().items()).extracting(i -> i.foodId() + " " + i.servings().intValue())
+				.containsExactly(pho.getId() + " 1", tea.getId() + " 2");
+		assertThat(toolCallLog.card().mealImpact().after().kcal()).isEqualTo(1750);
+		// "Ăn phở hay trà sữa" cần tổng của riêng món đang tra, "ăn phở với trà sữa" cần tổng cả hai: model có đủ hai số.
+		assertThat(last.facts()).contains("sau khi ăn: 1.300 calo")
+				.contains("Nếu ăn cả " + pho.getNameVi() + " và " + tea.getNameVi() + ": cả ngày dự kiến 1.750 calo.");
+		assertThat(toolCallLog.contextText()).contains("kcal=1300").contains("kcal=1750");
 		toolCallLog.clear();
 	}
 

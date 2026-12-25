@@ -36,6 +36,18 @@ public final class MealImpactText {
 		return "Nếu ăn thêm " + names(impact) + ", " + dayTotal(impact) + ".";
 	}
 
+	/** Tổng khi ăn đủ các món đang có trên thẻ, đưa cho model cạnh số của riêng từng món. */
+	public static String together(MealImpactResponse all) {
+		return "Nếu ăn cả " + names(all) + ": " + dayTotal(all)
+				+ (all.target() == null ? "" : ", " + leftOrOver(all) + " calo") + ".";
+	}
+
+	/** "còn 1.522" hay "vượt 150" so với mức nên ăn. Có sẵn số này thì model khỏi tự trừ. */
+	private static String leftOrOver(MealImpactResponse impact) {
+		int diff = impact.target().kcal() - impact.after().kcal();
+		return diff >= 0 ? "còn " + vi(diff) : "vượt " + vi(-diff);
+	}
+
 	/** Số đưa cho model (kết quả tool) và làm căn cứ NumberGuard, đã in kiểu Việt. */
 	public static String facts(MealImpactResponse impact) {
 		StringBuilder s = new StringBuilder();
@@ -55,9 +67,8 @@ public final class MealImpactText {
 		if (impact.target() == null) {
 			s.append("Chưa có mức nên ăn vì hồ sơ thiếu số đo.");
 		} else {
-			int diff = impact.target().kcal() - a.kcal();
-			s.append("Mức nên ăn: ").append(vi(impact.target().kcal())).append(" calo; ")
-					.append(diff >= 0 ? "còn " + vi(diff) : "vượt " + vi(-diff)).append(" calo.");
+			s.append("Mức nên ăn: ").append(vi(impact.target().kcal())).append(" calo; ").append(leftOrOver(impact))
+					.append(" calo.");
 		}
 		return s.toString();
 	}

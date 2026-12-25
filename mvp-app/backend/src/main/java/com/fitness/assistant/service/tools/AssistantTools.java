@@ -100,7 +100,8 @@ public class AssistantTools {
 	public record ScheduleDay(LocalDate date, String dayVi, String label, String status, List<ExerciseTarget> exercises) {
 	}
 
-	public record ExerciseTarget(String exerciseName, int sets, int repsMin, int repsMax, BigDecimal loadKg) {
+	/** reps ghi sẵn "5" hoặc "8–12": đưa hai số rời nhau thì đích một số thành "5-5 rep" trong câu trả lời. */
+	public record ExerciseTarget(String exerciseName, int sets, String reps, BigDecimal loadKg) {
 	}
 
 	/**
@@ -238,8 +239,10 @@ public class AssistantTools {
 
 	private ExerciseTarget toTarget(ScheduledExercise se, Map<UUID, Exercise> exerciseById) {
 		Exercise exercise = exerciseById.get(se.getExerciseId());
-		return new ExerciseTarget(exercise == null ? "?" : exercise.getNameEn(), se.getTargetSets(), se.getTargetReps(), se.getTargetRepsMax(),
-				se.getTargetLoadKg());
+		int min = se.getTargetReps();
+		int max = se.getTargetRepsMax();
+		return new ExerciseTarget(exercise == null ? "?" : exercise.getNameEn(), se.getTargetSets(),
+				max > min ? min + "–" + max : String.valueOf(min), se.getTargetLoadKg());
 	}
 
 	// ── B1: "Tại sao tuần này giảm tải?" ────────────────────────────────────
@@ -366,12 +369,13 @@ public class AssistantTools {
 		List<ExerciseCardResponse> cards = (exact.isEmpty() ? found : exact).stream()
 				.map(ExerciseCardResponse::from)
 				.toList();
+		List<ExerciseCardResponse> forModel = cards.stream().map(ExerciseCardResponse::forModel).toList();
 		// Ghi danh sách thẻ chứ không ghi cả ExerciseLookupResult: instruction có "1–2", ghi vào thì
 		// NumberGuard coi 1 và 2 là số có căn cứ.
-		toolCallLog.record("findExerciseGuide", cards);
+		toolCallLog.record("findExerciseGuide", forModel);
 		// Thẻ hiện trên app do code thu ở đây, không do model viết lại: model chỉ nói 1-2 câu.
 		toolCallLog.recordExerciseCards(cards);
-		return new ExerciseLookupResult(cards.isEmpty() ? INSTRUCTION_EMPTY : INSTRUCTION_FOUND, cards);
+		return new ExerciseLookupResult(cards.isEmpty() ? INSTRUCTION_EMPTY : INSTRUCTION_FOUND, forModel);
 	}
 
 	// ── Chấm form trong trợ lý (design-cham-form-chat-v1 §5.1, §5.4) ──
@@ -449,7 +453,9 @@ public class AssistantTools {
 
 	static final String INSTRUCTION_FOOD = "App đã hiện thẻ \"Nếu ăn thêm\" với đủ số dưới câu trả lời. Trả lời 1-2 câu "
 			+ "văn bản thuần: món đó (theo khẩu phần) bao nhiêu calo, rồi cả ngày sau khi ăn là bao nhiêu calo so với mức "
-			+ "nên ăn. CHỈ dùng số có trong facts, viết y như facts. Không khuyên bớt món, không đổi thực đơn.";
+			+ "nên ăn. Hỏi ăn nhiều món cùng lúc thì nói tổng ở câu \"Nếu ăn cả\"; hỏi chọn món này hay món kia thì nói "
+			+ "tổng của riêng từng món. CHỈ dùng số có trong facts, viết y như facts. Không khuyên bớt món, không đổi "
+			+ "thực đơn.";
 	static final String INSTRUCTION_FOOD_EMPTY = "Danh sách món của app không có món này. Trả lời ngắn là món này chưa "
 			+ "có trong danh sách, mời chọn món gần giống ở tab Thực đơn. KHÔNG đoán calo hay bất kỳ số nào.";
 
@@ -470,10 +476,16 @@ public class AssistantTools {
 		}
 		MealImpactResponse impact = impacts.impact(currentUser.id(), LocalDate.now(), List.of(food.get()),
 				List.of(servingsOf(servings)), List.of());
-		String facts = MealImpactText.facts(impact);
+		// Hỏi hai món trong một câu thì model gọi tool từng món: món sau từng đè mất món trước trên thẻ.
+		CardResponse shown = toolCallLog.card();
+		MealImpactResponse all = shown != null && shown.mealImpact() != null
+				? impacts.merge(shown.mealImpact(), impact) : impact;
+		// "Ăn A hay B" cần tổng của riêng từng món, "ăn A với B" cần tổng cả hai: đưa đủ hai số, ghi rõ của món nào.
+		String facts = MealImpactText.facts(impact)
+				+ (all.items().size() > 1 ? " " + MealImpactText.together(all) : "");
 		// Ghi cả facts (số kiểu Việt) lẫn khối số gốc làm căn cứ NumberGuard.
-		toolCallLog.record("checkFoodImpact", facts + " " + impact);
-		toolCallLog.recordCard(CardResponse.mealImpact(impact));
+		toolCallLog.record("checkFoodImpact", facts + " " + impact + " " + all);
+		toolCallLog.recordCard(CardResponse.mealImpact(all));
 		return new FoodImpactResult(INSTRUCTION_FOOD, facts, impact);
 	}
 
