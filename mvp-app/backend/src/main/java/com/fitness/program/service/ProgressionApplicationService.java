@@ -169,7 +169,10 @@ public class ProgressionApplicationService {
 		}
 		BigDecimal newLoad = thisWeekExercise.getTargetLoadKg().add(BigDecimal.valueOf(result.deltaKg()));
 		for (ScheduledExercise se : scheduledExercises.findAfter(programId, exerciseId, sessionDate)) {
-			se.updateTargetLoad(newLoad);
+			// Tập bù một buổi cũ thì các buổi sau có thể đã ở mức khác: tăng không được kéo tụt xuống, giảm không được kéo lên.
+			BigDecimal current = se.getTargetLoadKg();
+			se.updateTargetLoad(current == null ? newLoad
+					: result.direction() == Direction.UP ? newLoad.max(current) : newLoad.min(current));
 			scheduledExercises.save(se);
 		}
 	}

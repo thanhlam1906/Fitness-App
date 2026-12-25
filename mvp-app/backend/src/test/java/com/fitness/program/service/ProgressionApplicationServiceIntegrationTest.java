@@ -144,6 +144,41 @@ class ProgressionApplicationServiceIntegrationTest extends PostgresIntegrationTe
 		assertThat(next.targetLoadKg()).isEqualByComparingTo(new BigDecimal("70.00"));
 	}
 
+	@Test
+	void tapBuBuoiCu_duRepKhongKeoTutTaCacBuoiSau_nhungBaoDauThiVanGiam() {
+		var user = newAuthedUser(Role.USER);
+		ProgramTemplate template = templateRepository.findBySlug("full-body-3x").orElseThrow();
+		programService.createProgram(user.userId(), template.getId(), Map.of("barbell-back-squat", 60.0),
+				Set.of(DayOfWeek.SATURDAY, DayOfWeek.SUNDAY), A_MONDAY);
+		// Bỏ hai buổi đầu, tập buổi 3 và 4 đủ rep: 60, 62,5 rồi 65 từ buổi 5.
+		finishAllReps(user.headers(), 2, List.of());
+		finishAllReps(user.headers(), 3, List.of());
+		assertThat(squatLoad(user.headers(), 4)).isEqualByComparingTo("65");
+
+		// Tập bù buổi 1 ở 60 kg: mức sau khi tăng là 62,5, thấp hơn mức đang tập.
+		finishAllReps(user.headers(), 0, List.of());
+		assertThat(squatLoad(user.headers(), 4)).isEqualByComparingTo("65");
+
+		finishAllReps(user.headers(), 1, List.of(new FinishSessionRequest.PainReportRequest("KNEE_L", (short) 3, null)));
+		assertThat(squatLoad(user.headers(), 4)).isLessThan(new BigDecimal("60"));
+	}
+
+	private void finishAllReps(HttpHeaders headers, int index, List<FinishSessionRequest.PainReportRequest> pain) {
+		ScheduledWorkoutResponse workout = getSchedule(headers).workouts().get(index);
+		ScheduledExerciseResponse squat = findSquat(workout);
+		UUID sessionId = rest.exchange("/api/v1/sessions", HttpMethod.POST,
+				new HttpEntity<>(new StartSessionRequest(workout.id()), headers), SessionResponse.class).getBody().id();
+		for (int set = 1; set <= squat.targetSets(); set++) {
+			logSet(headers, sessionId, squat, set, squat.targetReps());
+		}
+		rest.exchange("/api/v1/sessions/" + sessionId + "/finish", HttpMethod.POST,
+				new HttpEntity<>(new FinishSessionRequest(pain, null), headers), SessionResponse.class);
+	}
+
+	private BigDecimal squatLoad(HttpHeaders headers, int index) {
+		return findSquat(getSchedule(headers).workouts().get(index)).targetLoadKg();
+	}
+
 	private ScheduleResponse getSchedule(HttpHeaders headers) {
 		return rest.exchange("/api/v1/schedule", HttpMethod.GET, new HttpEntity<>(headers), ScheduleResponse.class)
 				.getBody();
