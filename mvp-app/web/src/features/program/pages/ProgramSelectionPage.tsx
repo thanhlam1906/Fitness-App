@@ -17,7 +17,16 @@ import { loadableExercises, useCandidates, type TemplateCandidate } from "@/feat
 import { useOpenFirstWorkout } from "@/features/schedule/api/useSchedule"
 import { useCreateProgram } from "@/features/program/api/useCreateProgram"
 
-const ORDINALS = ["Đề xuất chính", "Phương án hai", "Phương án ba", "Phương án bốn"]
+const ORDINALS = [
+  "Đề xuất chính",
+  "Phương án hai",
+  "Phương án ba",
+  "Phương án bốn",
+  "Phương án năm",
+  "Phương án sáu",
+  "Phương án bảy",
+  "Phương án tám",
+]
 const ALL_DAYS = WEEKDAYS.map((d) => d.value)
 
 /**

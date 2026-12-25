@@ -133,7 +133,7 @@ export type AdminUserRow = {
 /** Một trang kết quả; `page` đếm từ 0. */
 export type AdminPage<T> = { items: T[]; total: number; page: number; size: number }
 
-/** Bốn ô chỉ đếm người tập; `statusCounts` đếm mọi tài khoản (số trên tab). */
+/** Bốn ô chỉ đếm người tập; `statusCounts` đếm mọi tài khoản (số trên tab); hai số bài chỉ đếm bài đang bật. */
 export type AdminOverview = {
   traineeCount: number
   newTraineesLast7Days: number
@@ -142,6 +142,8 @@ export type AdminOverview = {
   traineeSessionsLast7Days: number
   statusCounts: Record<"ALL" | UserStatus, number>
   wrongFeedbackCount: number
+  exerciseCount: number
+  analyzableExerciseCount: number
 }
 
 export type AdminUserDetail = {

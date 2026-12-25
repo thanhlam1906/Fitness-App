@@ -1,5 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { api } from "@/api/client"
+import { useScheduleEdit } from "@/features/schedule/api/useEditSchedule"
+import { scheduleQuery } from "@/features/schedule/api/useSchedule"
+import type { ScheduledExerciseView } from "@/features/schedule/types"
 import type { FinishSessionInput, SessionResponse, SetLogInput, SetLogResponse } from "@/features/workout/types"
 
 const sessionKey = (scheduledWorkoutId: string) => ["session", scheduledWorkoutId] as const
@@ -28,6 +31,11 @@ export function useWorkoutSession(scheduledWorkoutId: string) {
       return session
     },
     staleTime: Infinity, // cache đã được ghi lại sau mỗi log set, không cần refetch nền
+    // Bấm "Tiếp tục": màn Lịch đã đọc buổi đang dở này, vẽ luôn từ đó trong lúc chờ POST.
+    placeholderData: () => {
+      const seen = queryClient.getQueryData<SessionResponse | null>(["session-of-day", scheduledWorkoutId])
+      return seen?.status === "IN_PROGRESS" ? seen : undefined
+    },
   })
 }
 
@@ -35,10 +43,17 @@ export function useLogSet(scheduledWorkoutId: string, sessionId: string | undefi
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (input: SetLogInput) => api.post<SetLogResponse>(`/sessions/${sessionId}/sets`, input),
-    onSuccess: (saved) => {
+    onSuccess: async (saved) => {
+      const queryKey = sessionKey(scheduledWorkoutId)
+      // Màn đang vẽ tạm từ Lịch, buổi thật chưa về: bản đang trên đường có thể chưa có set này. Bỏ nó, lấy lại.
+      // Phải huỷ trước: chưa có dữ liệu thì refetch chỉ bám vào lời gọi cũ.
+      if (!queryClient.getQueryData(queryKey)) {
+        await queryClient.cancelQueries({ queryKey })
+        return queryClient.refetchQueries({ queryKey })
+      }
       // Ghi thẳng vào cache thay vì invalidate: log set là thao tác liên tục
       // giữa buổi, refetch cả session mỗi lần là thừa.
-      queryClient.setQueryData<SessionResponse>(sessionKey(scheduledWorkoutId), (prev) =>
+      queryClient.setQueryData<SessionResponse>(queryKey, (prev) =>
         prev == null
           ? prev
           : {
@@ -60,13 +75,25 @@ export function useFinishSession(sessionId: string | undefined) {
   return useMutation({
     mutationFn: (input: FinishSessionInput) =>
       api.post<SessionResponse>(`/sessions/${sessionId}/finish`, input),
-    onSuccess: () => {
+    onSuccess: (saved) => {
+      const id = saved.scheduledWorkoutId
+      // Về Lịch là thấy "đã tập" ngay từ phản hồi này. Vẫn tải lại lịch ở nền: các buổi sau có thể vừa đổi tạ.
+      queryClient.setQueryData(["session-of-day", id], saved)
+      queryClient.setQueryData(
+        scheduleQuery.queryKey,
+        (s) =>
+          s && {
+            ...s,
+            workouts: s.workouts.map((w) => (w.id === id ? { ...w, status: "DONE" as const, inProgress: false } : w)),
+          },
+      )
       queryClient.invalidateQueries({ queryKey: ["schedule"] })
-      // Thẻ ngày ở màn Lịch đọc buổi qua ["session-of-day", id]; không làm mới thì vừa kết
-      // buổi xong vẫn thấy bản cũ (chưa tập / đang dở) một nhịp.
       queryClient.invalidateQueries({ queryKey: ["session-of-day"] })
       // Tiến bộ ở màn Cài đặt tính từ các buổi đã xong.
       queryClient.invalidateQueries({ queryKey: ["progress"] })
+      // Buổi đang giữ trong máy là bản lúc còn tập dở. Mở lại (nút Back) thì hỏi máy chủ để thấy "đã tập xong"; chưa
+      // hỏi ngay vì màn kết buổi vẫn đang mở, gọi lúc này là tự nhận lỗi 409.
+      queryClient.invalidateQueries({ queryKey: ["session"], refetchType: "none" })
     },
   })
 }
@@ -82,11 +109,11 @@ export function useSubstitutes(exerciseId: string | null) {
   })
 }
 
+/** Bài đau hai buổi liền thì server đổi cả các buổi sau; các buổi đó theo lịch tải lại ở nền. */
 export function useSubstitute() {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: ({ scheduledExerciseId, exerciseId }: { scheduledExerciseId: string; exerciseId: string }) =>
-      api.post(`/schedule/exercises/${scheduledExerciseId}/substitute`, { exerciseId }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["schedule"] }),
-  })
+  return useScheduleEdit(
+    ({ scheduledExerciseId, exerciseId }: { scheduledExerciseId: string; exerciseId: string }) =>
+      api.post<ScheduledExerciseView>(`/schedule/exercises/${scheduledExerciseId}/substitute`, { exerciseId }),
+    (exercises, _workout, _v, swapped) => exercises.map((e) => (e.id === swapped.id ? swapped : e)),
+  )
 }

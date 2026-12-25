@@ -68,6 +68,20 @@ describe("ExerciseListPanel: bài chưa duyệt và đã xoá", () => {
     expect(screen.queryByText("Squat")).not.toBeInTheDocument()
   })
 
+  it("thư viện dài chỉ vẽ 100 dòng đầu, cuộn gần hết thì vẽ tiếp, tìm vẫn thấy bài chưa vẽ", async () => {
+    api.get.mockResolvedValue(Array.from({ length: 250 }, (_, i) => exercise(`Bài ${i}`, "ACTIVE")))
+    renderPanel()
+    await screen.findByText("Bài 0")
+    expect(screen.getAllByText(/^Bài \d+$/)).toHaveLength(100)
+
+    // jsdom không dàn trang nên mọi chiều cao là 0: cuộn là coi như đã tới cuối.
+    fireEvent.scroll(screen.getByText("Bài 0").closest("a")!.parentElement!)
+    expect(screen.getAllByText(/^Bài \d+$/)).toHaveLength(200)
+
+    fireEvent.change(screen.getByPlaceholderText("Tìm bài"), { target: { value: "bai 249" } })
+    expect(screen.getByText("Bài 249")).toBeInTheDocument()
+  })
+
   it("lọc Chưa duyệt chỉ còn bài chưa duyệt; lọc Đã xoá chỉ còn bài đã xoá", async () => {
     renderPanel()
     await screen.findByText("Calf Raise")

@@ -42,23 +42,28 @@ export function WorkoutEditSheet({
   const add = useAddScheduledExercise()
   const remove = useRemoveScheduledExercise()
 
-  // Gọi lần lượt để bài thêm vào giữ đúng thứ tự. Mỗi bước xong thì ghi vào nháp, để lỗi
-  // giữa chừng rồi bấm Lưu lại không xoá lại bài đã xoá hay thêm trùng bài đã thêm.
+  // Xoá và sửa mỗi lời gọi một dòng riêng nên gửi cùng lúc; thêm bài thì lần lượt để giữ đúng thứ tự. Mỗi bước xong
+  // thì ghi vào nháp, để lỗi giữa chừng rồi bấm Lưu lại không xoá lại bài đã xoá hay thêm trùng bài đã thêm.
   const save: SaveFn = async (changes, setRows) => {
-    for (const id of changes.removes) {
-      await remove.mutateAsync(id)
-      setRows((prev) => prev.filter((r) => r.id !== id))
-    }
-    for (const r of changes.updates) {
-      await update.mutateAsync({
-        id: r.id!,
-        targetSets: r.sets,
-        targetReps: r.reps,
-        targetRepsMax: r.repsMax,
-        targetLoadKg: r.loadKg,
-        restSeconds: r.restSeconds,
-      })
-    }
+    const sent = await Promise.allSettled([
+      ...changes.removes.map(async (id) => {
+        await remove.mutateAsync(id)
+        setRows((prev) => prev.filter((r) => r.id !== id))
+      }),
+      ...changes.updates.map((r) =>
+        update.mutateAsync({
+          id: r.id!,
+          targetSets: r.sets,
+          targetReps: r.reps,
+          targetRepsMax: r.repsMax,
+          targetLoadKg: r.loadKg,
+          restSeconds: r.restSeconds,
+        }),
+      ),
+    ])
+    // Chờ mọi lời gọi trả lời rồi mới báo lỗi: báo sớm thì người tập bấm Lưu lại khi vẫn còn lời gọi đang chạy.
+    const failed = sent.find((s) => s.status === "rejected")
+    if (failed) throw failed.reason
     for (const r of changes.adds) {
       const created = await add.mutateAsync({
         workoutId: workout.id,
@@ -69,7 +74,7 @@ export function WorkoutEditSheet({
         targetLoadKg: r.loadKg,
         restSeconds: null,
       })
-      setRows((prev) => prev.map((x) => (x.key === r.key ? { ...x, id: (created as { id: string }).id } : x)))
+      setRows((prev) => prev.map((x) => (x.key === r.key ? { ...x, id: created.id } : x)))
     }
   }
 

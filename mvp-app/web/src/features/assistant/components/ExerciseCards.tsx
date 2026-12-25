@@ -45,7 +45,7 @@ function ExerciseRows({ cards }: { cards: ExerciseCard[] }) {
               onClick={() => setOpenSlug(open ? null : c.slug)}
               className={cn("flex w-full items-center gap-2.5 rounded-[var(--radius-lg)] py-2 pr-3 pl-2 text-left", FOCUS)}
             >
-              <ExerciseImage slug={c.slug} alt="" variant="thumb" inCard />
+              <ExerciseImage slug={c.slug} version={c.imageVersion} alt="" variant="thumb" inCard />
               <span className="min-w-0 flex-1">
                 <b className="block truncate text-sm font-bold">{c.nameEn}</b>
                 <small className="block truncate text-xs text-[var(--color-text-muted)]">{summary(c)}</small>
@@ -74,6 +74,7 @@ function ExerciseRows({ cards }: { cards: ExerciseCard[] }) {
 function bodyProps(c: ExerciseCard) {
   return {
     slug: c.slug,
+    imageVersion: c.imageVersion,
     muscleGroups: c.muscleGroups,
     equipment: c.equipment,
     stepsVi: c.stepsVi,

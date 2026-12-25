@@ -37,7 +37,7 @@ type Editing = { kind: "new"; food: Food; meal: Meal } | { kind: "edit"; entry: 
 
 /**
  * Tab Thực đơn (doc/design-thuc-don-v1.md §7, mockup doc/mockup-thuc-don đã duyệt 12-01). Mỗi ngày một thực đơn, chọn
- * món từ danh sách admin quản lý; mọi tổng do server cộng.
+ * món từ danh sách admin quản lý; tổng do server cộng, web chỉ cộng tạm trong lúc chờ (useMeals.ts).
  */
 export function MealsPage() {
   const [date, setDate] = useState(() => toIso(new Date()))

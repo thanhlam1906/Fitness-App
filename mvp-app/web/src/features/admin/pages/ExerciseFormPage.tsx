@@ -95,7 +95,6 @@ export function ExerciseFormPage() {
           muscleGroups: existing.data.muscleGroups,
           equipment: existing.data.equipment,
           description: existing.data.description ?? "",
-          filmingGuide: existing.data.filmingGuide ?? "",
           guide: guideToForm(existing.data.filmingGuide),
           stepsText: toLines(existing.data.stepsVi),
           mistakesText: toLines(existing.data.mistakesVi),

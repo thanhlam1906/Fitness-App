@@ -3,7 +3,7 @@ import { TriangleAlert } from "lucide-react"
 import { Notice } from "@/components/StatusViews"
 import { cn } from "@/lib/cn"
 import type { ProgramTemplateInput } from "@/features/admin/types"
-import type { Exercise } from "@/features/exercise/types"
+import type { ExerciseRow } from "@/features/exercise/types"
 import { newExercise } from "@/features/admin/utils/templateForm"
 import { ExerciseCombobox } from "@/features/admin/components/ExerciseCombobox"
 
@@ -16,7 +16,7 @@ const NUM = cn(FIELD, "num w-full text-right font-bold")
  * Buổi luân phiên theo thứ tự; mỗi buổi là danh sách bài. Lỗi hiện ngay dưới dòng (mode onChange).
  * catalog là MỌI bài (kể cả đã tắt): bài đã tắt vẫn hiện ở dòng đang dùng nó, chỉ không có trong danh sách chọn mới.
  */
-export function TemplateDaysEditor({ catalog }: { catalog: Exercise[] }) {
+export function TemplateDaysEditor({ catalog }: { catalog: ExerciseRow[] }) {
   const { control, getValues } = useFormContext<ProgramTemplateInput>()
   const days = useFieldArray({ control, name: "days" })
 
@@ -57,7 +57,7 @@ function DayCard({
   onDelete,
 }: {
   index: number
-  catalog: Exercise[]
+  catalog: ExerciseRow[]
   canDelete: boolean
   onDuplicate: () => void
   onDelete: () => void

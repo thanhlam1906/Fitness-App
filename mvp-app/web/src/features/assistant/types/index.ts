@@ -11,6 +11,7 @@ export type ExerciseCard = {
   equipment: string[]
   stepsVi: string[]
   mistakesVi: string[]
+  imageVersion?: string
 }
 
 /** Một bài trong thẻ "bạn chọn bài muốn chấm": chỉ bài admin đã cài cách chấm. */

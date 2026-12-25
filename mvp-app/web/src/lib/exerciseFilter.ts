@@ -1,3 +1,4 @@
+import { formatNumber } from "@/lib/format"
 import { MUSCLE_OPTIONS } from "@/lib/muscles"
 
 type Searchable = { nameEn: string; nameVi: string | null; muscleGroups: string[] }
@@ -45,7 +46,7 @@ export const PICKER_LIMIT = 50
 /** Câu dưới danh sách khi còn bài không vẽ ra; null khi đã hiện hết. */
 export function moreMatches(total: number): string | null {
   if (total <= PICKER_LIMIT) return null
-  return `Hiện ${PICKER_LIMIT} trong ${total.toLocaleString("vi-VN")} bài. Gõ tên hoặc chọn nhóm cơ để thu hẹp.`
+  return `Hiện ${PICKER_LIMIT} trong ${formatNumber(total)} bài. Gõ tên hoặc chọn nhóm cơ để thu hẹp.`
 }
 
 /** Chip nhóm cơ: chỉ nhóm đang có bài, theo thứ tự MUSCLE_OPTIONS. */

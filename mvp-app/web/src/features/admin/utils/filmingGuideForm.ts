@@ -13,8 +13,10 @@ export type GuideForm = {
 /**
  * Giá trị của form "Thông tin bài": ô hướng dẫn quay được ghép lại thành filmingGuide lúc lưu; cách tập,
  * lỗi hay gặp là ô nhiều dòng (mỗi dòng một mục), tách lại thành danh sách lúc lưu.
+ * Không giữ filmingGuide thô: máy chủ trả chuỗi JSON khác nhau giữa lúc lưu và lúc tải (Postgres viết lại), form thấy
+ * giá trị đổi là tự đặt lại, mất chữ admin vừa gõ tiếp sau khi lưu.
  */
-export type ExerciseFormValues = Omit<ExerciseInput, "stepsVi" | "mistakesVi"> & {
+export type ExerciseFormValues = Omit<ExerciseInput, "filmingGuide" | "stepsVi" | "mistakesVi"> & {
   guide: GuideForm
   stepsText: string
   mistakesText: string

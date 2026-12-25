@@ -11,6 +11,7 @@ import { getCurrentThread, setCurrentThread, subscribe } from "@/features/assist
 import { ASK_KEY, useAssistant, type AskVariables } from "@/features/assistant/api/useAssistant"
 import { useThread } from "@/features/assistant/api/useThreads"
 import { Composer } from "@/features/assistant/components/Composer"
+import { plainText } from "@/features/assistant/utils/plainText"
 import { videoTarget } from "@/features/assistant/utils/videoTarget"
 import { ExerciseCards } from "@/features/assistant/components/ExerciseCards"
 import { ExercisePickCard } from "@/features/assistant/components/ExercisePickCard"
@@ -258,7 +259,7 @@ function MessageRow({
       {result && (
         <FormCheckResultCard review={result} onSendMore={result.id === mergeInto ? onPickVideos : undefined} />
       )}
-      {message.text && <p className={cn("whitespace-pre-wrap", result && "mt-2.5")}>{message.text}</p>}
+      {message.text && <p className={cn("whitespace-pre-wrap", result && "mt-2.5")}>{plainText(message.text)}</p>}
       {card && !result && <CardView card={card} threadId={threadId} messageId={message.id} />}
       {message.sourceTitles.length > 0 && (
         <div className="mt-2 flex flex-wrap gap-1.5">

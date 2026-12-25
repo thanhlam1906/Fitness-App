@@ -36,7 +36,6 @@ import {
   wrongTotal,
 } from "@/features/admin/utils/dashboard"
 import { readInsightsFilter, writeInsightsFilter, type InsightDays } from "@/features/admin/utils/workoutInsights"
-import { useExercises } from "@/features/exercise/api/useExercises"
 import { cn } from "@/lib/cn"
 
 /** Trang Tổng quan của admin, mockup doc/mockup-tong-quan-v2/demo.html, spec doc/design-tong-quan-v2-v1.md. Chỉ đọc. */
@@ -46,7 +45,6 @@ export function DashboardPage() {
   const dashboard = useAdminDashboard(days)
   const overview = useAdminOverview()
   const templates = useTemplates()
-  const exercises = useExercises({ all: true })
   const data = dashboard.data
   // keepPreviousData giữ số của khoảng cũ trong lúc tải khoảng mới: chữ đi kèm số phải theo khoảng của số.
   const shownDays = (data?.days ?? days) as InsightDays
@@ -83,9 +81,9 @@ export function DashboardPage() {
               icon={Dumbbell}
               tone="var(--color-warn)"
               label="Bài tập"
-              value={String(exercises.data?.filter((e) => e.active).length ?? "—")}
+              value={String(overview.data?.exerciseCount ?? "—")}
               unit=""
-              detail={`${exercises.data?.filter((e) => e.active && e.analyzable).length ?? 0} chấm form`}
+              detail={`${overview.data?.analyzableExerciseCount ?? 0} chấm form`}
             />
             <StatTile
               icon={CalendarCheck}

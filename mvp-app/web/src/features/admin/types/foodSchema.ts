@@ -1,4 +1,4 @@
-import { z } from "zod"
+import { z } from "@/lib/zodSetup"
 
 const amount = z.coerce
   .number({ message: "Nhập một số" })

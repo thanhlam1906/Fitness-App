@@ -2,7 +2,7 @@ import { useState } from "react"
 import { Scale } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { IconText, StatusBlock } from "@/components/StatusViews"
-import { formatDate, formatDayMonth, formatKg } from "@/lib/format"
+import { formatDate, formatDayMonth, formatDayMonthShort, formatKg, formatNumber } from "@/lib/format"
 import { weightSeries } from "@/features/profile/utils/charts"
 import { MetricEditor } from "./ProfilePage"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -13,8 +13,6 @@ import { useBodyMetrics, useSaveBodyMetric } from "@/features/profile/api/usePro
 const W = 350
 const H = 130
 const PAD = 14
-const KG = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 1 })
-const DELTA = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 1, signDisplay: "exceptZero" })
 
 /**
  * Cài đặt › Lịch sử cân nặng. Điểm và mức chênh do code tính (charts.ts), vẽ SVG tay — repo
@@ -52,12 +50,13 @@ export function WeightHistoryPage() {
       {latest ? (
         <>
           <div className="mt-4 flex items-baseline gap-2.5">
-            <span className="num text-hero leading-none font-extrabold">{KG.format(latest.weightKg!)}</span>
+            <span className="num text-hero leading-none font-extrabold">{formatNumber(latest.weightKg!, 1)}</span>
             <span className="text-sm text-[var(--color-text-muted)]">kg · {formatDayMonth(latest.measuredOn)}</span>
           </div>
           {series.delta != null && (
             <span className="num mt-2 inline-block rounded-full bg-[var(--color-surface-2)] px-2.5 py-0.5 text-xs font-bold">
-              {DELTA.format(series.delta)} kg từ {formatDayMonth(series.points[0].measuredOn)}
+              {series.delta > 0 && "+"}
+              {formatNumber(series.delta, 1)} kg từ {formatDayMonth(series.points[0].measuredOn)}
             </span>
           )}
 
@@ -90,8 +89,10 @@ export function WeightHistoryPage() {
                         fontSize={10}
                         textAnchor={i === 0 ? "start" : last ? "end" : "middle"}
                       >
-                        {/* Nhiều điểm thì chỉ ghi nhãn điểm đầu, cuối và cách một. */}
-                        {series.points.length <= 7 || last || i % 2 === 0 ? formatDayMonth(pt.measuredOn) : ""}
+                        {/* Nhiều điểm thì ghi nhãn cách một, luôn có điểm cuối; bỏ điểm sát cuối kẻo hai nhãn đè nhau. */}
+                        {last || (i % 2 === 0 && i !== series.points.length - 2) || series.points.length <= 7
+                          ? formatDayMonthShort(pt.measuredOn)
+                          : ""}
                       </text>
                     </g>
                   )

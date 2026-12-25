@@ -4,12 +4,12 @@ import { IconText } from "@/components/StatusViews"
 import { useFormContext, useWatch } from "react-hook-form"
 import { Skeleton } from "@/components/ui/skeleton"
 import { cn } from "@/lib/cn"
+import { formatNumber } from "@/lib/format"
 import { useProgressionPreview } from "@/features/admin/api/useTemplates"
 import type { ProgramTemplateInput, ProgressionPreviewInput } from "@/features/admin/types"
 import { progressionSchema } from "@/features/admin/types/templateSchema"
 import { loadedSlugs, parseKg, ruleNumber } from "@/features/admin/utils/templateForm"
 
-const KG = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 2 })
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)]"
 const BOX = cn(
   "num h-[34px] w-14 rounded-lg border border-[var(--color-border)] bg-[var(--color-bg)] px-2 text-right font-bold outline-none focus:border-[var(--color-accent)]",
@@ -24,7 +24,8 @@ function useDebounced(value: string | null, ms: number) {
     const t = setTimeout(() => setV(value), ms)
     return () => clearTimeout(t)
   }, [value, ms])
-  return v
+  // Lần đầu có giá trị thì chưa ai gõ gì để mà gom: đưa ra ngay.
+  return v ?? value
 }
 
 /**
@@ -190,8 +191,8 @@ export function ProgressionPreview({
                   {result.direction === "SUBSTITUTE"
                     ? "Thay bài"
                     : result.direction === "HOLD"
-                      ? `Giữ ${KG.format(result.newLoadKg)} kg`
-                      : `${KG.format(result.newLoadKg)} kg (${(result.deltaKg ?? 0) > 0 ? "+" : "−"}${KG.format(Math.abs(result.deltaKg ?? 0))})`}
+                      ? `Giữ ${formatNumber(result.newLoadKg, 2)} kg`
+                      : `${formatNumber(result.newLoadKg, 2)} kg (${(result.deltaKg ?? 0) > 0 ? "+" : "−"}${formatNumber(Math.abs(result.deltaKg ?? 0), 2)})`}
                 </div>
                 <p className="mt-1.5 text-meta leading-normal">
                   <b className="text-[var(--color-accent)]">Quy tắc {hit}</b> · {result.messageVi}

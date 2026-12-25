@@ -60,7 +60,7 @@ export function CopyDaySheet({
           )}
         </div>
         <Button className="mt-3.5 w-full" disabled={count === 0 || copying} onClick={() => onCopy(from)}>
-          {copying ? "Đang chép…" : `Thêm ${count} món vào ngày này`}
+          {copying ? "Đang chép…" : count === 0 ? "Thêm vào ngày này" : `Thêm ${count} món vào ngày này`}
         </Button>
         <p className="mt-2 text-center text-xs text-[var(--color-text-muted)]">
           Món đã có vẫn giữ. Món chép sang chưa tích đã ăn.

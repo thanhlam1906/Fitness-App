@@ -61,7 +61,8 @@ export function DayCard({
 
 function TodayCard({ cell, workout }: { cell: MonthCell; workout: ScheduledWorkoutView }) {
   const session = useSessionOfDay(workout.id)
-  const inProgress = session.data?.status === "IN_PROGRESS"
+  // Lịch đã nói sẵn buổi này có đang dở không: khỏi hiện "Bắt đầu" rồi mới đổi thành "Tiếp tục" khi buổi tải xong.
+  const inProgress = session.data ? session.data.status === "IN_PROGRESS" : workout.inProgress
   return (
     <CardShell cell={cell} workout={workout} highlight pill={<Pill tone="accent">Hôm nay</Pill>}>
       <PlanList workout={workout} />
@@ -120,9 +121,7 @@ function DoneCard({ cell, workout }: { cell: MonthCell; workout: ScheduledWorkou
             <div key={exercise.id} className="border-t border-[var(--color-border)] py-2.5 first:border-t-0">
               <div className="flex justify-between gap-2 text-sm">
                 <span>{exercise.exerciseName}</span>
-                <span className="num text-[var(--color-text-muted)]">
-                  {loads.length === 0 ? "tự trọng" : loads.map((l) => formatKg(l)).join(" → ")}
-                </span>
+                <span className="num text-[var(--color-text-muted)]">{loads.map((l) => formatKg(l)).join(" → ")}</span>
               </div>
               <div className="mt-1.5 flex flex-wrap items-center justify-end gap-1.5">
                 <span className="num mr-auto text-2xs text-[var(--color-text-muted)]">
@@ -130,7 +129,7 @@ function DoneCard({ cell, workout }: { cell: MonthCell; workout: ScheduledWorkou
                 </span>
                 {sets.length === 0 && (
                   <IconText icon={Minus} tone="muted" className="text-2xs">
-                    Không log set nào
+                    Không tập
                   </IconText>
                 )}
                 {sets.map((s) =>

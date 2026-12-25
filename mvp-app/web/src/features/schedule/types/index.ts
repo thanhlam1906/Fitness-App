@@ -12,6 +12,7 @@ export type ScheduledExerciseView = {
   stepsVi: string[]
   mistakesVi: string[]
   analyzable: boolean
+  imageVersion?: string
   orderIndex: number
   targetSets: number
   targetReps: number

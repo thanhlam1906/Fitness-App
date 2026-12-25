@@ -35,7 +35,7 @@ export function addTotals(base: Totals, items: Portion[]): Totals {
 }
 
 export function formatServings(servings: number): string {
-  return new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 1 }).format(servings)
+  return formatNumber(servings, 1)
 }
 
 /** "1,5 tô" từ khẩu phần 1,5 và nhãn "1 tô"; nhãn không bắt đầu bằng "1 " (vd "100 g") thì "2 × 100 g". */

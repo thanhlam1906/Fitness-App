@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { api } from "@/api/client"
-import { fetchThread, threadKey, threadsKey } from "@/features/assistant/api/useThreads"
+import { appendAnswer } from "@/features/assistant/api/useThreads"
 import { getCurrentThread, setCurrentThread } from "@/features/assistant/utils/currentThread"
 import type { AskResponse } from "@/features/assistant/types"
 
@@ -12,7 +12,7 @@ export const ASK_KEY = ["assistant", "ask"]
 export type AskVariables = { question: string; threadId: string | null }
 
 /**
- * Hỏi rồi tải lại cuộc trò chuyện từ máy chủ trước khi xong: bong bóng câu hỏi đang chờ biến mất đúng lúc tin
+ * Hỏi rồi ghép câu trả lời vào cuộc trò chuyện trước khi xong: bong bóng câu hỏi đang chờ biến mất đúng lúc tin
  * thật đã có, không chớp trống. Chạy trong mutationFn nên rời trang lúc chờ vẫn ghi đủ.
  */
 export function useAssistant() {
@@ -21,15 +21,9 @@ export function useAssistant() {
     mutationKey: ASK_KEY,
     mutationFn: async (body: AskVariables) => {
       const res = await api.post<AskResponse>("/assistant/messages", body)
-      // staleTime 0: main.tsx để 30 s, câu thứ hai trong 30 s sẽ nhận bản cũ trong cache, tin mới không hiện.
-      await queryClient.fetchQuery({
-        queryKey: threadKey(res.threadId),
-        queryFn: () => fetchThread(res.threadId),
-        staleTime: 0,
-      })
+      appendAnswer(queryClient, res, { text: body.question, card: null }, body.threadId === null)
       // Người tập đã mở cuộc khác lúc chờ thì không kéo họ về.
       if (getCurrentThread() === body.threadId) setCurrentThread(res.threadId)
-      void queryClient.invalidateQueries({ queryKey: threadsKey })
       return res
     },
   })

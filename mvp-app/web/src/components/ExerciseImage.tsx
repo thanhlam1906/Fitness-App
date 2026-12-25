@@ -4,6 +4,8 @@ import { exerciseImageUrl } from "@/lib/exerciseImage"
 
 type Props = {
   slug: string
+  /** Xem exerciseImageUrl. */
+  version?: string
   alt: string
   variant: "thumb" | "large"
   /**
@@ -30,13 +32,13 @@ export function ExerciseImage(props: Props) {
   return <ExerciseImageBody key={props.slug} {...props} />
 }
 
-function ExerciseImageBody({ slug, alt, variant, inCard }: Props) {
+function ExerciseImageBody({ slug, version, alt, variant, inCard }: Props) {
   const [animatedBroken, setAnimatedBroken] = useState(false)
   const [broken, setBroken] = useState(false)
 
   if (broken) return null
 
-  const still = exerciseImageUrl(slug, "still")
+  const still = exerciseImageUrl(slug, "still", version)
 
   if (variant === "thumb") {
     return (
@@ -55,7 +57,7 @@ function ExerciseImageBody({ slug, alt, variant, inCard }: Props) {
     return (
       <div className={cn("grid place-items-center bg-white py-2.5", !inCard && "rounded-[var(--radius-md)]")}>
         <img
-          src={exerciseImageUrl(slug, "animated")}
+          src={exerciseImageUrl(slug, "animated", version)}
           alt={alt}
           onError={() => setAnimatedBroken(true)}
           className={cn("object-contain", inCard ? "size-45" : "size-60")}

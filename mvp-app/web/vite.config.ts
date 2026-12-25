@@ -11,6 +11,16 @@ export default defineConfig({
       '@': fileURLToPath(new URL('./src', import.meta.url)),
     },
   },
+  build: {
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          // Thư viện ít đổi mà chiếm hơn nửa dung lượng: để riêng thì mỗi lần triển khai người dùng chỉ tải lại mã app.
+          groups: [{ name: 'vendor', test: /node_modules[\\/](react|react-dom|scheduler|react-router|@tanstack)[\\/]/ }],
+        },
+      },
+    },
+  },
   test: {
     // Component test can DOM (§6: LoadDeltaBadge, VerdictChip). Test khac la
     // ham thuan, chay trong cung moi truong nay cung khong sao.

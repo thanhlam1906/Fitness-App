@@ -24,6 +24,7 @@ export function ExerciseGuideSheet({
       <div className="overflow-y-auto px-4 pb-7">
         <ExerciseGuideBody
           slug={exercise.exerciseSlug}
+          imageVersion={exercise.imageVersion}
           description={exercise.description}
           muscleGroups={exercise.muscleGroups}
           stepsVi={exercise.stepsVi}

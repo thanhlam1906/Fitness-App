@@ -1,4 +1,4 @@
-import { z } from "zod"
+import { z } from "@/lib/zodSetup"
 
 // Khoảng số trùng ProgramTemplateRequest ở backend; backend vẫn là chốt chặn, ở đây để báo sớm.
 const int = (min: number, max: number, label: string) =>

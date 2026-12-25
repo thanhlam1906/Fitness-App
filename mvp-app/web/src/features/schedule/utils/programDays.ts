@@ -1,6 +1,6 @@
 import { formatKg } from "@/lib/format"
 import type { ScheduledExerciseView, ScheduledWorkoutView } from "@/features/schedule/types"
-import { parseIso, toIso, WEEKDAY_LABELS } from "./weeks"
+import { byDate, parseIso, toIso, WEEKDAY_LABELS } from "./weeks"
 
 /** Một loại buổi của màn Chương trình (doc/design-chuong-trinh-v1.md §3). */
 export type ProgramDay = {
@@ -16,8 +16,6 @@ export type ProgramDay = {
 /** Cùng luật "buổi mở" của backend (spec §4): buổi đang tập dở giữ nguyên, không sửa, không dời. */
 const isOpen = (todayIso: string) => (w: ScheduledWorkoutView) =>
   w.status === "PLANNED" && w.scheduledOn >= todayIso && !w.inProgress
-
-const byDate = (a: ScheduledWorkoutView, b: ScheduledWorkoutView) => a.scheduledOn.localeCompare(b.scheduledOn)
 
 /** Nhóm lịch theo nhãn, theo thứ tự nhãn xuất hiện lần đầu — chính là thứ tự chu kỳ. */
 export function programDays(workouts: ScheduledWorkoutView[], todayIso: string): ProgramDay[] {

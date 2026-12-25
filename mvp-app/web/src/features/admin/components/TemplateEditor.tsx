@@ -17,7 +17,7 @@ import type { ProgramTemplate, ProgramTemplateInput } from "@/features/admin/typ
 import { templateSchema } from "@/features/admin/types/templateSchema"
 import { emptyTemplate, loadedSlugs, missingIncrements, pruneIncrements, toInput } from "@/features/admin/utils/templateForm"
 import { TEMPLATE_HELP, type TemplateHelpKey } from "@/features/admin/utils/templateHelp"
-import { useExercises } from "@/features/exercise/api/useExercises"
+import { useAllExercises } from "@/features/exercise/api/useExercises"
 import { EQUIPMENT_OPTIONS } from "@/features/profile/types"
 
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)]"
@@ -41,7 +41,7 @@ export function TemplateEditor({
   const navigate = useNavigate()
   const save = useSaveTemplate(id ?? undefined)
   const duplicate = useDuplicateTemplate()
-  const exercises = useExercises({ all: true })
+  const exercises = useAllExercises()
   const help = useHelp<TemplateHelpKey>()
   const confirmRef = useRef<HTMLDialogElement>(null)
   const pending = useRef<ProgramTemplateInput | null>(null)

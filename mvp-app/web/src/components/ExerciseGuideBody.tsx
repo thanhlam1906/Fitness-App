@@ -17,6 +17,7 @@ import { MUSCLE_VI } from "@/lib/muscles"
  */
 export function ExerciseGuideBody({
   slug,
+  imageVersion,
   title,
   description,
   muscleGroups,
@@ -26,6 +27,7 @@ export function ExerciseGuideBody({
   inCard,
 }: {
   slug: string
+  imageVersion?: string
   title?: string
   description?: string | null
   muscleGroups: string[]
@@ -39,7 +41,7 @@ export function ExerciseGuideBody({
     <div className={inCard ? "px-3.5 pb-3.5" : undefined}>
       {/* alt rỗng: tên bài luôn hiện thành chữ ngay cạnh (tiêu đề khung chi tiết hoặc `title` của thẻ), alt có chữ thì trình đọc màn hình đọc tên hai lần. */}
       <div className={inCard ? "-mx-3.5" : undefined}>
-        <ExerciseImage slug={slug} alt="" variant="large" inCard={inCard} />
+        <ExerciseImage slug={slug} version={imageVersion} alt="" variant="large" inCard={inCard} />
       </div>
       {title && <div className="mt-3 text-base font-extrabold tracking-[-0.01em]">{title}</div>}
       {description && <p className="mt-3.5 text-sm leading-relaxed">{description}</p>}

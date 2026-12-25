@@ -2,8 +2,9 @@ import { useId, useMemo, useRef, useState, type Ref } from "react"
 import { cn } from "@/lib/cn"
 import { EQUIPMENT_VI } from "@/lib/equipment"
 import { filterExercises } from "@/lib/exerciseFilter"
+import { formatNumber } from "@/lib/format"
 import { MUSCLE_VI } from "@/lib/muscles"
-import type { Exercise } from "@/features/exercise/types"
+import type { ExerciseRow } from "@/features/exercise/types"
 
 const SHOWN = 8
 
@@ -22,7 +23,7 @@ export function ExerciseCombobox({
   invalid = false,
   className,
 }: {
-  catalog: Exercise[]
+  catalog: ExerciseRow[]
   value: string
   onChange: (slug: string) => void
   onBlur?: () => void
@@ -40,13 +41,12 @@ export function ExerciseCombobox({
 
   const chosen = catalog.find((e) => e.slug === value)
   const shownName = chosen ? `${chosen.nameEn}${chosen.active ? "" : " (đã tắt)"}` : ""
-  // Template có vài chục dòng, mỗi phím gõ ở ô Set/Rep render lại mọi dòng: sort 1.328 bài một lần theo catalog,
-  // và chỉ lọc khi ô đang mở.
-  const choices = useMemo(
-    () => catalog.filter((e) => e.active).sort((a, b) => a.nameEn.localeCompare(b.nameEn)),
-    [catalog],
+  // Template có vài chục dòng, mỗi phím gõ ở ô Set/Rep render lại mọi dòng: chỉ lọc 1.328 bài khi ô đang mở.
+  // Máy chủ đã sắp sẵn theo tên.
+  const matches = useMemo(
+    () => (open ? filterExercises(catalog.filter((e) => e.active), query, null) : []),
+    [open, catalog, query],
   )
-  const matches = useMemo(() => (open ? filterExercises(choices, query, null) : []), [open, choices, query])
   const options = matches.slice(0, SHOWN)
 
   function openEmpty() {
@@ -61,7 +61,7 @@ export function ExerciseCombobox({
     setQuery("")
   }
 
-  function pick(e: Exercise) {
+  function pick(e: ExerciseRow) {
     onChange(e.slug)
     close()
   }
@@ -167,7 +167,7 @@ export function ExerciseCombobox({
             {options.length === 0
               ? "Không có bài nào khớp."
               : matches.length > SHOWN
-                ? `Còn ${(matches.length - SHOWN).toLocaleString("vi-VN")} bài khớp, gõ thêm để thu hẹp`
+                ? `Còn ${formatNumber(matches.length - SHOWN)} bài khớp, gõ thêm để thu hẹp`
                 : ""}
           </p>
         </div>
@@ -177,7 +177,7 @@ export function ExerciseCombobox({
 }
 
 /** Nhóm cơ chính · dụng cụ chính: phân biệt các bài cùng tên khác dụng cụ (squat tạ đòn với squat tạ đơn). */
-function meta(e: Exercise): string {
+function meta(e: ExerciseRow): string {
   const muscle = MUSCLE_VI[e.muscleGroups[0]] ?? ""
   const gear = e.equipment.length > 0 ? (EQUIPMENT_VI[e.equipment[0]] ?? e.equipment[0]) : "Không dụng cụ"
   return muscle ? `${muscle} · ${gear}` : gear

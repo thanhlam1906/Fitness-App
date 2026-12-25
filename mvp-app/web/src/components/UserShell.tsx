@@ -1,8 +1,10 @@
-import type { ReactNode } from "react"
+import { useEffect, type ReactNode } from "react"
+import { useQueryClient } from "@tanstack/react-query"
 import { CalendarDays, Settings, Utensils } from "lucide-react"
 import { AssistantTabIcon } from "@/components/AssistantMark"
 import { NavLink, useLocation } from "react-router"
 import { cn } from "@/lib/cn"
+import { prefetchAllTabs } from "@/components/tabData"
 import { SHEET_FOCUS } from "@/components/ui/sheet"
 
 /**
@@ -24,6 +26,19 @@ export function UserShell({ children }: { children: ReactNode }) {
   // Các luồng (onboarding, buổi tập, gửi clip) có nút hành động riêng ở đáy màn —
   // design không vẽ thanh tab ở đó và chồng hai thứ lên nhau thì bấm nhầm.
   const showTabs = TABS.some((tab) => tab.to === pathname)
+  const queryClient = useQueryClient()
+
+  // Màn đang mở tải xong đã rồi mới lấy sẵn các tab còn lại, không giành mạng với nó. Mỗi lần vào màn có tab chỉ lấy một
+  // lượt: lời gọi nào hỏng (404 khi chưa có chương trình) thì thôi, không gọi đi gọi lại.
+  useEffect(() => {
+    if (!showTabs) return
+    const timer = setInterval(() => {
+      if (queryClient.isFetching() > 0) return
+      clearInterval(timer)
+      prefetchAllTabs(queryClient)
+    }, 200)
+    return () => clearInterval(timer)
+  }, [showTabs, queryClient])
 
   return (
     <div className="group min-h-screen bg-[var(--color-bg)]">

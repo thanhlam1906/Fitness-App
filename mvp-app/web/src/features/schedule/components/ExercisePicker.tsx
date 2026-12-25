@@ -3,7 +3,7 @@ import { ChevronRight } from "lucide-react"
 import { ExerciseImage } from "@/components/ExerciseImage"
 import { ExerciseSearch, NoMatch } from "@/components/ExerciseSearch"
 import { SHEET_FOCUS } from "@/components/ui/sheet"
-import type { Exercise } from "@/features/exercise/types"
+import type { ExerciseRow } from "@/features/exercise/types"
 import { cn } from "@/lib/cn"
 import { filterExercises, moreMatches, PICKER_LIMIT } from "@/lib/exerciseFilter"
 
@@ -17,8 +17,9 @@ export function ExercisePicker({
   onPick,
   autoFocus = false,
 }: {
-  exercises: Exercise[]
-  onPick: (exercise: Exercise) => void
+  /** Đã theo thứ tự tên: máy chủ sắp sẵn. */
+  exercises: ExerciseRow[]
+  onPick: (exercise: ExerciseRow) => void
   /** Mở thành trang con trong khung: đưa focus vào ô tìm, nút vừa bấm đã unmount. */
   autoFocus?: boolean
 }) {
@@ -31,15 +32,14 @@ export function ExercisePicker({
     const id = requestAnimationFrame(() => searchRef.current?.focus())
     return () => cancelAnimationFrame(id)
   }, [autoFocus])
-  const sorted = [...exercises].sort((a, b) => a.nameEn.localeCompare(b.nameEn))
-  const matches = filterExercises(sorted, query, muscle)
+  const matches = filterExercises(exercises, query, muscle)
   const visible = matches.slice(0, PICKER_LIMIT)
   const more = moreMatches(matches.length)
 
   return (
     <>
       <div className="sticky top-0 z-10 bg-[var(--color-surface)] pb-2">
-        <ExerciseSearch inputRef={searchRef} exercises={sorted} query={query} muscle={muscle} onQuery={setQuery} onMuscle={setMuscle} />
+        <ExerciseSearch inputRef={searchRef} exercises={exercises} query={query} muscle={muscle} onQuery={setQuery} onMuscle={setMuscle} />
       </div>
       <div className="mt-1 flex flex-col gap-1.5">
         {visible.length === 0 && (
@@ -61,10 +61,10 @@ export function ExercisePicker({
               SHEET_FOCUS,
             )}
           >
-            <ExerciseImage slug={exercise.slug} alt="" variant="thumb" />
+            <ExerciseImage slug={exercise.slug} version={exercise.updatedAt} alt="" variant="thumb" />
             <span className="min-w-0 flex-1">
               <span className="block truncate text-title font-semibold">{exercise.nameEn}</span>
-              {exercise.nameVi && (
+              {exercise.nameVi && exercise.nameVi.toLowerCase() !== exercise.nameEn.toLowerCase() && (
                 <span className="block truncate text-meta text-[var(--color-text-muted)]">{exercise.nameVi}</span>
               )}
             </span>

@@ -2,14 +2,13 @@ import { useState } from "react"
 import { SHEET_FOCUS } from "@/components/ui/sheet"
 import { Skeleton } from "@/components/ui/skeleton"
 import { cn } from "@/lib/cn"
-import { formatDayMonth, formatNumber } from "@/lib/format"
+import { formatDayMonthShort, formatNumber } from "@/lib/format"
 import { barHeights } from "@/features/profile/utils/charts"
 import { LoadState, SettingsSubLayout } from "@/features/profile/components/SettingsSubLayout"
 import { useProgress } from "@/features/profile/api/useProfile"
 
 const RANGES = [4, 8, 12] as const
 const BAR_MAX_PX = 80
-const RPE = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 1 })
 
 /**
  * Cài đặt › Tiến bộ. Mọi số do backend tính từ các buổi đã ghi (ProgressService — cùng phép
@@ -59,7 +58,7 @@ export function ProgressPage() {
             <Tile label="Buổi đã tập" value={formatNumber(p.sessionsStarted)} note={`hoàn thành ${p.sessionsFinished}`} />
             <Tile
               label="RPE trung bình"
-              value={p.avgSessionRpe == null ? "—" : RPE.format(p.avgSessionRpe)}
+              value={p.avgSessionRpe == null ? "—" : formatNumber(p.avgSessionRpe, 1)}
               note={p.avgSessionRpe == null ? "chưa ghi RPE buổi nào" : "mỗi buổi"}
             />
             <div className="col-span-2 rounded-[var(--radius-md)] bg-[var(--color-surface)] p-3.5">
@@ -71,9 +70,10 @@ export function ProgressPage() {
                       className="w-full rounded-t-[5px] border-t-2 border-[var(--color-accent)] bg-[var(--color-accent-tint)]"
                       style={{ height: Math.max(heights[i], 2) }}
                     />
-                    {/* 12 tuần: chỉ ghi nhãn cách một để chữ không đè nhau. */}
+                    {/* 12 tuần: chỉ ghi nhãn cách một để chữ không đè nhau. Nhãn trống phải là dấu cách cứng: dấu cách
+                        thường không có chiều cao, cột đó tụt xuống ngang hàng chữ. */}
                     <em className="num text-2xs whitespace-nowrap text-[var(--color-text-muted)] not-italic">
-                      {p.weekly.length > 8 && i % 2 === 1 ? " " : formatDayMonth(w.from)}
+                      {p.weekly.length > 8 && i % 2 === 1 ? "\u00a0" : formatDayMonthShort(w.from)}
                     </em>
                   </div>
                 ))}

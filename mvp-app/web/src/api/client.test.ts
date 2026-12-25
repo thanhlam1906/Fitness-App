@@ -268,6 +268,97 @@ describe("api client — refresh khi mở nhiều tab", () => {
   })
 })
 
+/** Trợ lý trả lời mất vài giây, đủ để bấm Đăng xuất. */
+describe("api client — đổi phiên trong lúc chờ trả lời", () => {
+  it("đã đăng xuất: bỏ câu trả lời của người trước", async () => {
+    const store = storeSession("A1", "R1")
+    store["fitness.userId"] = "nguoi-a"
+    store["fitness.role"] = "USER"
+    respondInOrder({ status: 200, body: { answer: "của A" } })
+    const waiting = api.post("/assistant/messages", {})
+    delete store["fitness.userId"]
+
+    await expect(waiting).rejects.toMatchObject({ status: 401 })
+  })
+
+  it("đã sang người khác: không gửi lại yêu cầu của người trước bằng token của người sau", async () => {
+    const store = storeSession("A1", "R1")
+    store["fitness.userId"] = "nguoi-a"
+    store["fitness.role"] = "USER"
+    const fetchMock = respondInOrder({ status: 401 })
+    const waiting = api.post("/meals", {})
+    Object.assign(store, { "fitness.accessToken": "B1", "fitness.refreshToken": "RB", "fitness.userId": "nguoi-b" })
+
+    await expect(waiting).rejects.toMatchObject({ status: 401 })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(store["fitness.accessToken"]).toBe("B1")
+  })
+
+  // Làm mới token cũng mất một lượt mạng, đủ để đăng xuất rồi người khác đăng nhập trên cùng máy.
+  it.each([
+    ["sau 401", 0, ["/api/v1/meals", "/api/v1/auth/refresh"]],
+    ["token quá hạn nên làm mới trước", 20, ["/api/v1/auth/refresh"]],
+  ])("sang người khác đúng lúc đang làm mới token, %s: bỏ yêu cầu, giữ phiên người mới", async (_name, minutes, urls) => {
+    const store = storeSession("A1", "R1")
+    Object.assign(store, {
+      "fitness.userId": "nguoi-a",
+      "fitness.role": "USER",
+      "fitness.accessSavedAt": String(Date.now() - minutes * 60_000),
+    })
+    const fetchMock = vi.fn(async (input: string) => {
+      if (input === "/api/v1/auth/refresh")
+        Object.assign(store, { "fitness.accessToken": "B1", "fitness.refreshToken": "RB", "fitness.userId": "nguoi-b" })
+      return { ok: false, status: 401, statusText: "", json: async () => ({}) }
+    })
+    vi.stubGlobal("fetch", fetchMock)
+    vi.stubGlobal("navigator", {})
+
+    await expect(api.post("/meals", {})).rejects.toMatchObject({ status: 401 })
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual(urls)
+    expect(store["fitness.accessToken"]).toBe("B1")
+  })
+})
+
+/**
+ * Token sống 15 phút: mở app lần nào cũng gặp token cũ. Gọi rồi mới nhận 401 là ba lượt mạng nối đuôi nhau, mà với video
+ * thì là gửi trọn video hai lần.
+ */
+describe("api client — biết token đã hết hạn thì làm mới trước", () => {
+  const minutesAgo = (m: number) => String(Date.now() - m * 60_000)
+
+  it("quá hạn: làm mới một lần cho mọi lời gọi, rồi gọi bằng token mới", async () => {
+    const store = storeSession("A1", "R1")
+    store["fitness.accessSavedAt"] = minutesAgo(20)
+    const fetchMock = respondInOrder(
+      { status: 200, body: { accessToken: "A2", refreshToken: "R2" } },
+      { status: 200 },
+      { status: 200 },
+    )
+    vi.stubGlobal("navigator", {})
+
+    await Promise.all([api.get("/me/profile"), api.get("/schedule")])
+
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+      "/api/v1/auth/refresh",
+      "/api/v1/me/profile",
+      "/api/v1/schedule",
+    ])
+    expect(authHeaderOf(fetchMock, 1)).toBe("Bearer A2")
+    expect(Number(store["fitness.accessSavedAt"])).toBeGreaterThan(Date.now() - 5_000)
+  })
+
+  it("còn hạn, hay phiên cũ chưa có mốc giờ: gọi thẳng", async () => {
+    const store = storeSession("A1", "R1")
+    const fetchMock = respondInOrder({ status: 200 }, { status: 200 })
+
+    await api.get("/schedule")
+    store["fitness.accessSavedAt"] = minutesAgo(5)
+    await api.get("/schedule")
+
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual(["/api/v1/schedule", "/api/v1/schedule"])
+  })
+})
+
 /** XHR giả: test tự bắn các sự kiện mà trình duyệt bắn khi gửi video. */
 class FakeXhr {
   static last: FakeXhr

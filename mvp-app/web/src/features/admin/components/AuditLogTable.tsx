@@ -4,6 +4,7 @@ import { TableEmpty } from "./TableEmpty"
 import { Button } from "@/components/ui/button"
 import type { AdminAuditEntry, AdminPage } from "@/features/admin/types"
 import { ACTION_LABEL, ROLE_LABEL } from "@/features/admin/utils/userLabels"
+import { formatDateTime } from "@/lib/format"
 
 function describe(e: AdminAuditEntry): string {
   if (e.action === "CHANGE_ROLE" && e.detail) {
@@ -41,7 +42,7 @@ export function AuditLogTable({
             {page.items.map((e) => (
               <tr key={e.id} className="border-b border-[var(--color-surface-2)] last:border-0">
                 <td className="num px-4 py-3 whitespace-nowrap text-[var(--color-text-muted)]">
-                  {new Date(e.createdAt).toLocaleString("vi-VN")}
+                  {formatDateTime(e.createdAt)}
                 </td>
                 <td className="px-4 py-3">{e.actorEmail}</td>
                 <td className="px-4 py-3">{ACTION_LABEL[e.action]}</td>

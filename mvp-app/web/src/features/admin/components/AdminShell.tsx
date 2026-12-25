@@ -18,7 +18,6 @@ import { useAuth } from "@/features/auth/components/AuthContext"
 import { Logo } from "@/components/Logo"
 import { useDocuments } from "@/features/admin/api/useCorpus"
 import { useAdminFoods } from "@/features/admin/api/useAdminFoods"
-import { useExercises } from "@/features/exercise/api/useExercises"
 import { useTemplates } from "@/features/admin/api/useTemplates"
 import { useAdminOverview } from "@/features/admin/api/useAdminUsers"
 import { cn } from "@/lib/cn"
@@ -41,9 +40,6 @@ type Item = {
  * Nhật ký quản trị: doc/design-quan-ly-user-v1.md §6.7.
  */
 function useGroups(): { title: string; items: Item[] }[] {
-  // Chỉ bài đang bật: dùng `all` thì mọi màn admin đều tải cả ~1.3k bài kèm cách tập chỉ để đếm một con số.
-  // Nên số này khác nút lọc "Tất cả N" ở danh sách bài, vốn đếm cả bài chưa duyệt và đã xoá.
-  const exercises = useExercises()
   const templates = useTemplates()
   const overview = useAdminOverview()
   const corpus = useDocuments()
@@ -62,7 +58,8 @@ function useGroups(): { title: string; items: Item[] }[] {
     {
       title: "Chấm form",
       items: [
-        { label: "Bài tập và quy chuẩn", to: "/admin/exercises", count: exercises.data?.length, Icon: Gauge },
+        // Chỉ bài đang bật, nên khác nút lọc "Tất cả N" ở danh sách bài, vốn đếm cả bài chưa duyệt và đã xoá.
+        { label: "Bài tập và quy chuẩn", to: "/admin/exercises", count: overview.data?.exerciseCount, Icon: Gauge },
       ],
     },
     {

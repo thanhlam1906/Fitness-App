@@ -12,7 +12,7 @@ export type Exercise = {
   filmingGuide: string | null // JSON thô — hướng dẫn quay hiện ở màn 8
   analyzable: boolean // máy tự tính: có ít nhất một khớp cần kiểm đang bật
   active: boolean
-  draft: boolean // bài mới nạp từ thư viện, chưa được admin duyệt (chỉ hiện khi gọi ?all=true)
+  draft: boolean // bài mới nạp từ thư viện, chưa được admin duyệt (chỉ hiện ở danh sách của admin)
   stepsVi: string[]
   mistakesVi: string[]
   formCheckCount: number
@@ -21,6 +21,9 @@ export type Exercise = {
   hasAnimatedImage: boolean
   updatedAt: string
 }
+
+/** Dòng trong danh sách bài (?guide=false): không kèm hướng dẫn, mở bài mới tải. */
+export type ExerciseRow = Omit<Exercise, "description" | "filmingGuide" | "stepsVi" | "mistakesVi">
 
 export type ExerciseInput = {
   slug?: string // bắt buộc khi tạo, bỏ qua khi sửa (backend giữ nguyên slug cũ)

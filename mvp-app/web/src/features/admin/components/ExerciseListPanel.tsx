@@ -5,7 +5,7 @@ import { ListRowsSkeleton } from "@/components/ui/skeleton"
 import { cn } from "@/lib/cn"
 import { normalizeVi } from "@/lib/exerciseFilter"
 import { formatEditedAt } from "@/lib/format"
-import { useExercises } from "@/features/exercise/api/useExercises"
+import { useAllExercises } from "@/features/exercise/api/useExercises"
 
 type Filter = "ALL" | "ANALYZABLE" | "PLAIN" | "DRAFT" | "DELETED"
 
@@ -14,15 +14,27 @@ type Filter = "ALL" | "ANALYZABLE" | "PLAIN" | "DRAFT" | "DELETED"
 const isDeleted = (ex: { active: boolean; draft: boolean }) => !ex.active && !ex.draft
 
 /**
- * Cột trái của màn 12 — danh sách ~40 bài, tìm và lọc tại chỗ.
+ * Mỗi lần vẽ thêm chừng này dòng. Vẽ cả 1.328 dòng một lúc làm trình duyệt đứng vài giây mỗi lần mở màn. Đừng giảm nhiều:
+ * vài chục dòng thì màn hình cao hoặc trang thu nhỏ không có gì để cuộn, bài còn lại không bao giờ hiện.
+ */
+const ROWS_STEP = 100
+
+/**
+ * Cột trái của màn 12 — cả thư viện bài, tìm và lọc tại chỗ, cuộn tới đâu vẽ tới đó.
  *
  * "3 mục kiểm · sửa 14:02" lấy từ `formCheckCount` và `updatedAt` của
  * `GET /exercises` — backend đếm gộp một query, không phải 40.
  */
 export function ExerciseListPanel({ activeId }: { activeId?: string }) {
-  const exercises = useExercises({ all: true })
+  const exercises = useAllExercises()
   const [query, setQuery] = useState("")
-  const [filter, setFilter] = useState<Filter>("ALL")
+  const [filter, setFilterState] = useState<Filter>("ALL")
+  const [shown, setShown] = useState(ROWS_STEP)
+
+  function setFilter(next: Filter) {
+    setFilterState(next)
+    setShown(ROWS_STEP)
+  }
 
   const rows = exercises.data ?? []
   const withChecks = rows.filter((e) => e.formCheckCount > 0).length
@@ -48,7 +60,10 @@ export function ExerciseListPanel({ activeId }: { activeId?: string }) {
           type="search"
           placeholder="Tìm bài"
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={(e) => {
+            setQuery(e.target.value)
+            setShown(ROWS_STEP)
+          }}
           className="h-9 w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-meta outline-none focus:border-[var(--color-accent)]"
         />
         <div className="mt-2.5 flex flex-wrap gap-1.5">
@@ -70,12 +85,19 @@ export function ExerciseListPanel({ activeId }: { activeId?: string }) {
         </div>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-auto">
+      <div
+        className="min-h-0 flex-1 overflow-auto"
+        onScroll={(e) => {
+          const el = e.currentTarget
+          // Còn khoảng một màn nữa là hết thì vẽ tiếp, người cuộn không thấy đoạn trống.
+          if (shown < visible.length && el.scrollHeight - el.scrollTop - el.clientHeight < 800) setShown(shown + ROWS_STEP)
+        }}
+      >
         {exercises.isLoading && <ListRowsSkeleton count={8} />}
         {exercises.isError && (
           <IconText className="p-4">{exercises.error.message}</IconText>
         )}
-        {visible.map((ex) => {
+        {visible.slice(0, shown).map((ex) => {
           const active = ex.id === activeId
           return (
             <Link

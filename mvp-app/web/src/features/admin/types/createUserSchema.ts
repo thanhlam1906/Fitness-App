@@ -1,4 +1,4 @@
-import { z } from "zod"
+import { z } from "@/lib/zodSetup"
 import type { CreateUserPayload } from "@/features/admin/types"
 import { normalizePhone } from "@/features/auth/types/registerSchema"
 

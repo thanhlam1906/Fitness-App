@@ -237,7 +237,7 @@ function ProgramDayCard({
             onClick={() => onGuide(ex)}
             className={cn("flex w-full items-center gap-2.5 border-t border-[var(--color-border)] py-2.5 text-left", SHEET_FOCUS)}
           >
-            <ExerciseImage slug={ex.exerciseSlug} alt="" variant="thumb" />
+            <ExerciseImage slug={ex.exerciseSlug} version={ex.imageVersion} alt="" variant="thumb" />
             <span className="min-w-0 flex-1 text-sm">{ex.exerciseName}</span>
             <span className="num text-meta whitespace-nowrap text-[var(--color-text-muted)]">{formatTarget(ex)}</span>
             <ChevronRight className="size-4 flex-none text-[var(--color-text-muted)]" aria-hidden />

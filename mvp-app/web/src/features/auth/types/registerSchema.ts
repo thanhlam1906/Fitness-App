@@ -1,4 +1,4 @@
-import { z } from "zod"
+import { z } from "@/lib/zodSetup"
 
 // Cùng regex với RegisterRequest ở backend.
 const PHONE = /^(0|\+84)\d{9}$/

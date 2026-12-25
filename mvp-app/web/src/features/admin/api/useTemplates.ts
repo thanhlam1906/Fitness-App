@@ -19,14 +19,23 @@ export function useTemplate(id: string) {
   })
 }
 
-export function useSaveTemplate(id?: string) {
+/** Lưu, nhân bản trả về đúng bản mà GET trả: ghi vào cache là mở được trang template ngay, danh sách tải lại ở nền. */
+function useKeepTemplate() {
   const queryClient = useQueryClient()
+  return (saved: ProgramTemplate) => {
+    queryClient.setQueryData([...templatesKey, saved.id], saved)
+    void queryClient.invalidateQueries({ queryKey: templatesKey })
+  }
+}
+
+export function useSaveTemplate(id?: string) {
+  const keep = useKeepTemplate()
   return useMutation({
     mutationFn: (input: ProgramTemplateInput) =>
       id
         ? api.put<ProgramTemplate>(`/program-templates/${id}`, input)
         : api.post<ProgramTemplate>("/program-templates", input),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: templatesKey }),
+    onSuccess: keep,
   })
 }
 
@@ -39,10 +48,10 @@ export function useDeactivateTemplate() {
 }
 
 export function useDuplicateTemplate() {
-  const queryClient = useQueryClient()
+  const keep = useKeepTemplate()
   return useMutation({
     mutationFn: (id: string) => api.post<ProgramTemplate>(`/program-templates/${id}/duplicate`, {}),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: templatesKey }),
+    onSuccess: keep,
   })
 }
 

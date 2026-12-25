@@ -1,4 +1,4 @@
-import { z } from "zod"
+import { z } from "@/lib/zodSetup"
 
 /** Backend (AuthService) trả chuỗi này khi đăng nhập bằng mật khẩu tạm — không cấp token. */
 export const PASSWORD_CHANGE_REQUIRED = "PASSWORD_CHANGE_REQUIRED"

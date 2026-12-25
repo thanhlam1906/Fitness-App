@@ -5,12 +5,15 @@ import { TemplateEditor } from "@/features/admin/components/TemplateEditor"
 import { ProgressionPreview } from "@/features/admin/components/ProgressionPreview"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useTemplate } from "@/features/admin/api/useTemplates"
+import { useAllExercises } from "@/features/exercise/api/useExercises"
 
 /** Hai cột như trang Bài tập. key={id}: đổi template (hoặc sang "new") là dựng form mới từ đầu. */
 export function TemplateFormPage() {
   const { id } = useParams<{ id: string }>()
   const isNew = id === "new"
   const existing = useTemplate(isNew ? "" : id!)
+  // TemplateEditor chỉ dựng khi template về: gọi danh sách bài từ đây để hai thứ tải cùng lúc, không nối đuôi nhau.
+  useAllExercises()
 
   return (
     <div className="flex min-h-0 flex-1">

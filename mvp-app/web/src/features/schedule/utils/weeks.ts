@@ -10,6 +10,14 @@ export type DayCell = {
 
 export const WEEKDAY_LABELS = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"] as const
 
+/**
+ * Sắp buổi theo ngày. So thẳng chuỗi ISO: localeCompare phải dựng bảng so chữ theo ngôn ngữ, riêng lần đầu mất vài chục
+ * mili giây trên điện thoại, đúng lúc đang vẽ màn Lịch.
+ */
+export function byDate(a: ScheduledWorkoutView, b: ScheduledWorkoutView): number {
+  return a.scheduledOn < b.scheduledOn ? -1 : a.scheduledOn > b.scheduledOn ? 1 : 0
+}
+
 const WEEKDAY_NAMES = ["Chủ nhật", "Thứ hai", "Thứ ba", "Thứ tư", "Thứ năm", "Thứ sáu", "Thứ bảy"]
 
 /** "Thứ năm 24/9" — tiêu đề thẻ ngày và nhãn đọc màn hình của ô lịch. */
@@ -74,7 +82,7 @@ export function nextPlannedAfter(
 ): ScheduledWorkoutView | null {
   const later = workouts
     .filter((w) => w.status === "PLANNED" && w.scheduledOn > iso)
-    .sort((a, b) => a.scheduledOn.localeCompare(b.scheduledOn))
+    .sort(byDate)
   return later[0] ?? null
 }
 
@@ -104,7 +112,7 @@ export function weekProgress(workouts: ScheduledWorkoutView[], startDate: string
 export function nextWorkout(workouts: ScheduledWorkoutView[]): ScheduledWorkoutView | null {
   const pending = workouts
     .filter((w) => w.status === "PLANNED" || w.status === "MISSED")
-    .sort((a, b) => a.scheduledOn.localeCompare(b.scheduledOn))
+    .sort(byDate)
   return pending[0] ?? null
 }
 

@@ -1,6 +1,8 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { cleanup, render, screen, waitFor } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { threadKey } from "@/features/assistant/api/useThreads"
+import type { ThreadDetail } from "@/features/assistant/types"
 import type { Review } from "@/features/review/types"
 import { PendingReviewCard } from "./PendingReviewCard"
 
@@ -38,7 +40,7 @@ function renderCard(review: Review) {
     </QueryClientProvider>
   )
   const view = render(ui())
-  return { rerender: () => view.rerender(ui()) }
+  return { client, rerender: () => view.rerender(ui()) }
 }
 
 describe("PendingReviewCard", () => {
@@ -61,6 +63,25 @@ describe("PendingReviewCard", () => {
     await new Promise((r) => setTimeout(r, 20))
     expect(api.post).toHaveBeenCalledTimes(1)
     expect(api.post).toHaveBeenCalledWith("/assistant/threads/t1/reviews/r1/comment", {})
+  })
+
+  it("nhận xét về: vào cuộc trò chuyện thay thẻ đang chấm ngay, không chờ tải lại cả cuộc", async () => {
+    const done = { ...base, status: "DONE" as const }
+    api.get.mockReturnValue(new Promise(() => {}))
+    let reply!: (message: unknown) => void
+    api.post.mockReturnValue(new Promise((ok) => (reply = ok)))
+    const { client } = renderCard(done)
+    client.setQueryData(threadKey("t1"), { id: "t1", title: "", messages: [], pendingReviews: [done] })
+    await waitFor(() => expect(api.post).toHaveBeenCalled())
+
+    reply({ id: "m1", text: "Gối chưa đủ sâu" })
+
+    await waitFor(() =>
+      expect(client.getQueryData<ThreadDetail>(threadKey("t1"))).toMatchObject({
+        messages: [{ id: "m1" }],
+        pendingReviews: [],
+      }),
+    )
   })
 
   it("chấm lỗi: báo lỗi, không gọi nhận xét", async () => {

@@ -118,4 +118,60 @@ describe("MealsPage", () => {
 
     await waitFor(() => expect(api.patch).toHaveBeenCalledWith("/meals/e1", { eaten: true }))
   })
+
+  it("tích đã ăn: dấu tích và tổng đổi ngay, server từ chối thì trả lại", async () => {
+    api.get.mockImplementation((path: string) =>
+      Promise.resolve(path.startsWith("/meals") ? day({ eaten: { kcal: 0, proteinG: 0, carbG: 0, fatG: 0 } }) : []),
+    )
+    let reject!: (e: Error) => void
+    api.patch.mockReturnValue(new Promise((_, no) => (reject = no)))
+    renderPage()
+    const box = (): HTMLInputElement => screen.getByRole("checkbox", { name: "Đã ăn Phở bò" })
+
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Đã ăn Phở bò" }))
+
+    // 1,5 tô × 450 = 675, khi server chưa trả lời.
+    expect(await screen.findByText(/Đã ăn 675/)).toBeTruthy()
+    expect(box().checked).toBe(true)
+
+    reject(new Error("Mất mạng"))
+    expect(await screen.findByText("Mất mạng")).toBeTruthy()
+    expect(box().checked).toBe(false)
+  })
+
+  it("tích hai món liền nhau mà món đầu hỏng: chỉ món đầu trở lại, món sau còn nguyên", async () => {
+    const rice = { ...entry, id: "e2", foodId: "f2", foodName: "Cơm tấm" }
+    api.get.mockImplementation((path: string) =>
+      Promise.resolve(path.startsWith("/meals") ? day({ entries: [entry, rice] }) : []),
+    )
+    let reject!: (e: Error) => void
+    api.patch.mockReturnValueOnce(new Promise((_, no) => (reject = no))).mockReturnValue(new Promise(() => {}))
+    renderPage()
+    const box = (name: string): HTMLInputElement => screen.getByRole("checkbox", { name: `Đã ăn ${name}` })
+
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Đã ăn Phở bò" }))
+    fireEvent.click(box("Cơm tấm"))
+    await waitFor(() => expect(box("Cơm tấm").checked).toBe(true))
+
+    reject(new Error("Mất mạng"))
+    await waitFor(() => expect(box("Phở bò").checked).toBe(false))
+    expect(box("Cơm tấm").checked).toBe(true)
+  })
+
+  it("tích rồi bỏ tích liền tay: màn đổi ngay, hai lời gọi đi lần lượt để máy chủ không nhận ngược thứ tự", async () => {
+    api.get.mockImplementation((path: string) => Promise.resolve(path.startsWith("/meals") ? day() : []))
+    let first!: () => void
+    api.patch.mockReturnValueOnce(new Promise((ok) => (first = () => ok(entry)))).mockResolvedValue(entry)
+    renderPage()
+    const box = (): HTMLInputElement => screen.getByRole("checkbox", { name: "Đã ăn Phở bò" })
+
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Đã ăn Phở bò" }))
+    await waitFor(() => expect(box().checked).toBe(true))
+    fireEvent.click(box())
+    await waitFor(() => expect(box().checked).toBe(false))
+    expect(api.patch.mock.calls.map(([, body]) => body)).toEqual([{ eaten: true }])
+
+    first()
+    await waitFor(() => expect(api.patch.mock.calls.map(([, body]) => body)).toEqual([{ eaten: true }, { eaten: false }]))
+  })
 })
