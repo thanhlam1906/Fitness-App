@@ -12,10 +12,10 @@ export function formatNumber(value: number, digits = 3): string {
   return value < 0 && text !== "0" ? `-${text}` : text
 }
 
-/** Hiển thị số kg: bỏ ,0 thừa, giữ 1 số lẻ khi có (vd tạ đơn 2,5kg mỗi bên). */
+/** Hiển thị số kg: bỏ số lẻ thừa, giữ tới 2 số lẻ vì có bài tăng 1,25 kg mỗi lần (Overhead Press). */
 export function formatKg(kg: number | null | undefined): string {
   if (kg === null || kg === undefined) return "—"
-  return `${formatNumber(kg, 1)} kg`
+  return `${formatNumber(kg, 2)} kg`
 }
 
 /** "7/9/2026" từ ISO instant hoặc ISO date, theo giờ của máy. */

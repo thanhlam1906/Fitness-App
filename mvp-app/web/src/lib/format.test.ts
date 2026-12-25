@@ -10,8 +10,9 @@ describe("formatKg", () => {
     expect(formatKg(2.5)).toBe("2,5 kg")
   })
 
-  it("làm tròn 1 số lẻ", () => {
-    expect(formatKg(60.04)).toBe("60 kg")
+  it("giữ đủ mức tăng 1,25 kg: 36,3 kg thì không xếp được bánh tạ", () => {
+    expect(formatKg(36.25)).toBe("36,25 kg")
+    expect(formatKg(60.004)).toBe("60 kg")
   })
 
   it("null/undefined hiển thị gạch ngang, không phải NaN hay rỗng", () => {
