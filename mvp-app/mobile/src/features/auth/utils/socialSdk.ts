@@ -1,14 +1,23 @@
 import type { SocialProvider } from "@/features/auth/types"
 
 /**
+ * Client ID của WEB, không phải của Android: ID token cấp cho nó thì backend kiểm aud như bản web
+ * (SocialTokenVerifier.googleIdToken); client Android chỉ cần tồn tại trong cùng project Google Cloud. Mã công khai,
+ * để sẵn trong app như App ID Facebook (app.config.js) chứ không hỏi /auth/social-config như web: bấm nút là cửa sổ
+ * Google mở ngay, không chờ mạng (người dùng yêu cầu 12-25). Đổi GOOGLE_CLIENT_ID trên server thì phải đổi ở đây rồi
+ * dựng lại APK.
+ */
+const GOOGLE_WEB_CLIENT_ID = "1096647112849-pmo1vsoojll7l15t7ftnkp7llc18nll8.apps.googleusercontent.com"
+
+/**
  * Lấy token từ nút đăng nhập native của Google/Facebook. null = người dùng tự đóng cửa sổ.
  *
  * require trong hàm, không import ở đầu file: thư viện native chỉ có trong bản APK. Import ở đầu thì Expo Go và
  * bản iPhone build trước đợt này sập ngay lúc mở app, không chỉ lúc bấm nút.
  */
-export async function getSocialToken(provider: SocialProvider, googleWebClientId: string): Promise<string | null> {
+export async function getSocialToken(provider: SocialProvider): Promise<string | null> {
   try {
-    return provider === "google" ? await googleIdToken(googleWebClientId) : await facebookAccessToken()
+    return provider === "google" ? await googleIdToken() : await facebookAccessToken()
   } catch (e) {
     // Thiếu module native (Expo Go) ném lỗi "could not be found": báo rõ thay vì câu tiếng Anh khó hiểu.
     if (e instanceof Error && /could not be found|TurboModuleRegistry|native module/i.test(e.message)) {
@@ -18,12 +27,10 @@ export async function getSocialToken(provider: SocialProvider, googleWebClientId
   }
 }
 
-async function googleIdToken(webClientId: string): Promise<string | null> {
+async function googleIdToken(): Promise<string | null> {
   const { GoogleSignin, isErrorWithCode, statusCodes } =
     require("@react-native-google-signin/google-signin") as typeof import("@react-native-google-signin/google-signin")
-  // webClientId = Client ID của WEB: ID token cấp cho nó thì backend kiểm aud như bản web
-  // (SocialTokenVerifier.googleIdToken). Client Android chỉ cần tồn tại trong cùng project Google Cloud.
-  GoogleSignin.configure({ webClientId })
+  GoogleSignin.configure({ webClientId: GOOGLE_WEB_CLIENT_ID })
   try {
     await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true })
     const res = await GoogleSignin.signIn()
