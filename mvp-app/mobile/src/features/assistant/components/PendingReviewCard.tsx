@@ -24,7 +24,7 @@ export function PendingReviewCard({ threadId, review }: { threadId: string; revi
             {current.kind === "DETECT" ? "Chưa xem được video" : "Chấm không thành công"}
           </Text>
           {current.kind === "DETECT" ? (
-            <Text className="mt-0.5 text-[13px] text-text-muted">Bạn gõ tên bài muốn chấm, ví dụ "push-up".</Text>
+            <Text className="mt-0.5 text-[13px] text-text-muted">Gõ tên bài muốn chấm, ví dụ "push-up"</Text>
           ) : (
             current.error && <Text className="mt-0.5 text-[13px] text-text-muted">{current.error}</Text>
           )}
@@ -54,7 +54,6 @@ export function PendingReviewCard({ threadId, review }: { threadId: string; revi
             <Skeleton className="h-3 w-[55%]" />
             <Skeleton className="h-3 w-1/4" />
           </View>
-          <Text className="mt-2 text-[13px] text-text-muted">Không cần đợi ở đây, lát quay lại là thấy kết quả.</Text>
         </View>
       )}
     </View>

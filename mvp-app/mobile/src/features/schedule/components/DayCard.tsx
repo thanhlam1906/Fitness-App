@@ -8,7 +8,7 @@ import { dayTitle, nextPlannedAfter, parseIso, type MonthCell } from "@/features
 import { SKIP_REASONS } from "@/features/workout/types"
 import { cn } from "@/lib/cn"
 import { formatKg, formatNumber } from "@/lib/format"
-import { LoadDeltaBadge } from "~/components/LoadDeltaBadge"
+import { decisionReason, LoadDeltaBadge } from "~/components/LoadDeltaBadge"
 import { Button } from "~/components/ui/Button"
 import { Skeleton } from "~/components/ui/Skeleton"
 import { IconCircle, IconText } from "~/components/StatusViews"
@@ -271,7 +271,7 @@ function Decisions({ workout }: { workout: ScheduledWorkoutView }) {
           <LoadDeltaBadge decision={ex.loadDecision!} />
           <View className="flex-1">
             <Text className="text-xs leading-4 text-text-muted">
-              {ex.exerciseName}: {ex.loadDecision!.messageVi}
+              {ex.exerciseName}: {decisionReason(ex.loadDecision!)}
             </Text>
             <View className="mt-1">
               <WrongFeedbackButton source={{ loadDecisionId: ex.loadDecision!.id }} />

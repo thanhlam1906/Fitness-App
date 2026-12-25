@@ -84,7 +84,6 @@ export default function FinishSessionScreen() {
         <Text className="text-[17px] font-bold text-text">
           Buổi này nặng cỡ nào? <Text className="font-normal text-text-muted">(tuỳ chọn)</Text>
         </Text>
-        <Text className="mt-1 text-xs text-text-muted">4 là nhẹ nhàng, 10 là không thêm được rep nào.</Text>
         <View className="mt-3 flex-row gap-1.5">
           {RPE_CHOICES.map((value) => {
             const on = sessionRpe === value
@@ -103,15 +102,16 @@ export default function FinishSessionScreen() {
             )
           })}
         </View>
-        {sessionRpe != null && (
-          <Text className="mt-2.5 text-xs text-text-muted">RPE trung bình các set đã ghi: {stats.avgRpe ?? "—"}</Text>
-        )}
+        {/* Khác web: nghĩa ghi ngay ở hai đầu thang, không có câu giải thích (người dùng chốt 12-25). */}
+        <View className="mt-1.5 flex-row justify-between">
+          <Text className="text-xs text-text-muted">Nhẹ</Text>
+          <Text className="text-xs text-text-muted">Hết sức</Text>
+        </View>
       </View>
 
       <View className="mt-6">
-        <Text className="text-[17px] font-bold text-text">Có đau ở đâu không?</Text>
-        <Text className="mt-1 text-xs leading-5 text-text-muted">
-          Không đau thì bỏ qua. Báo đau sẽ giảm tạ, không phải chẩn đoán y tế.
+        <Text className="text-[17px] font-bold text-text">
+          Có đau ở đâu không? <Text className="font-normal text-text-muted">(tuỳ chọn)</Text>
         </Text>
         <View className="mt-3">
           <BodyMap
@@ -193,13 +193,11 @@ function Stat({ value, label }: { value: string; label: string }) {
 
 function summarise(sets: SetLogResponse[], exercises: { exerciseId: string; targetSets: number }[]) {
   const logged = sets.filter((s) => !s.skipped)
-  const rpes = sets.map((s) => s.rpe).filter((r): r is number => r != null)
   return {
     loggedSets: logged.length,
     volumeKg: Math.round(logged.reduce((sum, s) => sum + (s.reps ?? 0) * (s.loadKg ?? 0), 0)),
     doneExercises: exercises.filter((ex) => sets.filter((s) => s.exerciseId === ex.exerciseId).length >= ex.targetSets)
       .length,
-    avgRpe: rpes.length === 0 ? null : Math.round((rpes.reduce((a, b) => a + b, 0) / rpes.length) * 10) / 10,
   }
 }
 

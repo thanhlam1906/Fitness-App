@@ -1,6 +1,6 @@
-import { Text, View } from "react-native"
+import { Pressable, Text, View } from "react-native"
 import { useRouter } from "expo-router"
-import { Info } from "lucide-react-native"
+import { ChevronRight } from "lucide-react-native"
 import type { MealDay, Totals } from "@/features/nutrition/types"
 import { formatNumber } from "@/lib/format"
 import { colors } from "~/theme"
@@ -51,16 +51,14 @@ export function TotalsPanel({ day }: { day: MealDay }) {
         ))}
       </View>
       {!target && (
-        <View className="mt-2.5 flex-row items-start gap-2.5 rounded-[10px] bg-surface-2 px-3 py-2.5">
-          <Info color={colors.accent} size={16} />
-          <Text className="flex-1 text-[13px] text-text">
-            Điền chiều cao, cân nặng và năm sinh ở{" "}
-            <Text accessibilityRole="link" onPress={() => router.push("/settings/profile")} className="text-accent">
-              Hồ sơ
-            </Text>{" "}
-            để biết mức nên ăn.
-          </Text>
-        </View>
+        <Pressable
+          accessibilityRole="link"
+          onPress={() => router.push("/settings/profile")}
+          className="mt-2.5 min-h-11 flex-row items-center gap-2.5 rounded-[10px] bg-surface-2 px-3"
+        >
+          <Text className="flex-1 text-[13px] font-semibold text-accent">Điền hồ sơ để biết mức nên ăn</Text>
+          <ChevronRight color={colors.accent} size={16} />
+        </Pressable>
       )}
     </View>
   )

@@ -14,6 +14,7 @@ const BAR_MAX_PX = 80
 /**
  * Cài đặt › Tiến bộ — bản mobile của ProgressPage web. Mọi số do backend tính (ProgressService,
  * cùng phép tính trợ lý dùng), app chỉ hiển thị. Cột = khối lượng từng tuần cuộn 7 ngày, cũ trước.
+ * Khác web: không có câu nói cách tính (người dùng chốt 12-25).
  */
 export default function ProgressScreen() {
   const [weeks, setWeeks] = useState<(typeof RANGES)[number]>(4)
@@ -49,48 +50,39 @@ export default function ProgressScreen() {
                 <Skeleton className="h-[102px] flex-1" />
                 <Skeleton className="h-[102px] flex-1" />
               </View>
-              <Skeleton className="h-[222px]" />
+              <Skeleton className="h-[206px]" />
             </View>
           }
         />
       ) : (
-        <>
-          <View className="mt-3 flex-row flex-wrap gap-2">
-            <Tile label="Buổi đã tập" value={formatNumber(p.sessionsStarted)} note={`hoàn thành ${p.sessionsFinished}`} />
-            <Tile
-              label="RPE trung bình"
-              value={p.avgSessionRpe == null ? "—" : formatNumber(p.avgSessionRpe, 1)}
-              note={p.avgSessionRpe == null ? "chưa ghi RPE buổi nào" : "mỗi buổi"}
-            />
-            <View className="w-full rounded-md bg-surface p-3.5">
-              <TileHead label="Tổng khối lượng đã nâng" value={`${formatNumber(p.totalTonnageKg)} kg`} note="kg × rep của mọi set" />
-              <View className="mt-3 h-[110px] flex-row items-end gap-1.5" importantForAccessibility="no-hide-descendants">
-                {p.weekly.map((w, i) => (
-                  <View key={w.from} className="h-full min-w-0 flex-1 items-center justify-end gap-1.5">
-                    <View
-                      className="w-full rounded-t-[5px] border-t-2 border-accent bg-accent-tint"
-                      style={{ height: Math.max(heights[i], 2) }}
-                    />
-                    {/* 12 tuần: chỉ ghi nhãn cách một để chữ không đè nhau. Nhãn rộng hơn cột (w-10) thì mới đủ chỗ,
-                        Text của React Native không tự tràn ra ngoài cột như trên web. */}
-                    <Text className="w-10 text-center text-[10px] text-text-muted" numberOfLines={1} style={NUM}>
-                      {p.weekly.length > 8 && i % 2 === 1 ? " " : formatDayMonthShort(w.from)}
-                    </Text>
-                  </View>
-                ))}
-              </View>
+        <View className="mt-3 flex-row flex-wrap gap-2">
+          <Tile label="Buổi đã tập" value={formatNumber(p.sessionsStarted)} note={`hoàn thành ${p.sessionsFinished}`} />
+          <Tile label="RPE trung bình" value={p.avgSessionRpe == null ? "—" : formatNumber(p.avgSessionRpe, 1)} />
+          <View className="w-full rounded-md bg-surface p-3.5">
+            <TileHead label="Tổng khối lượng đã nâng" value={`${formatNumber(p.totalTonnageKg)} kg`} />
+            <View className="mt-3 h-[110px] flex-row items-end gap-1.5" importantForAccessibility="no-hide-descendants">
+              {p.weekly.map((w, i) => (
+                <View key={w.from} className="h-full min-w-0 flex-1 items-center justify-end gap-1.5">
+                  <View
+                    className="w-full rounded-t-[5px] border-t-2 border-accent bg-accent-tint"
+                    style={{ height: Math.max(heights[i], 2) }}
+                  />
+                  {/* 12 tuần: chỉ ghi nhãn cách một để chữ không đè nhau. Nhãn rộng hơn cột (w-10) thì mới đủ chỗ,
+                      Text của React Native không tự tràn ra ngoài cột như trên web. */}
+                  <Text className="w-10 text-center text-[10px] text-text-muted" numberOfLines={1} style={NUM}>
+                    {p.weekly.length > 8 && i % 2 === 1 ? " " : formatDayMonthShort(w.from)}
+                  </Text>
+                </View>
+              ))}
             </View>
           </View>
-          <Text className="mt-3.5 text-xs leading-5 text-text-muted">
-            Chỉ tính buổi đã tập trong app.
-          </Text>
-        </>
+        </View>
       )}
     </SettingsSubLayout>
   )
 }
 
-function Tile({ label, value, note }: { label: string; value: string; note: string }) {
+function Tile({ label, value, note }: { label: string; value: string; note?: string }) {
   return (
     // Hai ô một hàng như lưới 2 cột của web.
     <View className="grow basis-[45%] rounded-md bg-surface p-3.5">
@@ -99,14 +91,14 @@ function Tile({ label, value, note }: { label: string; value: string; note: stri
   )
 }
 
-function TileHead({ label, value, note }: { label: string; value: string; note: string }) {
+function TileHead({ label, value, note }: { label: string; value: string; note?: string }) {
   return (
     <>
       <Text className="text-[11px] text-text-muted">{label}</Text>
       <Text className="mt-1 text-[26px] font-extrabold leading-[32px] text-text" style={NUM}>
         {value}
       </Text>
-      <Text className="text-xs text-text-muted">{note}</Text>
+      {note && <Text className="text-xs text-text-muted">{note}</Text>}
     </>
   )
 }

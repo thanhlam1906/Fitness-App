@@ -23,9 +23,9 @@ import { colors } from "~/theme"
 
 const NUM = { fontVariant: ["tabular-nums" as const] }
 
-const OPTIONS: { Icon: typeof LayoutTemplate; title: string; desc: string; to: Href }[] = [
-  { Icon: LayoutTemplate, title: "Đổi chương trình mẫu", desc: "Soạn sẵn, tự tăng tải.", to: "/program" },
-  { Icon: PencilRuler, title: "Tự thiết kế lịch", desc: "Tự chọn ngày, bài và con số. Không tự tăng tải.", to: "/my-schedule" },
+const OPTIONS: { Icon: typeof LayoutTemplate; title: string; to: Href }[] = [
+  { Icon: LayoutTemplate, title: "Chọn chương trình khác", to: "/program" },
+  { Icon: PencilRuler, title: "Tự thiết kế lịch", to: "/my-schedule" },
 ]
 
 const dayMonth = (iso: string) => {
@@ -36,6 +36,7 @@ const dayMonth = (iso: string) => {
 /**
  * "Chương trình của tôi" (doc/design-chuong-trinh-v1.md, mockup doc/mockup-program/demo.html) — bản
  * mobile của MyProgramPage web: cả chương trình một lượt theo loại buổi, sửa một loại buổi, đổi ngày tập.
+ * Khác web: chỉ có tên và số, không có câu giải thích (người dùng chốt 12-25).
  */
 export default function MyProgramScreen() {
   const router = useRouter()
@@ -96,11 +97,6 @@ export default function MyProgramScreen() {
           </>
         )}
       </Text>
-      <View className={cn("mt-2.5 self-start rounded-full px-2 py-0.5", isCustom ? "bg-surface-2" : "bg-accent-tint")}>
-        <Text className={cn("text-[11px] font-bold", isCustom ? "text-text-muted" : "text-accent")}>
-          {isCustom ? "Không tự tăng tải" : "Tự tăng tải theo luật"}
-        </Text>
-      </View>
 
       <SectionTitle
         action={
@@ -127,19 +123,14 @@ export default function MyProgramScreen() {
           )
         })}
       </View>
-      {isCustom && (
-        <Text className="mt-3 text-xs leading-5 text-text-muted">
-          Lịch tự thiết kế gắn bài theo thứ.
-        </Text>
-      )}
 
-      <SectionTitle>{isCustom ? "Các buổi trong tuần" : "Các buổi · lặp lại theo thứ tự"}</SectionTitle>
+      <SectionTitle>Các buổi</SectionTitle>
       {days.map((day) => (
         <ProgramDayCard key={day.label} day={day} onEdit={() => setEditing(day)} onGuide={setGuide} />
       ))}
 
       <SectionTitle>Đổi cả chương trình</SectionTitle>
-      {OPTIONS.map(({ Icon, title, desc, to }) => (
+      {OPTIONS.map(({ Icon, title, to }) => (
         <Pressable
           key={title}
           accessibilityRole="link"
@@ -149,10 +140,7 @@ export default function MyProgramScreen() {
           <View className="size-[42px] items-center justify-center rounded-md bg-accent-tint">
             <Icon size={22} color={colors.accent} />
           </View>
-          <View className="flex-1">
-            <Text className="text-[15px] font-bold text-text">{title}</Text>
-            <Text className="mt-0.5 text-xs leading-4 text-text-muted">{desc}</Text>
-          </View>
+          <Text className="flex-1 text-[15px] font-bold text-text">{title}</Text>
           <ChevronRight size={18} color={colors["text-muted"]} />
         </Pressable>
       ))}
@@ -250,7 +238,6 @@ function MyProgramSkeleton() {
         <Skeleton className="h-5 w-12" />
         <Skeleton className="mt-3 h-8 w-64" />
         <Skeleton className="mt-2 h-4 w-48" />
-        <Skeleton className="mt-2.5 h-5 w-32 rounded-full" />
         <Skeleton className="mb-2.5 mt-6 h-3 w-40" />
         <View className="flex-row gap-1.5">
           {Array.from({ length: 7 }, (_, i) => (

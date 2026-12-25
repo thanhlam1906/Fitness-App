@@ -50,16 +50,12 @@ const STEPS = ["DISCLAIMER", "BODY", "GOAL", "EQUIPMENT", "EXPERIENCE"] as const
 type Step = (typeof STEPS)[number]
 type Icon = ComponentType<{ color: string; size?: number }>
 
-// hint chỉ khi nói điều màn không tự cho thấy: bước nào nhìn là hiểu thì không có dòng phụ.
-const HEADINGS: Record<Step, { title: string; hint?: string; icon: Icon }> = {
+// Khác web: chỉ có tiêu đề, không có dòng giải thích bên dưới (người dùng chốt 12-25).
+const HEADINGS: Record<Step, { title: string; icon: Icon }> = {
   DISCLAIMER: { title: "Trước khi bắt đầu", icon: ShieldCheck },
   BODY: { title: "Vài số về cơ thể bạn", icon: Ruler },
-  GOAL: { title: "Bạn muốn gì từ 8 tuần tới?", hint: "Đổi được sau ở Cài đặt.", icon: Target },
-  EQUIPMENT: {
-    title: "Bạn tập ở đâu, có những gì?",
-    hint: "Chương trình đề xuất chỉ dùng thiết bị bạn có.",
-    icon: Dumbbell,
-  },
+  GOAL: { title: "Mục tiêu của bạn là gì?", icon: Target },
+  EQUIPMENT: { title: "Bạn có những thiết bị nào?", icon: Dumbbell },
   EXPERIENCE: { title: "Bạn tập được bao lâu rồi?", icon: CalendarDays },
 }
 
@@ -145,7 +141,6 @@ export default function OnboardingScreen() {
       <Text className="mt-3.5 text-[28px] font-extrabold leading-[35px] tracking-[-0.5px] text-text">
         {heading.title}
       </Text>
-      {heading.hint && <Text className="mt-2.5 text-[13px] text-text-muted">{heading.hint}</Text>}
 
       <View className="mt-5 flex-1">
         {current === "DISCLAIMER" && (
@@ -372,9 +367,7 @@ function BodyStep({
           <View className="grow basis-[45%]" />
         </View>
         <View className="gap-1.5">
-          <Label>
-            Giới tính <Text className="opacity-70">(tuỳ chọn)</Text>
-          </Label>
+          <Label>Giới tính</Label>
           <View accessibilityRole="radiogroup" accessibilityLabel="Giới tính" className="flex-row flex-wrap gap-2">
             {GENDER_CHOICES.map((g) => {
               const on = gender === g.value
@@ -572,7 +565,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   )
 }
 
-/** Cùng khung với mọi bước: stepper, ô icon, tiêu đề, gợi ý, vùng nội dung và nút cuối. */
+/** Cùng khung với mọi bước: stepper, ô icon, tiêu đề, vùng nội dung và nút cuối. */
 function OnboardingSkeleton() {
   return (
     <Screen>
@@ -580,7 +573,6 @@ function OnboardingSkeleton() {
         <Skeleton className="h-1.5" />
         <Skeleton className="mt-6 size-[52px] rounded-[14px]" />
         <Skeleton className="mt-3.5 h-8 w-56" />
-        <Skeleton className="mt-2.5 h-4 w-64" />
         <Skeleton className="mt-5 h-48" />
         <Skeleton className="mt-auto h-12" />
       </View>

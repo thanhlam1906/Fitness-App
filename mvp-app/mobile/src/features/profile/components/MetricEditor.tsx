@@ -9,6 +9,7 @@ import { cleanDecimal, parseDecimal } from "~/lib/number"
  * hợp lệ giống backend (@Valid BodyMetricRequest), ngoài khoảng thì khoá nút Lưu.
  */
 export function MetricEditor({
+  label,
   unit,
   decimal,
   min,
@@ -17,7 +18,9 @@ export function MetricEditor({
   pending,
   onSave,
 }: {
-  unit: string
+  /** Tên ô cho trình đọc màn hình khi số không có đơn vị (năm sinh). */
+  label?: string
+  unit?: string
   decimal?: boolean
   min?: number
   max?: number
@@ -32,14 +35,14 @@ export function MetricEditor({
   return (
     <View className="flex-row items-center gap-2.5">
       <Input
-        accessibilityLabel={unit}
+        accessibilityLabel={label ?? unit}
         keyboardType={decimal ? "decimal-pad" : "number-pad"}
         className="w-32"
         style={{ fontVariant: ["tabular-nums"] }}
         value={value}
         onChangeText={(t) => setValue(decimal ? cleanDecimal(t) : t.replace(/\D/g, ""))}
       />
-      <Text className="text-sm text-text-muted">{unit}</Text>
+      {unit && <Text className="text-sm text-text-muted">{unit}</Text>}
       <Button size="sm" disabled={!valid || pending} onPress={() => onSave(parsed)}>
         {pending ? "Đang lưu…" : "Lưu"}
       </Button>

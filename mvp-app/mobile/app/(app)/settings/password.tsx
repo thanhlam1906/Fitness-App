@@ -38,9 +38,6 @@ export default function ChangePasswordScreen() {
 
   return (
     <SettingsSubLayout title="Đổi mật khẩu">
-      <Text className="mt-3 text-sm text-text-muted">
-        Đổi xong, các thiết bị khác đang đăng nhập tài khoản này sẽ bị đăng xuất.
-      </Text>
       <View className="mt-5 gap-3.5">
         <AuthField
           control={control}

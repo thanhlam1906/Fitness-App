@@ -18,6 +18,7 @@ import { Skeleton } from "~/components/ui/Skeleton"
 import { IconText, StatusBlock, type Tone } from "~/components/StatusViews"
 import { loadableExercises, useCandidates, type TemplateCandidate } from "~/features/program/api/useCandidates"
 import { useCreateProgram } from "~/features/program/api/useCreateProgram"
+import { fitFor } from "~/features/program/utils/fitFor"
 import { useProfile } from "~/features/profile/api/useProfile"
 import { useOpenFirstWorkout } from "~/features/schedule/api/useSchedule"
 import { colors } from "~/theme"
@@ -127,13 +128,8 @@ export default function ProgramScreen() {
         className="text-[28px] font-extrabold leading-[35px] tracking-[-0.5px] text-text"
         style={{ fontVariant: ["tabular-nums"] }}
       >
-        {exact.length > 0 ? `${exact.length} chương trình phù hợp` : "Chọn chương trình gần nhất"}
+        {exact.length > 0 ? `${exact.length} chương trình phù hợp` : "Chọn chương trình"}
       </Text>
-      {exact.length === 0 && (
-        <Text className="mt-2 text-[13px] leading-5 text-text-muted">
-          Chưa có chương trình đúng số buổi/tuần bạn chọn.
-        </Text>
-      )}
 
       <View className="mt-5 gap-3">{main.map((template, i) => card(template, ORDINALS[i] ?? `Phương án ${i + 1}`))}</View>
 
@@ -184,7 +180,6 @@ export default function ProgramScreen() {
               )
             })}
           </View>
-          <Text className="mt-2 text-[11px] text-text-muted">Đổi được sau, không mất tiến độ.</Text>
           {trainingDays.length === 0 && (
             <IconText small className="mt-2">
               Chọn ít nhất một ngày tập.
@@ -207,10 +202,8 @@ export default function ProgramScreen() {
           {/* Template tay không không có bài nào cần tạ: bỏ cả mục, không để tiêu đề trơ. */}
           {loadable.length > 0 && (
             <>
-              <SectionTitle className="mt-6">Mức tạ khởi điểm</SectionTitle>
-              <Text className="mt-2 text-[13px] leading-5 text-text-muted">
-                Mức bạn làm 2 set mà còn dư sức. Bỏ trống thì lịch không gợi ý tạ.
-              </Text>
+              {/* Khác web: tên mục nói luôn cần nhập mức nào, không có câu giải thích bên dưới. */}
+              <SectionTitle className="mt-6">Mức tạ nâng thoải mái (tuỳ chọn)</SectionTitle>
               <View className="mt-3 gap-3">
                 {loadable.map((exercise) => (
                   <View key={exercise.slug} className="flex-row items-center gap-3">
@@ -261,6 +254,7 @@ function TemplateCard({
   selected: boolean
   onSelect: () => void
 }) {
+  const fit = fitFor(template.methodology)
   return (
     <Pressable
       accessibilityRole="radio"
@@ -287,9 +281,7 @@ function TemplateCard({
         )}
       </View>
       <Text className="mt-2 text-[19px] font-bold text-text">{template.name}</Text>
-      {template.methodology && (
-        <Text className="mt-2 text-[13px] leading-5 text-text-muted">{template.methodology}</Text>
-      )}
+      {fit && <Text className="mt-2 text-[13px] leading-5 text-text-muted">{fit}</Text>}
       <View className="mt-3 flex-row flex-wrap gap-1.5">
         <Tag selected={selected}>
           {template.sessionsMin === template.sessionsMax
@@ -297,7 +289,6 @@ function TemplateCard({
             : `${template.sessionsMin}–${template.sessionsMax}`}{" "}
           buổi/tuần
         </Tag>
-        <Tag selected={selected}>{template.days.length} buổi trong chu kỳ</Tag>
         <Tag selected={selected}>{equipmentLabel(template.requiredEquipment)}</Tag>
       </View>
 

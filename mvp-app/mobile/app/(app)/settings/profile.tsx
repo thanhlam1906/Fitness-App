@@ -10,6 +10,8 @@ import { LoadState, SettingsSubLayout } from "~/features/profile/components/Sett
 import { usePatchProfile, useProfile, useSaveBodyMetric } from "~/features/profile/api/useProfile"
 import { IconText } from "~/components/StatusViews"
 
+const THIS_YEAR = new Date().getFullYear()
+
 /**
  * Cài đặt › Hồ sơ — bản mobile của ProfilePage web. Danh sách dòng CHỈ ĐỌC, bấm "Sửa" mở ô nhập tại
  * chỗ: mở ra là đọc được số của mình, không phải nhìn một trang toàn form.
@@ -26,7 +28,7 @@ export default function ProfileScreen() {
           error={profile.error}
           skeleton={
             <View className="mt-5 gap-2">
-              {Array.from({ length: 6 }, (_, i) => (
+              {Array.from({ length: 7 }, (_, i) => (
                 <Skeleton key={i} className="h-14" />
               ))}
             </View>
@@ -64,6 +66,20 @@ export default function ProfileScreen() {
               initial={metric?.heightCm}
               pending={saveBodyMetric.isPending}
               onSave={(heightCm) => saveBodyMetric.mutate({ heightCm }, { onSuccess: close })}
+            />
+          )}
+        </EditableRow>
+
+        {/* Khác web: năm sinh sửa được ở đây. Bỏ trống lúc khai hồ sơ thì thực đơn không tính được mức nên ăn. */}
+        <EditableRow label="Năm sinh" value={data.birthYear == null ? "—" : String(data.birthYear)}>
+          {(close) => (
+            <MetricEditor
+              label="Năm sinh"
+              min={THIS_YEAR - 90}
+              max={THIS_YEAR - 13}
+              initial={data.birthYear}
+              pending={patch.isPending}
+              onSave={(birthYear) => patch.mutate({ birthYear }, { onSuccess: close })}
             />
           )}
         </EditableRow>

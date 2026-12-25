@@ -62,10 +62,7 @@ function Body({
         onCancel={() => !change.isPending && onClose()}
         onConfirm={() => change.mutate(sorted, { onSuccess: onClose })}
       />
-      <Text className="px-4 pb-2.5 text-center text-xs leading-5 text-text-muted">
-        {"Các buổi chưa tập dời sang ngày mới, giữ đúng thứ tự."}
-      </Text>
-      <ScrollView className="px-4" contentContainerClassName="pb-4">
+      <ScrollView className="px-4" contentContainerClassName="pb-4 pt-1">
         <View className="flex-row gap-1.5">
           {WEEKDAY_LABELS.map((w, i) => {
             const day = i + 1
@@ -93,7 +90,7 @@ function Body({
         )}
         {outOfRange && (
           <Notice icon={TriangleAlert} tone="warn" className="mt-3 border border-warn/30" textClassName="text-xs">
-            Chương trình này soạn cho {range} buổi/tuần.
+            Nên tập {range} buổi/tuần
           </Notice>
         )}
         {preview.length > 0 && (

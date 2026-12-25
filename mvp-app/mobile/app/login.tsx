@@ -143,7 +143,7 @@ function NewPasswordStep({
   }
 
   return (
-    <AuthLayout title="Đặt mật khẩu mới" subtitle="Bạn đang dùng mật khẩu tạm. Đặt mật khẩu mới để tiếp tục.">
+    <AuthLayout title="Đặt mật khẩu mới" subtitle="Bạn đang dùng mật khẩu tạm">
       <View className="gap-3.5">
         <AuthField
           control={control}

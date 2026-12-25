@@ -8,7 +8,7 @@ import { cn } from "@/lib/cn"
 import { exerciseImageUrl } from "@/lib/exerciseImage"
 import { formatKg } from "@/lib/format"
 import { ExerciseImage } from "~/components/ExerciseImage"
-import { LoadDeltaBadge } from "~/components/LoadDeltaBadge"
+import { decisionReason, LoadDeltaBadge } from "~/components/LoadDeltaBadge"
 import { Button } from "~/components/ui/Button"
 import { Skeleton } from "~/components/ui/Skeleton"
 import { IconText } from "~/components/StatusViews"
@@ -70,7 +70,7 @@ export function ExerciseLogger({
         <View className="mt-2 gap-1">
           <View className="flex-row items-baseline gap-2">
             <LoadDeltaBadge decision={exercise.loadDecision} />
-            <Text className="flex-1 text-xs text-text-muted">{exercise.loadDecision.messageVi}</Text>
+            <Text className="flex-1 text-xs text-text-muted">{decisionReason(exercise.loadDecision)}</Text>
           </View>
           {/* Bất biến: mọi góp ý do máy sinh ra có nút "cái này sai" — kể cả lý do đổi tải giữa buổi. */}
           <WrongFeedbackButton source={{ loadDecisionId: exercise.loadDecision.id }} />
@@ -418,9 +418,8 @@ function SubstitutePanel({ exercise, taken }: { exercise: ScheduledExerciseView;
 
   return (
     <View className="mt-3 gap-2 rounded-md bg-surface p-3">
-      <Text className="text-xs leading-5 text-text-muted">
-        {painSwap && "Đổi cho buổi này và các buổi sau. "}Set và rep giữ nguyên, tạ nhập lại.
-      </Text>
+      {/* Khác web: tiêu đề nói luôn đổi cho những buổi nào, không có câu giải thích (người dùng chốt 12-25). */}
+      <Text className="text-sm font-bold text-text">{painSwap ? "Thay bài từ buổi này trở đi" : "Thay bài buổi này"}</Text>
       {suggestions.isLoading && (
         // Khung của hàng nút bài gợi ý.
         <View accessible accessibilityLabel="Đang tải" className="flex-row flex-wrap gap-2">

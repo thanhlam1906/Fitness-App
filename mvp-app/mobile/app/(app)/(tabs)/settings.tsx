@@ -19,6 +19,7 @@ const NUM = { fontVariant: ["tabular-nums" as const] }
 /**
  * Tab Cài đặt (doc/design-cai-dat-v1.md, mockup doc/mockup-settings/demo.html) — bản mobile của
  * SettingsPage web: thẻ tóm tắt rồi các dòng mở màn con. Đăng xuất thì guard tự đưa về màn đăng nhập.
+ * Khác web: dòng phụ chỉ có khi là số liệu của người dùng, không tả lại tên mục (người dùng chốt 12-25).
  */
 export default function SettingsScreen() {
   const { logout } = useAuth()
@@ -71,7 +72,7 @@ export default function SettingsScreen() {
       </View>
 
       <Group title="Tập luyện">
-        <Row to="/settings/profile" Icon={User} accent title="Hồ sơ" sub="Cân nặng, mục tiêu, thiết bị…" />
+        <Row to="/settings/profile" Icon={User} accent title="Hồ sơ" />
         <Row
           to={program.data ? "/my-program" : "/program"}
           Icon={ListChecks}
@@ -88,20 +89,28 @@ export default function SettingsScreen() {
           to="/settings/progress"
           Icon={TrendingUp}
           title="Tiến bộ"
-          sub={progress.data ? `4 tuần qua: ${progress.data.sessionsStarted} buổi` : "Buổi tập, khối lượng, RPE"}
+          sub={progress.data ? `4 tuần qua: ${progress.data.sessionsStarted} buổi` : progress.isLoading ? null : undefined}
         />
         <Row
           to="/settings/weight"
           Icon={Scale}
           title="Lịch sử cân nặng"
-          sub={weighIns == null ? "Các lần bạn cập nhật" : weighIns === 0 ? "Chưa có lần đo nào" : `${weighIns} lần cập nhật`}
+          sub={
+            weighIns != null
+              ? weighIns === 0
+                ? "Chưa có lần đo nào"
+                : `${weighIns} lần cập nhật`
+              : metrics.isLoading
+                ? null
+                : undefined
+          }
         />
       </Group>
 
       <Group title="Khác">
         <Row to="/settings/password" Icon={KeyRound} title="Đổi mật khẩu" />
-        <Row to="/settings/privacy" Icon={ShieldCheck} title="Dữ liệu & quyền riêng tư" sub="Camera, video, trợ lý" />
-        <Row to="/settings/about" Icon={Info} title="Giới thiệu & điều khoản" sub="Cam kết an toàn" />
+        <Row to="/settings/privacy" Icon={ShieldCheck} title="Dữ liệu & quyền riêng tư" />
+        <Row to="/settings/about" Icon={Info} title="Giới thiệu & điều khoản" />
       </Group>
 
       <Pressable

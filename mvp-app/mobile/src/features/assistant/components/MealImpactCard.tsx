@@ -107,7 +107,7 @@ export function MealImpactCard({ impact, messageId, threadId }: { impact: MealIm
           </View>
           {target && (
             <Text className="mt-1.5 text-[13px] text-text-muted">
-              {capitalize(diffLabel(after.kcal, target.kcal))} calo so với mức nên ăn hôm nay.
+              {capitalize(diffLabel(after.kcal, target.kcal))} calo
             </Text>
           )}
           <Text className="mt-2.5 text-[13px] text-text-muted">Ghi vào bữa</Text>

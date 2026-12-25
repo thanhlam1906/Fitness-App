@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { Pressable, ScrollView, Text, View } from "react-native"
+import { FlatList, Pressable, Text, View } from "react-native"
 import { ChevronRight, Search } from "lucide-react-native"
 import { formatNumber } from "@/lib/format"
 import { filterFoods } from "@/lib/food"
@@ -10,12 +10,9 @@ import { colors } from "~/theme"
 
 type PickableFood = { id: string; nameVi: string; portionLabel: string; kcal: number }
 
-/** Như web: hơn 50 dòng thì gõ thêm chữ, khung trượt điện thoại không cần cuộn hàng trăm dòng. */
-const LIMIT = 50
-
 /**
  * Bản mobile của web/src/components/FoodPicker.tsx: khung tìm món dùng ở tab Thực đơn và nút "Đổi"/"Chọn món" của thẻ
- * trợ lý. Chỉ chọn được món trong danh sách admin quản lý.
+ * trợ lý. Chỉ chọn được món trong danh sách admin quản lý. Khác web: cuộn hết được danh sách, không dừng ở món thứ 50.
  */
 export function FoodPicker<T extends PickableFood>({
   open,
@@ -31,7 +28,6 @@ export function FoodPicker<T extends PickableFood>({
   onPick: (food: T) => void
 }) {
   const [query, setQuery] = useState("")
-  const shown = foods ? filterFoods(foods, query).slice(0, LIMIT) : []
 
   return (
     <Sheet open={open} onClose={onClose} label={title} className="h-[80%]">
@@ -42,28 +38,33 @@ export function FoodPicker<T extends PickableFood>({
         </View>
         <Input
           accessibilityLabel="Tìm món"
-          placeholder="Tìm món, gõ không dấu cũng được"
+          placeholder="Tìm món"
           value={query}
           onChangeText={setQuery}
           className="flex-1 pl-10"
           autoCorrect={false}
         />
       </View>
-      <ScrollView className="mt-2 flex-1" contentContainerClassName="px-4 pb-6" keyboardShouldPersistTaps="handled">
-        {!foods ? (
-          <View accessible accessibilityLabel="Đang tải" className="gap-3 pt-2">
-            {[0, 1, 2, 3, 4].map((i) => (
-              <Skeleton key={i} className="h-10" />
-            ))}
-          </View>
-        ) : shown.length === 0 ? (
-          <Text className="py-6 text-center text-sm text-text-muted">
-            Không có món nào khớp. Thử tên ngắn hơn, hoặc chọn món gần giống.
-          </Text>
-        ) : (
-          shown.map((food) => (
+      {!foods ? (
+        <View accessible accessibilityLabel="Đang tải" className="mt-2 flex-1 gap-3 px-4 pt-2">
+          {[0, 1, 2, 3, 4].map((i) => (
+            <Skeleton key={i} className="h-10" />
+          ))}
+        </View>
+      ) : (
+        <FlatList
+          // Gõ tìm thì dựng lại để về đầu danh sách: FlatList giữ nguyên chỗ đang cuộn.
+          key={query}
+          className="mt-2 flex-1"
+          contentContainerClassName="px-4 pb-6"
+          keyboardShouldPersistTaps="handled"
+          data={filterFoods(foods, query)}
+          keyExtractor={(food) => food.id}
+          ListEmptyComponent={
+            <Text className="py-6 text-center text-sm text-text-muted">Không có món nào khớp.</Text>
+          }
+          renderItem={({ item: food }) => (
             <Pressable
-              key={food.id}
               accessibilityRole="button"
               accessibilityLabel={`${food.nameVi}, ${food.portionLabel}, ${formatNumber(food.kcal)} calo`}
               onPress={() => onPick(food)}
@@ -76,9 +77,9 @@ export function FoodPicker<T extends PickableFood>({
               <Text className="text-[13px] text-text-muted">{formatNumber(food.kcal)} calo</Text>
               <ChevronRight color={colors["text-muted"]} size={16} />
             </Pressable>
-          ))
-        )}
-      </ScrollView>
+          )}
+        />
+      )}
     </Sheet>
   )
 }

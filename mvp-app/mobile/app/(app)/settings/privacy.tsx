@@ -1,33 +1,25 @@
 import type { ComponentType, ReactNode } from "react"
 import { Text, View } from "react-native"
-import { Camera, Image as ImageIcon, MessageCircle, Trash2 } from "lucide-react-native"
+import { Camera, Image as ImageIcon, MessageCircle } from "lucide-react-native"
 import { SettingsSubLayout } from "~/features/profile/components/SettingsSubLayout"
 import { colors } from "~/theme"
 
 /**
- * Cài đặt › Dữ liệu & quyền riêng tư — bản mobile của PrivacyPage web. Chỉ nói điều app THẬT SỰ làm. Cuộc trò chuyện
- * trợ lý lưu trên máy chủ, xoá từng cuộc ở danh sách trong màn Trợ lý.
+ * Cài đặt › Dữ liệu & quyền riêng tư — bản mobile của PrivacyPage web. Chỉ nói điều app THẬT SỰ làm. Viết ngắn hơn web:
+ * mỗi thứ một dòng, chỉ gửi đi đâu và giữ hay xoá (người dùng chốt 12-25).
  */
 export default function PrivacyScreen() {
   return (
     <SettingsSubLayout title="Dữ liệu & quyền riêng tư">
       <View className="mt-4 gap-2.5">
-        <Card Icon={Camera} title="Chấm form">
-          Video chỉ gửi đi khi bạn <Text className="font-semibold text-text">bấm gửi</Text> ở màn Trợ lý. Máy phân tích,
-          không ai xem video.
-        </Card>
-        <Card Icon={Trash2} title="Video bạn gửi">
-          Video bị <Text className="font-semibold text-text">xoá ngay sau khi chấm</Text>, kể cả khi chấm lỗi. Không ai
-          tải lại được, kể cả quản trị viên.
+        <Card Icon={Camera} title="Video chấm form">
+          Máy chấm, không ai xem. <Text className="font-semibold text-text">Xoá ngay sau khi chấm</Text>.
         </Card>
         <Card Icon={ImageIcon} title="Ảnh món ăn">
-          Ảnh được gửi tới OpenAI để nhận ra món, <Text className="font-semibold text-text">app không lưu ảnh</Text>.
-          Cuộc trò chuyện chỉ ghi là bạn đã gửi một ảnh.
+          Gửi tới OpenAI để nhận ra món. <Text className="font-semibold text-text">App không lưu ảnh</Text>.
         </Card>
-        <Card Icon={MessageCircle} title="Trợ lý">
-          Cuộc trò chuyện lưu <Text className="font-semibold text-text">trên máy chủ</Text>. Xoá một cuộc là xoá hẳn câu
-          hỏi và câu trả lời đó, bấm thùng rác ở danh sách cuộc trò chuyện trong màn Trợ lý. Góp ý bạn đã gửi được giữ để
-          cải thiện trợ lý.
+        <Card Icon={MessageCircle} title="Trò chuyện với trợ lý">
+          Lưu <Text className="font-semibold text-text">trên máy chủ</Text>, xoá là mất hẳn. Góp ý đã gửi thì giữ lại.
         </Card>
       </View>
     </SettingsSubLayout>

@@ -27,7 +27,7 @@ export function FormCheckStartCard({ formCheck }: { formCheck: FormCheckStart })
     <View className="mt-2.5 rounded-lg border border-border bg-surface px-3.5 pb-3.5 pt-3">
       <Text className="text-base font-extrabold text-text">Chấm form: {formCheck.nameEn}</Text>
       <Text className="mt-0.5 text-[13px] text-text-muted" style={{ fontVariant: ["tabular-nums"] }}>
-        {`Bài này cần ${views.length} góc quay, mỗi góc một video.`}
+        {`${views.length} góc quay, mỗi góc một video`}
       </Text>
       <View className="mt-2 flex-row flex-wrap gap-2">
         {views.map((view) => {

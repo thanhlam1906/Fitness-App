@@ -154,7 +154,7 @@ export function ProgramDayEditSheet({
     >
       <EditBody
         title={`Sửa buổi ${label}`}
-        subtitle={`Áp cho ${remaining} buổi ${label} còn lại, từ ${shortDayTitle(workout.scheduledOn)}.`}
+        subtitle={`${remaining} buổi còn lại · từ ${shortDayTitle(workout.scheduledOn)}`}
         exercises={workout.exercises}
         onSave={save}
         onClose={onClose}

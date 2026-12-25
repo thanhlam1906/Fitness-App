@@ -51,9 +51,7 @@ export function ThreadList({
         confirming === t.id ? (
           <View key={t.id} className="rounded-md border border-border p-3.5">
             <Text className="font-bold text-text">Xoá cuộc trò chuyện này?</Text>
-            <Text className="mt-1 text-[13px] leading-5 text-text-muted">
-              Câu hỏi và câu trả lời bị xoá hẳn, không khôi phục được. Góp ý bạn đã gửi được giữ để cải thiện trợ lý.
-            </Text>
+            <Text className="mt-1 text-[13px] leading-5 text-text-muted">Không khôi phục được.</Text>
             {remove.isError && <IconText className="mt-2">{remove.error.message}</IconText>}
             <View className="mt-3 flex-row gap-2">
               <Button variant="secondary" size="sm" className="flex-1" onPress={() => setConfirming(null)}>

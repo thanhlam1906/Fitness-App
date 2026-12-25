@@ -68,9 +68,7 @@ export function FormCheckResultCard({ review, onSendMore }: { review: Review; on
       )}
 
       {review.status === "DONE" && (
-        <Text className="mt-3 text-[11px] leading-4 text-text-muted">
-          Chấm theo số đo góc khớp và quy chuẩn HLV đặt, có thể sai, không phải đánh giá y tế.
-        </Text>
+        <Text className="mt-3 text-[11px] leading-4 text-text-muted">Máy chấm, có thể sai.</Text>
       )}
     </View>
   )

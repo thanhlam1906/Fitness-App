@@ -24,7 +24,7 @@ export default function AboutScreen() {
         <View className="mt-4 flex-row items-center gap-2 rounded-md bg-success-tint px-3 py-2.5">
           <Check size={16} color={colors.success} />
           <Text className="flex-1 text-[13px] font-semibold text-success" style={{ fontVariant: ["tabular-nums"] }}>
-            Bạn đã đồng ý cam kết an toàn ngày {formatDate(acceptedAt)}
+            Đã đồng ý ngày {formatDate(acceptedAt)}
           </Text>
         </View>
       )}

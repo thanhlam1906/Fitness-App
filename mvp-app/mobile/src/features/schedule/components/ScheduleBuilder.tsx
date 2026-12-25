@@ -1,5 +1,6 @@
 import { useState } from "react"
 import { Pressable, Text, View } from "react-native"
+import { useQueryClient } from "@tanstack/react-query"
 import { ChevronDown, Plus, TriangleAlert } from "lucide-react-native"
 import { WEEKDAYS } from "@/features/program/types/schema"
 import {
@@ -22,6 +23,7 @@ import { ExercisePicker } from "~/features/schedule/components/ExercisePicker"
 import { isoDay, START_OFFSETS, startLabel } from "~/lib/dates"
 import { cleanDecimal } from "~/lib/number"
 import { useCreateCustomProgram } from "~/features/schedule/api/useCustomProgram"
+import { scheduleQuery } from "~/features/schedule/api/useSchedule"
 import { useExercises } from "~/features/exercise/api/useExercises"
 import { colors } from "~/theme"
 import { IconText, Notice } from "~/components/StatusViews"
@@ -36,6 +38,10 @@ const WEEKS = range(1, 12)
 export function ScheduleBuilder({ onCreated }: { onCreated: () => void }) {
   const exercises = useExercises()
   const createProgram = useCreateCustomProgram()
+  const queryClient = useQueryClient()
+  // Chụp một lần lúc mở màn: tạo xong, lịch mới về toàn buổi chưa tập, đọc lại thì cảnh báo nháy lên ngay trước khi rời màn.
+  const [current] = useState(() => queryClient.getQueryData(scheduleQuery.queryKey))
+  const running = current?.workouts.some((w) => w.status === "PLANNED")
 
   const [draft, setDraft] = useState<Draft>({})
   const [startOffset, setStartOffset] = useState(0)
@@ -179,10 +185,12 @@ export function ScheduleBuilder({ onCreated }: { onCreated: () => void }) {
         <IconText className="mt-3">Tạo lịch thất bại: {createProgram.error.message}</IconText>
       )}
 
-      {/* Người dùng chốt viết ngắn (09-26): chỉ hai điều cần biết trước khi bấm. */}
-      <Notice icon={TriangleAlert} tone="warn" className="mt-4 border border-warn/30" textClassName="text-xs">
-        Chương trình đang dùng sẽ dừng. Lịch này không tự tăng tải.
-      </Notice>
+      {/* Hai điều cần biết trước khi bấm (người dùng chốt 09-26). Khác web: người chưa có lịch nào thì không mất gì, không báo. */}
+      {current && (
+        <Notice icon={TriangleAlert} tone="warn" className="mt-4 border border-warn/30" textClassName="text-xs">
+          {running && "Chương trình đang tập sẽ dừng. "}Lịch này không tự tăng tạ.
+        </Notice>
+      )}
 
       <Button
         className="mt-4 w-full"
