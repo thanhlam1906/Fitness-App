@@ -179,6 +179,10 @@ public class ProgramTemplateService {
 			}
 			days.add(new CycleDay(d + 1, day.label().trim(), list));
 		}
+		// Lịch nhận ra loại buổi qua tên (Sửa buổi, Tập tiếp): hai buổi trùng tên mà khác bài thì bị gộp làm một.
+		if (days.stream().map(CycleDay::label).distinct().count() < days.size()) {
+			throw badRequest("Tên các buổi không được trùng nhau");
+		}
 
 		Map<String, Exercise> known = exercises.findBySlugIn(List.copyOf(slugs)).stream()
 				.collect(Collectors.toMap(Exercise::getSlug, Function.identity()));

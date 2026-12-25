@@ -20,6 +20,7 @@ import { Button } from "~/components/ui/Button"
 import { Skeleton } from "~/components/ui/Skeleton"
 import { StatusBlock } from "~/components/StatusViews"
 import { DayCard } from "~/features/schedule/components/DayCard"
+import { ProgramEndedCard } from "~/features/schedule/components/ProgramEndedCard"
 import { useNewDayOnResume, useRefreshOnFocus } from "~/lib/focus"
 import { useSchedule } from "~/features/schedule/api/useSchedule"
 import { colors } from "~/theme"
@@ -71,6 +72,8 @@ export default function ScheduleScreen() {
   const cells = toMonth(year, month, workouts, restDays)
   const cell = cells.find((c) => c.date === selected)!
   const progress = weekProgress(workouts, schedule.data!.startDate)
+  // Buổi hôm nay chưa tập vẫn là PLANNED, nên tập xong hoặc qua ngày thì lịch mới hết.
+  const ended = workouts.every((w) => w.status !== "PLANNED")
 
   // Chỉ lật trong các tháng có buổi của chương trình.
   const months = programMonths(workouts)
@@ -140,7 +143,9 @@ export default function ScheduleScreen() {
         ))}
       </View>
 
-      <DayCard cell={cell} workouts={workouts} />
+      {ended && <ProgramEndedCard workouts={workouts} />}
+      {/* Hết lịch rồi thì thẻ của ngày trống chỉ nhắc lại điều thẻ trên vừa nói. */}
+      {(!ended || cell.workout) && <DayCard cell={cell} workouts={workouts} />}
     </Screen>
   )
 }

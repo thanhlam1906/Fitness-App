@@ -7,6 +7,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { StatusBlock } from "@/components/StatusViews"
 import { cn } from "@/lib/cn"
 import { DayCard } from "@/features/schedule/components/DayCard"
+import { ProgramEndedCard } from "@/features/schedule/components/ProgramEndedCard"
 import type { ScheduledWorkoutView } from "@/features/schedule/types"
 import { useSchedule } from "@/features/schedule/api/useSchedule"
 import { dayTitle, parseIso, programMonths, toIso, toMonth, WEEKDAY_LABELS, weekProgress, type MonthCell } from "@/features/schedule/utils/weeks"
@@ -67,6 +68,8 @@ export function SchedulePage() {
   const cells = toMonth(year, month, workouts, restDays)
   const cell = cells.find((c) => c.date === selected)!
   const progress = weekProgress(workouts, schedule.data!.startDate)
+  // Buổi hôm nay chưa tập vẫn là PLANNED, nên tập xong hoặc qua ngày thì lịch mới hết.
+  const ended = workouts.every((w) => w.status !== "PLANNED")
 
   // Chỉ lật trong các tháng có buổi của chương trình.
   const months = programMonths(workouts)
@@ -139,7 +142,9 @@ export function SchedulePage() {
         ))}
       </div>
 
-      <DayCard cell={cell} workouts={workouts} />
+      {ended && <ProgramEndedCard workouts={workouts} />}
+      {/* Hết lịch rồi thì thẻ của ngày trống chỉ nhắc lại điều thẻ trên vừa nói. */}
+      {(!ended || cell.workout) && <DayCard cell={cell} workouts={workouts} />}
 
     </div>
   )

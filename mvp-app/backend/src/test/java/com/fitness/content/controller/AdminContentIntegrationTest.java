@@ -573,6 +573,7 @@ class AdminContentIntegrationTest extends PostgresIntegrationTest {
 				template("Bước tăng 25", List.of(), 2, 3, ok, inc("barbell-back-squat", "25")),
 				template("Không buổi", List.of(), 2, 3, List.of(), okInc),
 				template("Buổi rỗng", List.of(), 2, 3, List.of(new DayRequest("A", List.of())), okInc),
+				template("Trùng tên buổi", List.of(), 2, 3, List.of(ok.get(0), ok.get(0)), okInc),
 				template("Set 0", List.of(), 2, 3,
 						List.of(new DayRequest("A", List.of(new TemplateExerciseRequest("push-up", 0, 8, 12, 90)))), Map.of()),
 				new ProgramTemplateRequest("Ngưỡng lạ", null, (short) 2, (short) 3, List.of(), true, ok,

@@ -90,3 +90,12 @@ export function useChangeTrainingDays() {
     },
   })
 }
+
+/** Lịch đã hết: tập tiếp 4 tuần. Chờ lịch mới về rồi mới xong, vì thẻ "đã kết thúc" ẩn theo lịch. */
+export function useContinueProgram() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => api.post<void>("/schedule/continue", {}),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["schedule"] }),
+  })
+}

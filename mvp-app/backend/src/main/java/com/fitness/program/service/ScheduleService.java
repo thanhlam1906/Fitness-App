@@ -18,11 +18,18 @@ import com.fitness.program.repository.ScheduledExerciseRepository;
 import com.fitness.program.repository.ScheduledWorkoutRepository;
 import com.fitness.workout.entity.WorkoutSession;
 import com.fitness.workout.repository.WorkoutSessionRepository;
+import java.math.BigDecimal;
+import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.EnumSet;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -58,9 +65,7 @@ public class ScheduleService {
 		Program program = activeProgramOrThrow(userId);
 		List<ScheduledWorkout> workouts = scheduledWorkouts.findByProgramIdOrderByScheduledOn(program.getId());
 
-		Map<UUID, List<ScheduledExercise>> exercisesByWorkout = scheduledExercises
-				.findByScheduledWorkoutIdIn(workouts.stream().map(ScheduledWorkout::getId).toList()).stream()
-				.collect(Collectors.groupingBy(ScheduledExercise::getScheduledWorkoutId));
+		Map<UUID, List<ScheduledExercise>> exercisesByWorkout = exercisesByWorkout(workouts);
 
 		Map<UUID, Exercise> exerciseById = exerciseCatalog(exercisesByWorkout);
 
@@ -91,6 +96,110 @@ public class ScheduleService {
 	}
 
 	/**
+	 * Lịch đã hết thì xếp thêm 4 tuần vào chính chương trình này, nên buổi đã tập, chuỗi tiến độ và lý do đổi tạ còn nguyên.
+	 * Chép từ các buổi cũ chứ không sinh lại từ mẫu: người tập có thể đã tự thêm, bớt bài hay sửa set, rep.
+	 * Còn buổi chưa tập thì không xếp thêm và không báo lỗi: máy khác đã xếp trước, hoặc lần bấm trước đã xếp mà câu trả lời
+	 * rớt giữa đường. Hai yêu cầu cùng lúc thì UNIQUE (program_id, scheduled_on) chặn cái sau.
+	 */
+	// ponytail: bài thêm, bớt riêng ở buổi cuối cũng theo sang 4 tuần mới. Muốn tách phải lưu dấu "chỉ sửa buổi này".
+	@Transactional
+	public void continueProgram(UUID userId) {
+		Program program = activeProgramOrThrow(userId);
+		List<ScheduledWorkout> past = scheduledWorkouts.findByProgramIdOrderByScheduledOn(program.getId());
+		LocalDate today = LocalDate.now();
+		if (past.isEmpty() || past.stream().anyMatch(w -> "PLANNED".equals(w.displayStatus(today)))) {
+			return;
+		}
+		List<ScheduledWorkout> recent = past.reversed();
+		Map<UUID, List<ScheduledExercise>> rows = exercisesByWorkout(past);
+		List<LoadDecision> decisions = loadDecisions.findByProgramId(program.getId());
+		Map<LocalDate, List<LoadDecision>> decisionsOn = decisions.stream()
+				.collect(Collectors.groupingBy(LoadDecision::getEffectiveFrom));
+
+		// Tập xong một buổi thì mức tạ mới chỉ ghi vào các buổi SAU nó, nên lần tăng, giảm cuối của một bài có thể chưa nằm
+		// ở buổi nào. Đi ngược từ buổi cuối: từ lần đổi gần nhất trở về trước, buổi nào chép cũng lấy mức sau khi đổi.
+		Map<UUID, BigDecimal> changedLoad = new HashMap<>();
+		Map<UUID, BigDecimal> loadByRow = new HashMap<>();
+		// Dòng gần nhất còn giữ đúng bài, và dòng đã thay một bài vì đau lặp lại (khoá là bài gốc).
+		Map<UUID, ScheduledExercise> lastRow = new HashMap<>();
+		Map<UUID, ScheduledExercise> painSwap = new HashMap<>();
+		for (ScheduledWorkout workout : recent) {
+			List<LoadDecision> decided = decisionsOn.getOrDefault(workout.getScheduledOn(), List.of());
+			for (ScheduledExercise row : rows.getOrDefault(workout.getId(), List.of())) {
+				UUID exerciseId = row.getExerciseId();
+				if (row.getTargetLoadKg() != null) {
+					decided.stream().filter(d -> d.getExerciseId().equals(exerciseId) && d.getDeltaKg() != null)
+							.forEach(d -> changedLoad.putIfAbsent(exerciseId, row.getTargetLoadKg().add(d.getDeltaKg())));
+				}
+				loadByRow.put(row.getId(), changedLoad.getOrDefault(exerciseId, row.getTargetLoadKg()));
+				UUID original = row.getSubstitutedFrom();
+				if (original == null) {
+					lastRow.putIfAbsent(exerciseId, row);
+				} else if (!lastRow.containsKey(original)
+						&& painSubstituteSuggested(decisions, original, workout.getScheduledOn())) {
+					painSwap.putIfAbsent(original, row);
+				}
+			}
+		}
+
+		Set<DayOfWeek> trainingDays = EnumSet.allOf(DayOfWeek.class);
+		Arrays.stream(program.getRestDays()).forEach(d -> trainingDays.remove(DayOfWeek.of(d)));
+		LocalDate last = past.getLast().getScheduledOn();
+		LocalDate start = last.isBefore(today) ? today : last.plusDays(1);
+		List<ScheduledWorkout> lastCycle = past.subList(past.size() - cycleLength(past), past.size());
+		int position = 0;
+		for (LocalDate date : new ScheduleGenerator().customDates(trainingDays, start, ProgramService.WEEKS_TO_GENERATE)) {
+			// Lịch mẫu quay vòng theo thứ tự buổi; lịch tự thiết kế gắn buổi với thứ trong tuần.
+			ScheduledWorkout source = program.getTemplateId() != null
+					? lastCycle.get(position++ % lastCycle.size())
+					: recent.stream().filter(w -> w.getScheduledOn().getDayOfWeek() == date.getDayOfWeek())
+							.findFirst().orElseThrow();
+			ScheduledWorkout workout = scheduledWorkouts.save(new ScheduledWorkout(program.getId(), date,
+					(short) (ChronoUnit.DAYS.between(program.getStartDate(), date) / 7 + 1), source.getLabel()));
+
+			Set<UUID> present = new HashSet<>();
+			List<ScheduledExercise> sourceRows = rows.getOrDefault(source.getId(), List.of());
+			for (ScheduledExercise row : sourceRows) {
+				UUID exerciseId = row.getExerciseId();
+				ScheduledExercise loadFrom = row;
+				UUID original = row.getSubstitutedFrom();
+				if (original != null && !painSubstituteSuggested(decisions, original, source.getScheduledOn())) {
+					// Bài thay cho đúng một buổi thì 4 tuần mới quay về bài gốc. Mức tạ lấy của cùng loại buổi trước: lịch tự
+					// thiết kế có thể đặt một bài hai mức ở hai ngày. Không còn dòng nào thì để trống cho người tập nhập.
+					exerciseId = original;
+					loadFrom = recent.stream().filter(w -> Objects.equals(w.getLabel(), source.getLabel()))
+							.flatMap(w -> rows.getOrDefault(w.getId(), List.of()).stream())
+							.filter(r -> r.getSubstitutedFrom() == null && r.getExerciseId().equals(original))
+							.findFirst().orElse(lastRow.get(original));
+				}
+				// Bài thay vì đau lặp lại thì loại buổi nào cũng thay, trừ buổi đã có sẵn bài thay, như substitute.
+				ScheduledExercise swap = painSwap.get(exerciseId);
+				if (swap != null && sourceRows.stream().noneMatch(r -> r.getExerciseId().equals(swap.getExerciseId()))) {
+					exerciseId = swap.getExerciseId();
+					loadFrom = swap;
+				}
+				// Bài gốc có thể đã được thêm lại vào chính buổi đó, xem hasExercise.
+				if (present.add(exerciseId)) {
+					scheduledExercises.save(new ScheduledExercise(workout.getId(), exerciseId,
+							(short) row.getOrderIndex(), (short) row.getTargetSets(), (short) row.getTargetReps(),
+							(short) row.getTargetRepsMax(), loadFrom == null ? null : loadByRow.get(loadFrom.getId()),
+							row.getRestSeconds()));
+				}
+			}
+		}
+	}
+
+	/** Số buổi của một vòng (A, B, A, B là 2). Đọc từ lịch, vì admin có thể đã sửa mẫu sau khi lịch được tạo. */
+	private static int cycleLength(List<ScheduledWorkout> workouts) {
+		List<String> labels = workouts.stream().map(ScheduledWorkout::getLabel).toList();
+		int length = 1;
+		while (!labels.subList(length, labels.size()).equals(labels.subList(0, labels.size() - length))) {
+			length++;
+		}
+		return length;
+	}
+
+	/**
 	 * §5.5 — thay bài khi thiếu thiết bị. Chỉ đổi ĐÚNG buổi đang mở: người dùng
 	 * thiếu thiết bị hôm nay không có nghĩa là thiếu cả 4 tuần tới. Riêng bài đang
 	 * có gợi ý đổi vì đau lặp lại thì đổi cả các buổi sau.
@@ -115,7 +224,8 @@ public class ScheduleService {
 		}
 
 		UUID painfulExerciseId = target.getExerciseId();
-		boolean painRepeated = painSubstituteSuggested(program.getId(), painfulExerciseId, workout.getScheduledOn());
+		boolean painRepeated = painSubstituteSuggested(
+				loadDecisions.findByProgramId(program.getId()), painfulExerciseId, workout.getScheduledOn());
 		target.substituteWith(request.exerciseId());
 		scheduledExercises.save(target);
 		if (painRepeated) {
@@ -214,6 +324,11 @@ public class ScheduleService {
 				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Chưa có chương trình đang chạy"));
 	}
 
+	private Map<UUID, List<ScheduledExercise>> exercisesByWorkout(List<ScheduledWorkout> workouts) {
+		return scheduledExercises.findByScheduledWorkoutIdIn(workouts.stream().map(ScheduledWorkout::getId).toList()).stream()
+				.collect(Collectors.groupingBy(ScheduledExercise::getScheduledWorkoutId));
+	}
+
 	/** Bài gốc của một dòng đã thay cũng phải nạp — hiển thị "thay cho <bài cũ>". */
 	private Map<UUID, Exercise> exerciseCatalog(Map<UUID, List<ScheduledExercise>> exercisesByWorkout) {
 		List<UUID> ids = exercisesByWorkout.values().stream()
@@ -227,8 +342,8 @@ public class ScheduleService {
 	}
 
 	/** Quyết định đang áp cho bài này ở buổi đó là "đổi bài vì đau lặp lại". */
-	private boolean painSubstituteSuggested(UUID programId, UUID exerciseId, LocalDate scheduledOn) {
-		return loadDecisions.findByProgramId(programId).stream()
+	private static boolean painSubstituteSuggested(List<LoadDecision> decisions, UUID exerciseId, LocalDate scheduledOn) {
+		return decisions.stream()
 				.filter(d -> d.getExerciseId().equals(exerciseId) && !d.getEffectiveFrom().isAfter(scheduledOn))
 				.max(Comparator.comparing(LoadDecision::getEffectiveFrom))
 				.map(d -> "SUBSTITUTE".equals(d.getDirection()))

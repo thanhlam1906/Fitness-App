@@ -49,7 +49,7 @@ import org.springframework.web.server.ResponseStatusException;
 @Service
 public class ProgramService {
 
-	private static final int WEEKS_TO_GENERATE = 4;
+	static final int WEEKS_TO_GENERATE = 4;
 
 	private final ProgramTemplateRepository templateRepository;
 	private final ProfileRepository profileRepository;

@@ -43,6 +43,13 @@ public class ScheduleController {
 		return scheduleService.get(currentUser.id());
 	}
 
+	/** Lịch đã hết: tập tiếp 4 tuần, giữ nguyên bài, mức tạ và ngày tập. */
+	@PostMapping("/continue")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	public void continueProgram() {
+		scheduleService.continueProgram(currentUser.id());
+	}
+
 	@PostMapping("/exercises/{scheduledExerciseId}/substitute")
 	public ScheduledExerciseResponse substitute(
 			@PathVariable UUID scheduledExerciseId, @RequestBody SubstituteRequest request) {
