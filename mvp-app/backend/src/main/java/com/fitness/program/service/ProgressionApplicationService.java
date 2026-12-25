@@ -168,16 +168,9 @@ public class ProgressionApplicationService {
 			return;
 		}
 		BigDecimal newLoad = thisWeekExercise.getTargetLoadKg().add(BigDecimal.valueOf(result.deltaKg()));
-		List<ScheduledWorkout> futureWorkouts = scheduledWorkouts.findByProgramIdOrderByScheduledOn(programId).stream()
-				.filter(w -> w.getScheduledOn().isAfter(sessionDate))
-				.toList();
-		for (ScheduledWorkout futureWorkout : futureWorkouts) {
-			for (ScheduledExercise se : scheduledExercises.findByScheduledWorkoutId(futureWorkout.getId())) {
-				if (se.getExerciseId().equals(exerciseId)) {
-					se.updateTargetLoad(newLoad);
-					scheduledExercises.save(se);
-				}
-			}
+		for (ScheduledExercise se : scheduledExercises.findAfter(programId, exerciseId, sessionDate)) {
+			se.updateTargetLoad(newLoad);
+			scheduledExercises.save(se);
 		}
 	}
 

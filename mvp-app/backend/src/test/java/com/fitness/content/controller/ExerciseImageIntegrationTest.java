@@ -115,6 +115,20 @@ class ExerciseImageIntegrationTest extends PostgresIntegrationTest {
 		assertThat(got.headers().firstValue("Cache-Control")).contains("no-cache");
 	}
 
+	/** Đường dẫn mang lần sửa bài: đổi ảnh là đổi đường dẫn, nên trình duyệt giữ hẳn ảnh, khỏi hỏi lại mỗi lần mở app. */
+	@Test
+	void duongDanCoPhienBan_trinhDuyetGiuHan() {
+		HttpHeaders admin = newAuthedUser(Role.ADMIN).headers();
+		ExerciseResponse ex = createExercise(admin);
+		upload(admin, ex.id(), "still", "anh.png", PNG);
+
+		ResponseEntity<byte[]> got = rest.getForEntity(
+				"/api/v1/exercise-images/" + ex.slug() + "/still?v=" + fetch(admin, ex.id()).updatedAt(), byte[].class);
+
+		assertThat(got.getBody()).isEqualTo(PNG);
+		assertThat(got.getHeaders().getCacheControl()).contains("max-age=31536000", "public", "immutable");
+	}
+
 	@Test
 	void adminTaiAnh_thangAnhCloudinary() {
 		HttpHeaders admin = newAuthedUser(Role.ADMIN).headers();

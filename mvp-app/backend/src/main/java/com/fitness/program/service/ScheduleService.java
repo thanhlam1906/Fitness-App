@@ -58,9 +58,9 @@ public class ScheduleService {
 		Program program = activeProgramOrThrow(userId);
 		List<ScheduledWorkout> workouts = scheduledWorkouts.findByProgramIdOrderByScheduledOn(program.getId());
 
-		Map<UUID, List<ScheduledExercise>> exercisesByWorkout = workouts.stream()
-				.collect(Collectors.toMap(
-						ScheduledWorkout::getId, w -> scheduledExercises.findByScheduledWorkoutId(w.getId())));
+		Map<UUID, List<ScheduledExercise>> exercisesByWorkout = scheduledExercises
+				.findByScheduledWorkoutIdIn(workouts.stream().map(ScheduledWorkout::getId).toList()).stream()
+				.collect(Collectors.groupingBy(ScheduledExercise::getScheduledWorkoutId));
 
 		Map<UUID, Exercise> exerciseById = exerciseCatalog(exercisesByWorkout);
 
@@ -78,7 +78,8 @@ public class ScheduleService {
 				.map(w -> new ScheduledWorkoutResponse(
 						w.getId(), w.getScheduledOn(), w.getWeekIndex(), w.getLabel(),
 						w.displayStatus(today), inProgress.contains(w.getId()),
-						exercisesByWorkout.get(w.getId()).stream()
+						// Buổi đã bị xoá hết bài thì không có trong map.
+						exercisesByWorkout.getOrDefault(w.getId(), List.of()).stream()
 								.sorted(Comparator.comparingInt(ScheduledExercise::getOrderIndex))
 								.map(se -> toView(se, exerciseById,
 										latestDecisionAsOf(decisionsByExercise, se.getExerciseId(), w.getScheduledOn())))
@@ -236,7 +237,7 @@ public class ScheduleService {
 		return new ScheduledExerciseResponse(
 				se.getId(), se.getExerciseId(), exercise.getSlug(), exercise.getNameEn(), exercise.getDescription(),
 				List.of(exercise.getMuscleGroups()), List.of(exercise.getStepsVi()), List.of(exercise.getMistakesVi()),
-				exercise.isAnalyzable(),
+				exercise.isAnalyzable(), exercise.getUpdatedAt(),
 				se.getOrderIndex(), se.getTargetSets(), se.getTargetReps(), se.getTargetRepsMax(),
 				se.getTargetLoadKg(), se.getRestSeconds() == null ? null : (int) se.getRestSeconds(),
 				original == null ? null : original.getNameEn(),

@@ -7,9 +7,11 @@ import com.fitness.admin.dto.AdminPageResponse;
 import com.fitness.admin.dto.AdminUserDetailResponse;
 import com.fitness.admin.dto.AdminUserRowResponse;
 import com.fitness.auth.entity.Role;
+import com.fitness.content.dto.ExerciseResponse;
 import com.fitness.profile.entity.Profile;
 import com.fitness.profile.repository.ProfileRepository;
 import com.fitness.support.PostgresIntegrationTest;
+import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -178,6 +180,19 @@ class AdminUserControllerIntegrationTest extends PostgresIntegrationTest {
 		assertThat(after.traineeSessionsLast7Days() - before.traineeSessionsLast7Days()).isEqualTo(1);
 		// Tab đếm mọi tài khoản: thêm 1 admin + 1 người tập = +2.
 		assertThat(after.statusCounts().get("ALL") - before.statusCounts().get("ALL")).isEqualTo(2);
+	}
+
+	@Test
+	void thongKe_demBaiDangBat() {
+		HttpHeaders admin = newAuthedUser(Role.ADMIN).headers();
+		var exercises = rest.exchange("/api/v1/exercises", HttpMethod.GET, new HttpEntity<>(admin),
+				ExerciseResponse[].class).getBody();
+		var overview = rest.exchange("/api/v1/admin/overview", HttpMethod.GET, new HttpEntity<>(admin),
+				AdminOverviewResponse.class).getBody();
+
+		assertThat(overview.exerciseCount()).isEqualTo(exercises.length);
+		assertThat(overview.analyzableExerciseCount()).isPositive()
+				.isEqualTo(Arrays.stream(exercises).filter(ExerciseResponse::analyzable).count());
 	}
 
 	@Test

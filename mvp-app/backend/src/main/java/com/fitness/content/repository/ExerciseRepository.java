@@ -4,13 +4,26 @@ import com.fitness.content.entity.Exercise;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface ExerciseRepository extends JpaRepository<Exercise, UUID> {
 
+	List<Exercise> findByActiveTrue();
+
+	List<Exercise> findByActiveTrue(Sort sort);
+
+	long countByActiveTrue();
+
+	long countByActiveTrueAndAnalyzableTrue();
+
 	List<Exercise> findBySlugIn(List<String> slugs);
+
+	/** Cột: id, nameEn. Trang "Buổi tập" của admin chỉ cần tên, không cần đọc hướng dẫn của 1.328 bài. */
+	@Query("select e.id, e.nameEn from Exercise e")
+	List<Object[]> idsAndNames();
 
 	Optional<Exercise> findBySlug(String slug);
 

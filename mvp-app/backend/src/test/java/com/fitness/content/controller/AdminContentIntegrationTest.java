@@ -309,6 +309,33 @@ class AdminContentIntegrationTest extends PostgresIntegrationTest {
 
 		assertThat(defaultList).extracting(ExerciseResponse::slug).doesNotContain(off.slug());
 		assertThat(allList).extracting(ExerciseResponse::slug).contains(off.slug());
+
+		// Web gọi guide=false: đủ bài, không kèm hướng dẫn (1.328 bài là 1,1 MB).
+		var rows = rest.exchange("/api/v1/exercises?guide=false", HttpMethod.GET, new HttpEntity<>(admin),
+				ExerciseResponse[].class).getBody();
+		assertThat(rows).extracting(ExerciseResponse::slug)
+				.containsExactlyElementsOf(Arrays.stream(defaultList).map(ExerciseResponse::slug).toList());
+		assertThat(rows).allSatisfy(e -> assertThat(e.stepsVi()).isNull());
+		// APK đã phát hành gọi không tham số: vẫn đủ trường như cũ.
+		assertThat(defaultList).allSatisfy(e -> assertThat(e.stepsVi()).isNotNull());
+	}
+
+	/** Web hiện đúng thứ tự máy chủ trả về. Thư viện có cả tên viết thường lẫn viết hoa, xếp lẫn nhau như từ điển. */
+	@Test
+	void danhSach_theoTen_khongPhanBietHoaThuong() {
+		HttpHeaders admin = adminHeaders();
+		String prefix = "zz" + UUID.randomUUID().toString().substring(0, 8);
+		for (String name : List.of(prefix + " c", prefix.toUpperCase() + " B", prefix + " a")) {
+			rest.exchange("/api/v1/exercises", HttpMethod.POST, new HttpEntity<>(new ExerciseRequest(
+					"order-" + UUID.randomUUID(), name, null, List.of("QUADS"), List.of(), null, null, true, null, null), admin),
+					ExerciseResponse.class);
+		}
+
+		for (String path : List.of("/api/v1/exercises?guide=false", "/api/v1/exercises?all=true&guide=false")) {
+			var list = rest.exchange(path, HttpMethod.GET, new HttpEntity<>(admin), ExerciseResponse[].class).getBody();
+			assertThat(Arrays.stream(list).map(ExerciseResponse::nameEn).filter(n -> n.toLowerCase().startsWith(prefix)))
+					.containsExactly(prefix + " a", prefix.toUpperCase() + " B", prefix + " c");
+		}
 	}
 
 	private static FormCheckRequest check(String view, String measure, Integer from, Integer to) {

@@ -2,6 +2,7 @@ package com.fitness.program.dto;
 
 import com.fitness.program.entity.LoadDecision;
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -22,6 +23,8 @@ public record ScheduledExerciseResponse(
 		List<String> stepsVi,
 		List<String> mistakesVi,
 		boolean analyzable,
+		/** Lần sửa bài gần nhất (đổi ảnh cũng tính): nằm trong đường dẫn ảnh để máy người tập giữ ảnh dùng lại. */
+		Instant imageVersion,
 		int orderIndex,
 		int targetSets,
 		int targetReps,

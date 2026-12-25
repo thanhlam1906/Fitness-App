@@ -17,6 +17,7 @@ import com.fitness.auth.entity.Role;
 import com.fitness.auth.entity.User;
 import com.fitness.auth.repository.UserRepository;
 import com.fitness.auth.service.AccountService;
+import com.fitness.content.repository.ExerciseRepository;
 import com.fitness.feedback.repository.CueFeedbackRepository;
 import com.fitness.profile.dto.BodyMetricResponse;
 import com.fitness.profile.entity.Profile;
@@ -51,11 +52,12 @@ public class AdminUserService {
 	private final AccountService accounts;
 	private final AdminAuditService audit;
 	private final ClipCleanupJob clipCleanup;
+	private final ExerciseRepository exercises;
 
 	public AdminUserService(
 			AdminUserQueryRepository query, UserRepository users, ProfileRepository profiles,
 			BodyMetricRepository bodyMetrics, CueFeedbackRepository feedback, AccountService accounts,
-			AdminAuditService audit, ClipCleanupJob clipCleanup) {
+			AdminAuditService audit, ClipCleanupJob clipCleanup, ExerciseRepository exercises) {
 		this.query = query;
 		this.users = users;
 		this.profiles = profiles;
@@ -64,13 +66,15 @@ public class AdminUserService {
 		this.accounts = accounts;
 		this.audit = audit;
 		this.clipCleanup = clipCleanup;
+		this.exercises = exercises;
 	}
 
 	public AdminOverviewResponse overview() {
 		OverviewCounts c = query.overview();
 		return new AdminOverviewResponse(
 				c.trainees(), c.newTrainees(), c.activeTrainees(), c.notStarted(), c.traineeSessions(),
-				query.statusCounts(), feedback.countByWrongTrue());
+				query.statusCounts(), feedback.countByWrongTrue(),
+				exercises.countByActiveTrue(), exercises.countByActiveTrueAndAnalyzableTrue());
 	}
 
 	public AdminPageResponse<AdminUserRowResponse> list(

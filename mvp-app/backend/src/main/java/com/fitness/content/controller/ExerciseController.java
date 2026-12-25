@@ -30,9 +30,11 @@ public class ExerciseController {
 		this.exerciseService = exerciseService;
 	}
 
+	/** guide mặc định true: APK đã phát hành gọi không tham số và nhận đủ trường như cũ. */
 	@GetMapping
-	public List<ExerciseResponse> list(@RequestParam(defaultValue = "false") boolean all) {
-		return exerciseService.list(all);
+	public List<ExerciseResponse> list(@RequestParam(defaultValue = "false") boolean all,
+			@RequestParam(defaultValue = "true") boolean guide) {
+		return exerciseService.list(all, guide);
 	}
 
 	@GetMapping("/{id}")

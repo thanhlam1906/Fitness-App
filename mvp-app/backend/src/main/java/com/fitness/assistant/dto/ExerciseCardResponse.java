@@ -1,6 +1,7 @@
 package com.fitness.assistant.dto;
 
 import com.fitness.content.entity.Exercise;
+import java.time.Instant;
 import java.util.List;
 
 /**
@@ -9,10 +10,15 @@ import java.util.List;
  */
 public record ExerciseCardResponse(
 		String slug, String nameEn, List<String> muscleGroups, List<String> equipment, List<String> stepsVi,
-		List<String> mistakesVi) {
+		List<String> mistakesVi, Instant imageVersion) {
 
 	public static ExerciseCardResponse from(Exercise e) {
 		return new ExerciseCardResponse(e.getSlug(), e.getNameEn(), List.of(e.getMuscleGroups()),
-				List.of(e.getEquipment()), List.of(e.getStepsVi()), List.of(e.getMistakesVi()));
+				List.of(e.getEquipment()), List.of(e.getStepsVi()), List.of(e.getMistakesVi()), e.getUpdatedAt());
+	}
+
+	/** Bản đưa cho model và NumberGuard: mốc giờ có năm, tháng, giờ, phút, để lại thì số bịa trùng nó cũng qua kiểm. */
+	public ExerciseCardResponse forModel() {
+		return new ExerciseCardResponse(slug, nameEn, muscleGroups, equipment, stepsVi, mistakesVi, null);
 	}
 }

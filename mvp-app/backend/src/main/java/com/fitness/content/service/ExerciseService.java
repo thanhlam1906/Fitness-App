@@ -17,6 +17,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
@@ -27,6 +28,9 @@ import org.springframework.web.server.ResponseStatusException;
  */
 @Service
 public class ExerciseService {
+
+	/** Danh sách sắp sẵn theo tên, để trình duyệt khỏi sắp lại 1.328 tên mỗi lần mở ô chọn bài. */
+	private static final Sort BY_NAME = Sort.by(Sort.Order.by("nameEn").ignoreCase());
 
 	private final ExerciseRepository exercises;
 	private final FormCheckRepository formChecks;
@@ -44,13 +48,17 @@ public class ExerciseService {
 		this.images = images;
 	}
 
-	/** all = false: chỉ bài đang bật (màn người tập). all = true: cả bài tắt, chưa duyệt, đã xoá (màn admin). */
-	public List<ExerciseResponse> list(boolean all) {
+	/**
+	 * all = false: chỉ bài đang bật (màn người tập). all = true: cả bài tắt, chưa duyệt, đã xoá (màn admin).
+	 * guide = false: không kèm hướng dẫn. Production bật cả 1.328 bài, kèm hướng dẫn là 1,1 MB mỗi lần mở, mà ô chọn bài
+	 * và danh sách của admin không hiện chữ nào trong đó.
+	 */
+	public List<ExerciseResponse> list(boolean all, boolean guide) {
 		Map<UUID, List<FormCheck>> checks = activeChecks();
 		Map<String, Set<String>> imageKinds = images.kindsBySlug();
-		return exercises.findAll().stream()
-				.filter(e -> all || e.isActive())
+		return (all ? exercises.findAll(BY_NAME) : exercises.findByActiveTrue(BY_NAME)).stream()
 				.map(e -> toResponse(e, checks.getOrDefault(e.getId(), List.of()), imageKinds))
+				.map(r -> guide ? r : r.withoutGuide())
 				.toList();
 	}
 
@@ -102,8 +110,8 @@ public class ExerciseService {
 	 * §5.5 ke-hoach-chi-tiet-chuc-nang-v1.md — thiếu thiết bị thì đề xuất bài thay thế cùng nhóm cơ,
 	 * lọc theo thiết bị người dùng đang có. Lọc trong Java thay vì viết query GIN: đọc dễ hơn.
 	 *
-	 * ponytail: quét toàn bảng exercises mỗi lần gọi. Đo 11-03 trên DB dev 1.328 bài: 40–100 ms cả
-	 * request. Lên hàng chục nghìn bài hoặc chậm quá ~200 ms thì đổi sang query `muscle_groups && ARRAY[...]`.
+	 * ponytail: đọc mọi bài đang bật mỗi lần gọi (production 1.328 bài, chạy thử 12-24 mất ~80 ms). Chậm quá ~200 ms thì
+	 * đổi sang query `muscle_groups && ARRAY[...]`.
 	 */
 	public List<ExerciseResponse> substitutes(UUID userId, UUID exerciseId) {
 		Exercise original = findOrThrow(exerciseId);
@@ -122,13 +130,12 @@ public class ExerciseService {
 		Map<UUID, List<FormCheck>> checks = activeChecks();
 		Map<String, Set<String>> imageKinds = images.kindsBySlug();
 
-		return exercises.findAll().stream()
-				.filter(Exercise::isActive)
+		return exercises.findByActiveTrue().stream()
 				.filter(e -> !e.getId().equals(exerciseId))
 				.filter(e -> List.of(e.getMuscleGroups()).contains(primaryMuscle))
 				.filter(e -> userEquipment.containsAll(List.of(e.getEquipment())))
 				.sorted(Comparator.comparingLong((Exercise e) -> overlap(e, allMuscles)).reversed())
-				.map(e -> toResponse(e, checks.getOrDefault(e.getId(), List.of()), imageKinds))
+				.map(e -> toResponse(e, checks.getOrDefault(e.getId(), List.of()), imageKinds).withoutGuide())
 				.toList();
 	}
 

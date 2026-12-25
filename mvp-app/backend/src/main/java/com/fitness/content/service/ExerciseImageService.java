@@ -139,7 +139,10 @@ public class ExerciseImageService {
 		return true;
 	}
 
-	/** Đổi ảnh cũng là sửa bài: dòng "sửa lúc" và `?v=` xem trước của admin dựa vào mốc này. */
+	/**
+	 * Đổi ảnh cũng là sửa bài: dòng "sửa lúc" của admin và `?v=` trên mọi địa chỉ ảnh dựa vào mốc này. Trình duyệt người
+	 * tập giữ ảnh có `?v=` hẳn một năm, nên thay ảnh bằng SQL cũng phải đổi exercises.updated_at.
+	 */
 	private void touch(Exercise exercise) {
 		exercise.touch();
 		exercises.save(exercise);

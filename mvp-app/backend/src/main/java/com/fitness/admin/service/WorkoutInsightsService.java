@@ -10,7 +10,6 @@ import com.fitness.admin.service.insights.WorkoutInsights.PainRow;
 import com.fitness.admin.service.insights.WorkoutInsights.ScheduledRow;
 import com.fitness.admin.service.insights.WorkoutInsights.SessionRow;
 import com.fitness.admin.service.insights.WorkoutInsights.SetRow;
-import com.fitness.content.entity.Exercise;
 import com.fitness.content.entity.ProgramTemplate;
 import com.fitness.content.repository.ExerciseRepository;
 import com.fitness.content.repository.ProgramTemplateRepository;
@@ -86,8 +85,8 @@ public class WorkoutInsightsService {
 			templateNames.put(t.getId(), t.getName());
 		}
 		Map<UUID, String> exerciseNames = new HashMap<>();
-		for (Exercise e : exercises.findAll()) {
-			exerciseNames.put(e.getId(), e.getNameEn());
+		for (Object[] row : exercises.idsAndNames()) {
+			exerciseNames.put((UUID) row[0], (String) row[1]);
 		}
 
 		Instant from = Instant.now().minus(days, ChronoUnit.DAYS);

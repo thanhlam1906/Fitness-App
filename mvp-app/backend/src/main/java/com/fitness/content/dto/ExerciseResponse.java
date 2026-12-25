@@ -42,4 +42,10 @@ public record ExerciseResponse(
 				formCheckCount, checkViews, imageKinds.contains("STILL"), imageKinds.contains("ANIMATED"),
 				e.getUpdatedAt(), e.isDraft(), List.of(e.getStepsVi()), List.of(e.getMistakesVi()));
 	}
+
+	/** Dòng trong danh sách: mô tả, cách quay, các bước, lỗi hay gặp là null, mở bài mới tải. */
+	public ExerciseResponse withoutGuide() {
+		return new ExerciseResponse(id, slug, nameEn, nameVi, muscleGroups, equipment, null, null, analyzable, active,
+				formCheckCount, checkViews, hasStillImage, hasAnimatedImage, updatedAt, draft, null, null);
+	}
 }

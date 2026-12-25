@@ -89,12 +89,21 @@ public class ProgramService {
 		// Thiết bị là điều kiện cứng: thiếu giá thì không squat gánh được. Số buổi chỉ là
 		// gợi ý vì người dùng tự chọn ngày tập ở màn sau, nên template lệch số buổi vẫn
 		// đưa ra, xếp sau. Cùng nhóm thì template dùng nhiều thiết bị của họ lên trước.
-		return templateRepository.findByActiveTrue().stream()
+		List<ProgramTemplate> matching = templateRepository.findByActiveTrue().stream()
 				.filter(t -> userEquipment.containsAll(List.of(t.getRequiredEquipment())))
 				.sorted(Comparator.comparingInt((ProgramTemplate t) -> sessionGap(t, sessions))
 						.thenComparing(t -> -t.getRequiredEquipment().length)
 						.thenComparing(ProgramTemplate::getName))
-				.map(t -> toCandidate(t, sessionGap(t, sessions) == 0))
+				.toList();
+		// Các template dùng chung nhiều bài: lấy bài của tất cả trong một truy vấn.
+		Map<UUID, List<CycleDay>> daysByTemplate = matching.stream()
+				.collect(Collectors.toMap(ProgramTemplate::getId, t -> parseWeekStructure(t.getWeekStructure())));
+		Map<String, Exercise> bySlug = exerciseRepository.findBySlugIn(
+				daysByTemplate.values().stream().flatMap(List::stream).flatMap(d -> d.exercises().stream())
+						.map(CycleExercise::exerciseSlug).distinct().toList())
+				.stream().collect(Collectors.toMap(Exercise::getSlug, e -> e));
+		return matching.stream()
+				.map(t -> toCandidate(t, sessionGap(t, sessions) == 0, daysByTemplate.get(t.getId()), bySlug))
 				.toList();
 	}
 
@@ -105,13 +114,8 @@ public class ProgramService {
 		return Math.max(0, sessions - template.getSessionsMax());
 	}
 
-	private TemplateCandidateResponse toCandidate(ProgramTemplate template, boolean matchesSessions) {
-		List<CycleDay> weekStructure = parseWeekStructure(template.getWeekStructure());
-		Map<String, Exercise> bySlug = exerciseRepository.findBySlugIn(
-				weekStructure.stream().flatMap(d -> d.exercises().stream())
-						.map(CycleExercise::exerciseSlug).distinct().toList())
-				.stream().collect(Collectors.toMap(Exercise::getSlug, e -> e));
-
+	private TemplateCandidateResponse toCandidate(ProgramTemplate template, boolean matchesSessions,
+			List<CycleDay> weekStructure, Map<String, Exercise> bySlug) {
 		List<TemplateCandidateResponse.CycleDayResponse> days = weekStructure.stream()
 				.map(d -> new TemplateCandidateResponse.CycleDayResponse(d.order(), d.label(), d.exercises().stream()
 						.map(ex -> toExerciseView(ex, bySlug.get(ex.exerciseSlug())))

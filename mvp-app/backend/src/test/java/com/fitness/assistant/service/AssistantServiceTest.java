@@ -152,7 +152,7 @@ class AssistantServiceTest {
 	private static final String STEP = "Khuỷu tay chếch về sau khoảng 45 độ so với thân người.";
 
 	private static ExerciseCardResponse card(String nameEn) {
-		return new ExerciseCardResponse("slug-" + nameEn, nameEn, List.of(), List.of(), List.of(STEP, "Hạ"), List.of());
+		return new ExerciseCardResponse("slug-" + nameEn, nameEn, List.of(), List.of(), List.of(STEP, "Hạ"), List.of(), null);
 	}
 
 	@Test

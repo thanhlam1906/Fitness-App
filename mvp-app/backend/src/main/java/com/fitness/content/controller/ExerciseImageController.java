@@ -3,6 +3,7 @@ package com.fitness.content.controller;
 import com.fitness.content.dto.ExerciseImageResponse;
 import com.fitness.content.service.ExerciseImageService;
 import java.net.URI;
+import java.time.Duration;
 import java.util.UUID;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
@@ -29,15 +30,24 @@ public class ExerciseImageController {
 		this.images = images;
 	}
 
-	// Công khai (SecurityConfig): thẻ <img> của web và Image của mobile không gửi được token.
+	/**
+	 * Công khai (SecurityConfig): thẻ <img> của web và Image của mobile không gửi được token.
+	 *
+	 * Admin đổi ảnh thì lần mở sau người tập phải thấy ngay. `v` là lần sửa bài gần nhất, đi kèm lịch và danh sách bài:
+	 * đổi ảnh là đổi đường dẫn, nên máy người tập giữ hẳn ảnh cũ mà vẫn đúng luật đó. Không có `v` (app Android) thì
+	 * no-cache: vẫn giữ bản lưu nhưng hỏi lại mỗi lần.
+	 */
 	@GetMapping("/api/v1/exercise-images/{slug}/{kind}")
-	public ResponseEntity<byte[]> get(@PathVariable String slug, @PathVariable String kind, WebRequest request) {
+	public ResponseEntity<byte[]> get(@PathVariable String slug, @PathVariable String kind,
+			@RequestParam(required = false) String v, WebRequest request) {
+		CacheControl cache = v == null ? CacheControl.noCache()
+				: CacheControl.maxAge(Duration.ofDays(365)).cachePublic().immutable();
 		ExerciseImageResponse image = images.get(slug, kind);
 		if (image.url() != null) {
-			// Ảnh ở Cloudinary: chuyển hướng, không ETag. no-cache để khi admin tải ảnh riêng lên, lần mở sau thấy ngay.
+			// Ảnh ở Cloudinary: chuyển hướng, không ETag.
 			return ResponseEntity.status(HttpStatus.FOUND)
 					.location(URI.create(image.url()))
-					.cacheControl(CacheControl.noCache())
+					.cacheControl(cache)
 					.build();
 		}
 		if (request.checkNotModified(image.etag())) {
@@ -45,8 +55,7 @@ public class ExerciseImageController {
 		}
 		return ResponseEntity.ok()
 				.contentType(MediaType.parseMediaType(image.contentType()))
-				// no-cache = vẫn giữ bản lưu nhưng hỏi lại mỗi lần: admin đổi ảnh thì lần mở sau người tập thấy ngay.
-				.cacheControl(CacheControl.noCache())
+				.cacheControl(cache)
 				.eTag(image.etag())
 				.body(image.bytes());
 	}
