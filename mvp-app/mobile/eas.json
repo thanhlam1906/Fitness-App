@@ -4,7 +4,10 @@
     "apk": {
       "environment": "preview",
       "android": { "buildType": "apk" },
-      "env": { "EXPO_PUBLIC_API_URL": "https://vfit-thanhlam.id.vn" }
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://vfit-thanhlam.id.vn",
+        "ORG_GRADLE_PROJECT_reactNativeArchitectures": "armeabi-v7a,arm64-v8a"
+      }
     }
   }
 }
