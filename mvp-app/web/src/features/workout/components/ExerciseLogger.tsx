@@ -9,9 +9,11 @@ import { IconText } from "@/components/StatusViews"
 import { cn } from "@/lib/cn"
 import { exerciseImageUrl } from "@/lib/exerciseImage"
 import { formatKg } from "@/lib/format"
+import { WrongFeedbackButton } from "@/features/feedback/components/WrongFeedbackButton"
 import type { ScheduledExerciseView } from "@/features/schedule/types"
 import { SKIP_REASONS, type SetLogResponse } from "@/features/workout/types"
 import { useLogSet, useSubstitute, useSubstitutes } from "@/features/workout/api/useWorkoutSession"
+import { lastLoadKg } from "@/features/workout/utils/exerciseLogger"
 
 /**
  * §5.3 ke-hoach-chi-tiet-chuc-nang-v1.md — log rep/tải từng set, RPE hỏi mềm ở
@@ -29,11 +31,14 @@ export function ExerciseLogger({
   scheduledWorkoutId,
   sessionId,
   loggedSets,
+  taken,
 }: {
   exercise: ScheduledExerciseView
   scheduledWorkoutId: string
   sessionId: string
   loggedSets: SetLogResponse[]
+  /** Mã các bài không đưa ra khi thay bài (takenForSwap). */
+  taken: Set<string>
 }) {
   const setIndexes = Array.from({ length: exercise.targetSets }, (_, i) => i + 1)
   // Set đang làm = set đầu tiên chưa log. Xong hết thì không set nào nổi lên.
@@ -65,11 +70,17 @@ export function ExerciseLogger({
       </div>
 
       {exercise.loadDecision && (
-        <div className="mt-2 flex items-baseline gap-2">
-          <LoadDeltaBadge decision={exercise.loadDecision} />
-          <span className="text-xs text-[var(--color-text-muted)]">
-            {exercise.loadDecision.messageVi}
-          </span>
+        <div className="mt-2">
+          <div className="flex items-baseline gap-2">
+            <LoadDeltaBadge decision={exercise.loadDecision} />
+            <span className="text-xs text-[var(--color-text-muted)]">
+              {exercise.loadDecision.messageVi}
+            </span>
+          </div>
+          {/* Bất biến: mọi góp ý do máy sinh ra có nút "cái này sai", kể cả lý do đổi tải giữa buổi. */}
+          <div className="mt-1">
+            <WrongFeedbackButton source={{ loadDecisionId: exercise.loadDecision.id }} />
+          </div>
         </div>
       )}
 
@@ -78,14 +89,15 @@ export function ExerciseLogger({
           const logged = loggedSets.find((s) => s.setIndex === setIndex)
           return setIndex === activeSetIndex ? (
             <ActiveSet
-              key={setIndex}
+              // Kèm mã bài: vừa "Thay bài" thì ô nhập làm mới, không giữ mức tạ của bài cũ.
+              key={`${exercise.exerciseId}-${setIndex}`}
               scheduledWorkoutId={scheduledWorkoutId}
               sessionId={sessionId}
               exerciseId={exercise.exerciseId}
               setIndex={setIndex}
               isLastSet={setIndex === exercise.targetSets}
               targetReps={exercise.targetRepsMax}
-              defaultLoadKg={exercise.targetLoadKg}
+              defaultLoadKg={exercise.targetLoadKg ?? lastLoadKg(loggedSets)}
               restSeconds={exercise.restSeconds}
             />
           ) : (
@@ -100,7 +112,7 @@ export function ExerciseLogger({
         })}
       </div>
 
-      <SubstitutePanel exercise={exercise} />
+      <SubstitutePanel exercise={exercise} taken={taken} />
     </div>
   )
 }
@@ -118,6 +130,7 @@ function SetSummaryRow({
   targetLoadKg: number | null
 }) {
   const done = logged != null
+  const trained = done && !logged.skipped
   return (
     <div
       className={cn(
@@ -131,9 +144,9 @@ function SetSummaryRow({
           ? `bỏ set · ${SKIP_REASONS.find((r) => r.value === logged.skipReason)?.label ?? "khác"}`
           : `${logged?.reps ?? targetReps} rep · ${formatKg(logged?.loadKg ?? targetLoadKg)}`}
       </span>
-      {done ? (
+      {trained ? (
         <span className="num text-[var(--color-success)]">
-          {logged!.rpe != null ? `RPE ${logged!.rpe}` : ""}
+          {logged.rpe != null ? `RPE ${logged.rpe}` : ""}
           <Check aria-hidden className="ml-1 inline size-4 align-[-3px]" strokeWidth={3} />
         </span>
       ) : (
@@ -235,7 +248,7 @@ function ActiveSet({
           {isLastSet && (
             /* RPE hỏi mềm: bỏ trống được, thiếu thì bài này chỉ chạy double progression */
             <div className="mt-3.5">
-              <label htmlFor={`rpe-${exerciseId}-${setIndex}`} className="text-xs font-medium text-[var(--color-text-muted)]">
+              <label htmlFor={`rpe-${exerciseId}-${setIndex}`} className="block text-xs font-medium text-[var(--color-text-muted)]">
                 RPE set cuối (tuỳ chọn)
               </label>
               <input
@@ -355,8 +368,8 @@ function CoachingPanel({ exercise }: { exercise: ScheduledExerciseView }) {
     const probe = new Image()
     probe.onload = () => setHasImage(true)
     probe.onerror = () => setHasImage(false)
-    probe.src = exerciseImageUrl(exercise.exerciseSlug, "still")
-  }, [exercise.exerciseSlug])
+    probe.src = exerciseImageUrl(exercise.exerciseSlug, "still", exercise.imageVersion)
+  }, [exercise.exerciseSlug, exercise.imageVersion])
 
   if (!hasDescription && !hasImage) return null
 
@@ -371,7 +384,12 @@ function CoachingPanel({ exercise }: { exercise: ScheduledExerciseView }) {
       </button>
       {open && (
         <div className="mt-2.5">
-          <ExerciseImage slug={exercise.exerciseSlug} alt={exercise.exerciseName} variant="large" />
+          <ExerciseImage
+            slug={exercise.exerciseSlug}
+            version={exercise.imageVersion}
+            alt={exercise.exerciseName}
+            variant="large"
+          />
           {hasDescription && (
             <p className="mt-2 text-xs leading-relaxed text-[var(--color-text-muted)]">
               {exercise.description}
@@ -383,14 +401,19 @@ function CoachingPanel({ exercise }: { exercise: ScheduledExerciseView }) {
   )
 }
 
+/** Một nhóm cơ có thể hơn trăm bài thay, giống nhất xếp trước: hiện từng 12 bài, không đổ hết ra màn tập. */
+const SWAP_STEP = 12
+
 /**
  * §5.5 — người dùng báo thiếu thiết bị, hệ thống đề xuất, NGƯỜI DÙNG xác nhận rồi mới đổi.
  * Bài đau hai buổi liền (quyết định SUBSTITUTE) thì mở sẵn danh sách, đổi là đổi cả các buổi sau.
  */
-function SubstitutePanel({ exercise }: { exercise: ScheduledExerciseView }) {
+function SubstitutePanel({ exercise, taken }: { exercise: ScheduledExerciseView; taken: Set<string> }) {
   const painSwap = exercise.loadDecision?.direction === "SUBSTITUTE"
   const [open, setOpen] = useState(painSwap)
+  const [shown, setShown] = useState(SWAP_STEP)
   const suggestions = useSubstitutes(open ? exercise.exerciseId : null)
+  const choices = suggestions.data?.filter((s) => !taken.has(s.id))
   const substitute = useSubstitute()
 
   if (!open) {
@@ -418,13 +441,13 @@ function SubstitutePanel({ exercise }: { exercise: ScheduledExerciseView }) {
           <Skeleton className="h-8 w-24" />
         </div>
       )}
-      {suggestions.data?.length === 0 && (
+      {choices?.length === 0 && (
         <IconText icon={Shuffle} tone="muted" className="text-xs">
           Không có bài thay thế hợp thiết bị của bạn
         </IconText>
       )}
       <div className="flex flex-wrap gap-2">
-        {suggestions.data?.map((s) => (
+        {choices?.slice(0, shown).map((s) => (
           <Button
             key={s.id}
             variant="secondary"
@@ -441,13 +464,24 @@ function SubstitutePanel({ exercise }: { exercise: ScheduledExerciseView }) {
           </Button>
         ))}
       </div>
-      <button
-        type="button"
-        onClick={() => setOpen(false)}
-        className={cn("min-h-11 rounded-[var(--radius-sm)] text-xs text-[var(--color-text-muted)] hover:text-[var(--color-text)]", SHEET_FOCUS)}
-      >
-        Huỷ
-      </button>
+      <div className="flex gap-5">
+        {choices && choices.length > shown && (
+          <button
+            type="button"
+            onClick={() => setShown(shown + SWAP_STEP)}
+            className={cn("min-h-11 rounded-[var(--radius-sm)] text-xs font-semibold text-[var(--color-accent)]", SHEET_FOCUS)}
+          >
+            Xem thêm
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={() => setOpen(false)}
+          className={cn("min-h-11 rounded-[var(--radius-sm)] text-xs text-[var(--color-text-muted)] hover:text-[var(--color-text)]", SHEET_FOCUS)}
+        >
+          Huỷ
+        </button>
+      </div>
       {substitute.isError && (
         <IconText className="text-xs">{substitute.error.message}</IconText>
       )}

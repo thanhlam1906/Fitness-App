@@ -11,6 +11,7 @@ import { FlowScreen } from "@/components/UserShell"
 import { useSchedule } from "@/features/schedule/api/useSchedule"
 import { ExerciseLogger } from "@/features/workout/components/ExerciseLogger"
 import { useWorkoutSession } from "@/features/workout/api/useWorkoutSession"
+import { takenForSwap } from "@/features/workout/utils/exerciseLogger"
 
 /**
  * Màn 5 concept-frontend-v1.md — buổi tập, log từng set.
@@ -97,6 +98,7 @@ export function WorkoutPage() {
         scheduledWorkoutId={scheduledWorkoutId!}
         sessionId={session.data!.id}
         loggedSets={sets.filter((s) => s.exerciseId === exercise.exerciseId)}
+        taken={takenForSwap(exercise, workout, schedule.data!.workouts)}
       />
 
       <div className="flex-1" />
