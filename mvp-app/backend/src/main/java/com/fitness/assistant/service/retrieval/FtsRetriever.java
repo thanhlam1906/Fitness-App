@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
@@ -52,9 +53,16 @@ public class FtsRetriever {
 	}
 
 	public List<Chunk> search(String question, int limit) {
-		List<String> words = WORD.matcher(question.toLowerCase()).results()
+		// NFC trước khi tách từ: câu gõ bằng bảng mã Unicode tổ hợp (NFD) có dấu là ký tự riêng, \p{L}+ cắt
+		// "cường" thành "cu", "o", "ng", và hư từ không còn bằng bản dựng sẵn trong STOPWORDS.
+		String nfc = java.text.Normalizer.normalize(question, java.text.Normalizer.Form.NFC);
+		List<String> words = WORD.matcher(nfc.toLowerCase()).results()
 				.map(m -> m.group())
 				.filter(w -> !STOPWORDS.contains(w))
+				// Bỏ dấu để so được với nội dung đã bỏ dấu ở countMatches: từ còn dấu ("cường") không
+				// bao giờ khớp "cuong". Lọc hư từ phải chạy TRƯỚC bước này vì STOPWORDS viết có dấu:
+				// bỏ dấu trước thì "là" thành "la" và lọt qua.
+				.map(FtsRetriever::immutableFold)
 				.toList();
 		if (words.isEmpty()) {
 			return List.of();
@@ -82,9 +90,13 @@ public class FtsRetriever {
 				.toList();
 	}
 
+	// So nguyên từ, không so chuỗi con: bỏ dấu xong "ăn" thành "an", mà "an" nằm trong "tuan", "sang",
+	// nên so chuỗi con thì đoạn chỉ chung một từ với câu hỏi vẫn vượt ngưỡng khớp.
 	private long countMatches(String content, List<String> words) {
-		String lower = immutableFold(content);
-		return words.stream().filter(lower::contains).count();
+		Set<String> tokens = WORD.matcher(immutableFold(content)).results()
+				.map(m -> m.group())
+				.collect(Collectors.toSet());
+		return words.stream().filter(tokens::contains).count();
 	}
 
 	// Java không có unaccent — chuẩn hoá bằng NFD + bỏ dấu, khớp cách Postgres unaccent làm.

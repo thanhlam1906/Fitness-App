@@ -157,9 +157,7 @@ class AssistantServiceIntegrationTest extends PostgresIntegrationTest {
 		stubModelReply("Ngủ trưa ngắn giúp hệ thần kinh hồi phục giữa hai buổi tập nặng trong ngày.");
 		UUID threadId = UUID.randomUUID();
 
-		// Hỏi không dấu: bộ lọc "khớp >= 50% số từ" của FtsRetriever so từ câu hỏi nguyên dạng với
-		// nội dung đã bỏ dấu, nên câu có dấu bị loại hết. Test này kiểm chunk_ids, không kiểm retriever.
-		assistantService.ask(userId, threadId, "ngu trua co giup hoi phuc khong");
+		assistantService.ask(userId, threadId, "ngủ trưa có giúp hồi phục không");
 
 		AssistantMessage saved = messages.findByUserIdAndThreadIdOrderByCreatedAtAsc(userId, threadId).get(1);
 		assertThat(saved.getChunkIds()).contains(chunkId);
@@ -179,8 +177,7 @@ class AssistantServiceIntegrationTest extends PostgresIntegrationTest {
 		asUser(userId);
 		stubModelReply("Giãn cơ tĩnh sau buổi tập giúp cơ thả lỏng, nhất là sau những bài squat nặng.");
 
-		// Hỏi không dấu, cùng lý do như ask_answerCitingChunk_persistsThatChunkId.
-		AssistantService.Answer answer = assistantService.ask(userId, UUID.randomUUID(), "gian co tinh sau buoi tap");
+		AssistantService.Answer answer = assistantService.ask(userId, UUID.randomUUID(), "giãn cơ tĩnh sau buổi tập");
 
 		assertThat(answer.guardResult()).isEqualTo("OK");
 		assertThat(answer.sourceTitles()).contains("Tài liệu kiểm thử FTS dự phòng");
