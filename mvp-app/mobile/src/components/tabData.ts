@@ -11,11 +11,11 @@ import { scheduleQuery } from "~/features/schedule/api/useSchedule"
 
 /**
  * Hồ sơ và lịch, gọi cùng lúc ngay khi mở app. Để tự chạy thì lớp chặn đọc xong hồ sơ mới dựng màn Lịch, màn Lịch mới
- * gọi lịch: hai lượt mạng nối đuôi nhau.
+ * gọi lịch: hai lượt mạng nối đuôi nhau. Xong khi cả hai đã về hoặc đã lỗi (prefetchQuery không ném lỗi), để màn chờ
+ * lúc mở app biết lúc nào tắt.
  */
 export function prefetchFirstScreen(client: QueryClient) {
-  void client.prefetchQuery(profileQuery)
-  void client.prefetchQuery(scheduleQuery)
+  return Promise.all([client.prefetchQuery(profileQuery), client.prefetchQuery(scheduleQuery)])
 }
 
 /** Dữ liệu mở đầu của ba tab còn lại, để mở tab là có nội dung ngay thay vì khung chờ. */

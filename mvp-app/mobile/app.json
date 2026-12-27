@@ -14,7 +14,15 @@
     "plugins": [
       "expo-router",
       "expo-secure-store",
-      "expo-status-bar"
+      "expo-status-bar",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 160,
+          "backgroundColor": "#0a0c0e"
+        }
+      ]
     ],
     "android": {
       "package": "vn.id.thanhlam.vfit",

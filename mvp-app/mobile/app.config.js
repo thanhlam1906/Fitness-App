@@ -4,18 +4,6 @@ const { AndroidConfig, withAndroidStyles, withMainApplication } = require("expo/
 
 const FACEBOOK_APP_ID = "1796918432442341"
 
-// Mẫu Android của Expo để hình lưới giữ chỗ làm nền lúc app đang mở. Bỏ nó thì màn chờ lấy nền tối của app
-// (backgroundColor trong app.json); Android 12 trở lên tự đặt biểu tượng app vào giữa.
-const withPlainLaunchScreen = (config) =>
-  withAndroidStyles(config, (c) => {
-    c.modResults = AndroidConfig.Styles.removeStylesItem({
-      xml: c.modResults,
-      parent: { name: "Theme.App.SplashScreen", parent: "AppTheme" },
-      name: "android:windowBackground",
-    })
-    return c
-  })
-
 // App chỉ có giao diện tối, nhưng máy đang để giao diện sáng thì Android vẫn vẽ hộp thoại trắng và dải sáng sau thanh
 // điều hướng ba nút. Ép cả app về chế độ tối ngay lúc khởi động (userInterfaceStyle trong app.json không làm được việc
 // này nếu thiếu expo-system-ui), kèm màu nhấn và màu nền hộp thoại của app.
@@ -53,7 +41,6 @@ module.exports = ({ config }) => {
     ...config,
     plugins: [
       ...config.plugins,
-      withPlainLaunchScreen,
       withDarkSystemUi,
       // Plugin bắt khai iosUrlScheme khi không dùng Firebase. iPhone chưa làm đăng nhập Google (chưa có client iOS),
       // giá trị này chỉ để qua bước kiểm; Android không đọc nó.
