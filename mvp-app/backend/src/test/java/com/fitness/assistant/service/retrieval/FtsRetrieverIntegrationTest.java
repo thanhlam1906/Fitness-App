@@ -3,6 +3,7 @@ package com.fitness.assistant.service.retrieval;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fitness.support.PostgresIntegrationTest;
+import java.text.Normalizer;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -51,6 +52,35 @@ class FtsRetrieverIntegrationTest extends PostgresIntegrationTest {
 		List<FtsRetriever.Chunk> hits = retriever.search("ăn gì để giảm mỡ", 5);
 
 		assertThat(hits).isEmpty();
+	}
+
+	@Test
+	void search_findsChunk_whenQuestionIsAccentedVietnamese() {
+		// Nội dung đoạn bị bỏ dấu trước khi đếm từ khớp. Từ câu hỏi còn dấu ("cường") thì không bao giờ
+		// khớp "cuong", nên câu hỏi tiếng Việt có dấu từng luôn ra rỗng. Câu này có 6 từ nội dung, cần
+		// khớp 3: nếu bỏ dấu trước khi lọc hư từ thì "và", "thế", "nào" lọt thành "va", "the", "nao",
+		// cần khớp 5 và lại ra rỗng.
+		seedChunk("Cường độ và khối lượng", "Cường độ là mức tạ so với 1RM, còn khối lượng là tổng số "
+				+ "hiệp nhân số lần nhân mức tạ của cả buổi.");
+
+		String question = "Cường độ và khối lượng khác nhau thế nào?";
+
+		assertThat(retriever.search(question, 5))
+				.extracting(FtsRetriever.Chunk::headingPath).contains("Cường độ và khối lượng");
+		// Cùng câu gõ bằng bảng mã Unicode tổ hợp (NFD): dấu là ký tự riêng, phải ra như bản dựng sẵn.
+		assertThat(retriever.search(Normalizer.normalize(question, Normalizer.Form.NFD), 5))
+				.extracting(FtsRetriever.Chunk::headingPath).contains("Cường độ và khối lượng");
+	}
+
+	@Test
+	void search_countsWholeWords_notSubstrings() {
+		// Bỏ dấu xong "ăn" thành "an", "mỡ" thành "mo": so theo chuỗi con thì "an" nằm trong "tuan",
+		// "sang", "mo" nằm trong "mot", nên đoạn chỉ chung một từ "giảm" vẫn được tính là khớp 3/3.
+		seedChunk("Tuần giảm tải", "Tuần giảm tải là một tuần tập nhẹ, sang tuần sau mới tăng tạ lại.");
+
+		List<FtsRetriever.Chunk> hits = retriever.search("ăn gì để giảm mỡ", 5);
+
+		assertThat(hits).extracting(FtsRetriever.Chunk::headingPath).doesNotContain("Tuần giảm tải");
 	}
 
 	private void seedChunk(String heading, String content) {
