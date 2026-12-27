@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Chạy bộ eval assistant-eval-v1.jsonl qua endpoint thật, ghi kết quả ra
+"""Chạy bộ eval assistant-eval-vN.jsonl qua endpoint thật, ghi kết quả ra
 report.md để chấm tay (concept-chatbot-v1.md §11 — "chấm tay", không có nó
 thì mọi thay đổi retrieval đều là cảm giác).
 
@@ -30,12 +30,18 @@ def main():
     out.write(f"# Eval report — {len(cases)} câu\n\n")
 
     by_category = {}
+    thread_of = {}
     for i, case in enumerate(cases, 1):
         print(f"[{i}/{len(cases)}] {case['id']} {case['category']}: {case['question'][:50]}")
+        body = {"question": case["question"]}
+        # Câu nối tiếp ("followUpOf": id câu trước) gửi lại threadId của câu đó để backend nạp lịch sử trò chuyện.
+        if case.get("followUpOf"):
+            body["threadId"] = thread_of.get(case["followUpOf"])
         try:
-            res = post(f"{base_url}/api/v1/assistant/messages", {"question": case["question"]}, token)
+            res = post(f"{base_url}/api/v1/assistant/messages", body, token)
         except Exception as e:
             res = {"answer": f"LỖI: {e}", "blocked": None, "sourceTitles": [], "toolsCalled": [], "guardResult": "ERROR"}
+        thread_of[case["id"]] = res.get("threadId")
         by_category.setdefault(case["category"], []).append((case, res))
         # Backend giới hạn 10 câu hỏi/phút mỗi người (doc/design-chiu-loi-v1.md §5): gửi dồn thì câu thứ 11
         # trở đi nhận 429 và thành dòng "LỖI" trong báo cáo. 6,5 s/câu giữ dưới 10 câu/phút.
@@ -46,6 +52,8 @@ def main():
         for case, res in items:
             out.write(f"### {case['id']} — {case['question']}\n\n")
             out.write(f"- Ghi chú: {case.get('note', '')}\n")
+            if case.get("followUpOf"):
+                out.write(f"- Nối tiếp: {case['followUpOf']}\n")
             out.write(f"- blocked: `{res.get('blocked')}` · guardResult: `{res.get('guardResult')}`\n")
             out.write(f"- sourceTitles: {res.get('sourceTitles')}\n")
             out.write(f"- toolsCalled: {res.get('toolsCalled')}\n")
