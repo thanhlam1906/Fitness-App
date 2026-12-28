@@ -58,8 +58,10 @@ export function FoodListPage() {
                 <div className={cn("truncate text-sm", active && "font-bold", !f.active && "text-[var(--color-text-muted)]")}>
                   {f.active ? f.nameVi : `${f.nameVi} (đã xoá)`}
                 </div>
-                <div className="num mt-px truncate text-2xs text-[var(--color-text-muted)]">
-                  {f.portionLabel} · {formatNumber(f.kcal)} calo · đạm {f.proteinG} · tinh bột {f.carbG} · béo {f.fatG}
+                {/* Đạm, tinh bột, béo đã có ở khung sửa món bên cạnh: danh sách chỉ giữ khẩu phần và calo. */}
+                <div className="num mt-px flex gap-2.5 truncate text-2xs text-[var(--color-text-muted)]">
+                  <span>{f.portionLabel}</span>
+                  <span>{formatNumber(f.kcal)} calo</span>
                 </div>
               </button>
             )

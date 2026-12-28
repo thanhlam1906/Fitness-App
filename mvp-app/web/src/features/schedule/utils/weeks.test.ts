@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { nextPlannedAfter, nextWorkout, programMonths, toMonth, weekProgress } from "./weeks"
+import { doneInLastDays, fullWeekStreak, nextPlannedAfter, nextWorkout, programMonths, toMonth, toWeek, weekProgress } from "./weeks"
 import type { ScheduledWorkoutView } from "@/features/schedule/types"
 
 function workout(scheduledOn: string, status: ScheduledWorkoutView["status"]): ScheduledWorkoutView {
@@ -95,5 +95,36 @@ describe("nextWorkout", () => {
 
   it("tập xong hết thì không còn buổi kế tiếp", () => {
     expect(nextWorkout([workout("2026-09-09", "DONE")])).toBeNull()
+  })
+})
+
+describe("dải tuần, chuỗi tuần đủ buổi, buổi 7 ngày qua", () => {
+  // Thứ hai 28/12/2026. Tuần 21–27 đủ, tuần 14–20 đủ, tuần 7–13 bỏ một buổi.
+  const today = new Date(2026, 11, 28)
+  const ws = [
+    workout("2026-12-07", "DONE"),
+    workout("2026-12-09", "MISSED"),
+    workout("2026-12-14", "DONE"),
+    workout("2026-12-18", "DONE"),
+    workout("2026-12-21", "DONE"),
+    workout("2026-12-23", "DONE"),
+    workout("2026-12-28", "PLANNED"),
+  ]
+
+  it("dải tuần là T2–CN của tuần chứa ngày chọn", () => {
+    const week = toWeek("2026-12-30", ws, [7], today)
+    expect(week.map((c) => c.date)).toEqual(["2026-12-28", "2026-12-29", "2026-12-30", "2026-12-31", "2027-01-01", "2027-01-02", "2027-01-03"])
+    expect(week[0].isToday).toBe(true)
+    expect(week[0].workout?.status).toBe("PLANNED")
+    expect(week[6].isRestDay).toBe(true)
+  })
+
+  it("đếm lùi từ tuần trước, dừng ở tuần có buổi chưa tập; tuần đang dở không tính", () => {
+    expect(fullWeekStreak(ws, today)).toBe(2)
+    expect(fullWeekStreak([], today)).toBe(0)
+  })
+
+  it("buổi đã tập trong 7 ngày tính cả hôm nay", () => {
+    expect(doneInLastDays(ws, 7, today).map((w) => w.scheduledOn)).toEqual(["2026-12-23"])
   })
 })

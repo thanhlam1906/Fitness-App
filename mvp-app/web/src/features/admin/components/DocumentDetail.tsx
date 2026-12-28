@@ -1,3 +1,4 @@
+import { Tags } from "@/components/Tags"
 import { useNavigate } from "react-router"
 import { IconText } from "@/components/StatusViews"
 import { Button } from "@/components/ui/button"
@@ -28,9 +29,10 @@ export function DocumentDetail({ id }: { id: string }) {
     <>
       <div className="kicker">Trong kho</div>
       <h2 className="mt-1 text-stat leading-tight font-extrabold break-words">{d.title}</h2>
-      <p className="num mt-1.5 text-sm text-[var(--color-text-muted)]">
-        {d.source} · nạp {formatDate(d.ingestedAt)} · {d.chunkCount} đoạn
-      </p>
+      <Tags
+        items={[d.source, `nạp ${formatDate(d.ingestedAt)}`, `${d.chunkCount} đoạn`]}
+        className="mt-1.5 text-sm text-[var(--color-text-muted)]"
+      />
       <Button
         variant="secondary"
         size="sm"
@@ -57,7 +59,7 @@ export function DocumentDetail({ id }: { id: string }) {
               <p className="mt-1.5 text-meta leading-relaxed">{w.answer}</p>
               {w.note && <p className="mt-2 text-meta text-[var(--color-danger)]">Người dùng ghi: {w.note}</p>}
               <p className="num mt-2 text-xs text-[var(--color-text-muted)]">
-                {formatDate(w.createdAt)} · đoạn đã dùng:{" "}
+                {formatDate(w.createdAt)}, đoạn đã dùng:{" "}
                 {w.chunkOrds.map((ord, i) => (
                   <span key={ord}>
                     {i > 0 && ", "}

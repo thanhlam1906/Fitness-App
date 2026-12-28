@@ -76,8 +76,11 @@ export function MealImpactCard({ impact, messageId, threadId }: { impact: MealIm
               <li key={`${it.foodId}-${i}`} className="flex items-center gap-2 border-b border-[var(--color-border)] py-2">
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-semibold">{it.nameVi}</span>
-                  <span className="num block text-xs text-[var(--color-text-muted)]">
-                    {it.portionLabel} · {formatNumber(it.kcal)} calo
+                  <span className="num flex gap-2 text-xs text-[var(--color-text-muted)]">
+                    <span>{it.portionLabel}</span>
+                    <span>
+                      <b className="font-semibold text-[var(--color-text)]">{formatNumber(it.kcal)}</b> calo
+                    </span>
                   </span>
                 </span>
                 <ServingsStepper size="sm" value={it.servings} onChange={(servings) => setItems(items.map((x, j) => (j === i ? { ...x, servings } : x)))} />

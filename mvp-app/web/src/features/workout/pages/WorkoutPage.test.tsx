@@ -97,9 +97,9 @@ it("set đã bỏ không có dấu tích hoàn thành, set đã tập thì có",
   ]
   renderPage()
 
-  const skipped = await screen.findByText("bỏ set · Mệt")
-  expect(skipped.parentElement!.querySelector("svg")).toBeNull()
-  expect(screen.getByText("8 rep · 20 kg").parentElement!.querySelector("svg")).not.toBeNull()
+  const skipped = await screen.findByText("bỏ vì mệt")
+  expect(skipped.closest("div")!.querySelector("svg")).toBeNull()
+  expect(screen.getByText("8 rep").closest("div")!.querySelector("svg")).not.toBeNull()
 })
 
 it("lý do đổi tạ do máy đưa ra có nút báo góp ý sai", async () => {

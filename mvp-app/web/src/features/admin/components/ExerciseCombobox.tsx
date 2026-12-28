@@ -150,7 +150,11 @@ export function ExerciseCombobox({
               >
                 <span className="truncate">{e.nameEn}</span>
                 <small className={cn("flex-none text-2xs", i === active ? "opacity-75" : "text-[var(--color-text-muted)]")}>
-                  {meta(e)}
+                  <span className="flex gap-2">
+                    {meta(e).map((t) => (
+                      <span key={t}>{t}</span>
+                    ))}
+                  </span>
                 </small>
               </li>
             ))}
@@ -176,9 +180,9 @@ export function ExerciseCombobox({
   )
 }
 
-/** Nhóm cơ chính · dụng cụ chính: phân biệt các bài cùng tên khác dụng cụ (squat tạ đòn với squat tạ đơn). */
-function meta(e: ExerciseRow): string {
+/** Nhóm cơ chính và dụng cụ chính: phân biệt các bài cùng tên khác dụng cụ (squat tạ đòn với squat tạ đơn). */
+function meta(e: ExerciseRow): string[] {
   const muscle = MUSCLE_VI[e.muscleGroups[0]] ?? ""
   const gear = e.equipment.length > 0 ? (EQUIPMENT_VI[e.equipment[0]] ?? e.equipment[0]) : "Không dụng cụ"
-  return muscle ? `${muscle} · ${gear}` : gear
+  return muscle ? [muscle, gear] : [gear]
 }

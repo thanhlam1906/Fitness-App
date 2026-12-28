@@ -1,19 +1,25 @@
 import { useState, type ReactNode } from "react"
 import { BedDouble, CalendarMinus, Minus, Pencil } from "lucide-react"
 import { Link } from "react-router"
+import { ExerciseImage } from "@/components/ExerciseImage"
+import { HeroTag } from "@/components/HeroTag"
 import { LoadDeltaBadge } from "@/components/LoadDeltaBadge"
+import { MuscleMap } from "@/components/MuscleMap"
 import { WrongFeedbackButton } from "@/features/feedback/components/WrongFeedbackButton"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { SHEET_FOCUS } from "@/components/ui/sheet"
 import { Skeleton } from "@/components/ui/skeleton"
 import { IconCircle, IconText } from "@/components/StatusViews"
-import { SKIP_REASONS } from "@/features/workout/types"
+import { skipText } from "@/features/workout/utils/exerciseLogger"
 import { cn } from "@/lib/cn"
 import { formatKg, formatNumber } from "@/lib/format"
+import { heatLevels, primaryLabels, sessionLevels, setsPerPart, topLabels } from "@/lib/muscleMap"
 import { summarizeSession } from "@/features/schedule/utils/sessionSummary"
-import type { ScheduledWorkoutView } from "@/features/schedule/types"
-import { useSessionOfDay } from "@/features/schedule/api/useSchedule"
-import { dayTitle, nextPlannedAfter, parseIso, type MonthCell } from "@/features/schedule/utils/weeks"
+import type { ScheduledExerciseView, ScheduledWorkoutView } from "@/features/schedule/types"
+import { useSessionOfDay, useSessionsOfDays } from "@/features/schedule/api/useSchedule"
+import { dayTitle, doneInLastDays, nextPlannedAfter, parseIso, type MonthCell } from "@/features/schedule/utils/weeks"
+import { formatTarget } from "@/features/schedule/utils/programDays"
+import { Target } from "./Target"
 import { WorkoutEditSheet } from "./WorkoutEditor"
 
 const WEEKDAY_SHORT = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"]
@@ -28,7 +34,8 @@ export function DayCard({
   workouts,
 }: {
   cell: MonthCell
-  workouts: ScheduledWorkoutView[]
+  workouts: ScheduledWorkoutView[]
+
 }) {
   const workout = cell.workout
   if (!workout) return <NoWorkoutCard cell={cell} workouts={workouts} />
@@ -59,22 +66,164 @@ export function DayCard({
   )
 }
 
+/**
+ * Hôm nay có buổi: khối nền đậm tô nhóm cơ của buổi, nút bắt đầu, rồi danh sách bài có ảnh
+ * (doc/mockup-giao-dien-moi, duyệt 12-28). Mở app là thấy ngay hôm nay tập phần nào.
+ */
 function TodayCard({ cell, workout }: { cell: MonthCell; workout: ScheduledWorkoutView }) {
   const session = useSessionOfDay(workout.id)
   // Lịch đã nói sẵn buổi này có đang dở không: khỏi hiện "Bắt đầu" rồi mới đổi thành "Tiếp tục" khi buổi tải xong.
   const inProgress = session.data ? session.data.status === "IN_PROGRESS" : workout.inProgress
+  const sets = workout.exercises.reduce((n, ex) => n + ex.targetSets, 0)
   return (
-    <CardShell cell={cell} workout={workout} highlight pill={<Pill tone="accent">Hôm nay</Pill>}>
-      <PlanList workout={workout} />
-      <Decisions workout={workout} />
-      <Link to={`/workout/${workout.id}`} className={buttonVariants({ className: "mt-3.5 w-full" })}>
-        {inProgress ? "Tiếp tục buổi tập" : "Bắt đầu buổi tập"}
-      </Link>
+    <>
+      <Hero cell={cell} title={`Buổi ${workout.label ?? ""}`}>
+        <div className="mt-4">
+          <MuscleMap
+            levels={sessionLevels(workout.exercises)}
+            palette="session"
+            labels={primaryLabels(workout.exercises)}
+            height={210}
+          />
+        </div>
+        <Link to={`/workout/${workout.id}`} className={HERO_BUTTON}>
+          {inProgress ? "Tiếp tục buổi tập" : "Bắt đầu buổi tập"}
+        </Link>
+      </Hero>
+      <section aria-labelledby="bai-hom-nay">
+        <div className="mt-7 mb-1 flex items-baseline justify-between">
+          <h3 id="bai-hom-nay" className="text-title-lg font-bold">
+            Bài hôm nay
+          </h3>
+          <span className="num flex gap-3 text-meta text-[var(--color-text-muted)]">
+            <span>
+              <b className="font-bold text-[var(--color-text)]">{workout.exercises.length}</b> bài
+            </span>
+            <span>
+              <b className="font-bold text-[var(--color-text)]">{sets}</b> set
+            </span>
+          </span>
+        </div>
+        <div>
+          {workout.exercises.map((ex) => (
+            <ExerciseRow key={ex.id} exercise={ex} />
+          ))}
+        </div>
+      </section>
       {/* Đang tập dở thì không sửa buổi: set đã log đang bám vào danh sách bài hiện tại. */}
       {!inProgress && <EditLink workout={workout} />}
-    </CardShell>
+    </>
   )
 }
+
+/**
+ * Hôm nay nghỉ: hình tô đậm dần theo số set mỗi nhóm cơ trong 7 ngày qua, để thấy tuần này đã tập phần
+ * nào. Đếm set đã log của các buổi đã tập, không ước lượng.
+ */
+function RestHero({
+  cell,
+  next,
+  workouts,
+}: {
+  cell: MonthCell
+  next: ScheduledWorkoutView | null
+  workouts: ScheduledWorkoutView[]
+}) {
+  // Lấy theo lịch rộng hơn rồi lọc theo giờ tập thật: buổi lỡ tuần trước mà hôm qua mới tập bù vẫn được tính,
+  // và khớp với "7 ngày qua" của mục Tiến bộ (máy chủ tính theo giờ thật).
+  // ponytail: buổi tập bù trễ hơn một tuần so với lịch thì không tính; nới số ngày nếu người tập hay bù muộn.
+  const recent = doneInLastDays(workouts, 14)
+  const sessions = useSessionsOfDays(recent.map((w) => w.id))
+  const loading = sessions.some((s) => s.isLoading)
+  // Một buổi tải lỗi thì không vẽ: thiếu buổi đó là số set sai mà không ai biết.
+  const failed = sessions.some((s) => s.isError)
+  // Từ 0 giờ của 6 ngày trước: 7 ngày tính cả hôm nay. Lấy từ ngày của thẻ chứ không gọi Date.now() lúc vẽ.
+  const since = parseIso(cell.date).getTime() - 6 * 86_400_000
+  const done = recent.flatMap((w, i) => {
+    const session = sessions[i]?.data
+    if (!session || Date.parse(session.startedAt) < since) return []
+    const logged = session.sets.filter((s) => !s.skipped)
+    // Theo bài chứ không theo dòng lịch: bài lặp hai lần trong buổi không bị đếm set hai lần.
+    const groups = new Map(w.exercises.map((ex) => [ex.exerciseId, ex.muscleGroups]))
+    return [...groups].map(([id, muscleGroups]) => ({
+      muscleGroups,
+      sets: logged.filter((s) => s.exerciseId === id).length,
+    }))
+  })
+  const sets = setsPerPart(done.filter((d) => d.sets > 0))
+  return (
+    <Hero cell={cell} title={cell.isRestDay ? "Ngày nghỉ" : "Không có buổi"}>
+      {loading ? (
+        <span role="status" aria-label="Đang tải" className="mt-4 block">
+          <Skeleton className="h-[210px] opacity-20" />
+        </span>
+      ) : (
+        !failed &&
+        Object.keys(sets).length > 0 && (
+        <>
+          <div className="mt-2.5 text-xs text-[var(--hero-muted)]">Set 7 ngày qua</div>
+          <div className="mt-4">
+            <MuscleMap levels={heatLevels(sets)} palette="heat" labels={topLabels(sets)} height={210} />
+          </div>
+        </>
+        )
+      )}
+      {next && (
+        <div className="num mt-3.5 text-sm">
+          Buổi tới:{" "}
+          <b>
+            Buổi {next.label ?? ""}, {dayTitle(next.scheduledOn).toLowerCase()}
+          </b>
+        </div>
+      )}
+    </Hero>
+  )
+}
+
+function ExerciseRow({ exercise: ex }: { exercise: ScheduledExerciseView }) {
+  return (
+    <div className="flex gap-3 border-t border-[var(--color-border)] py-3 first:border-t-0">
+      <ExerciseImage slug={ex.exerciseSlug} version={ex.imageVersion} alt="" variant="thumb" />
+      <div className="min-w-0 flex-1">
+        <div className="flex items-baseline justify-between gap-3">
+          <span className="text-title font-semibold">{ex.exerciseName}</span>
+          {ex.targetLoadKg !== null && (
+            <span className="num text-title font-bold whitespace-nowrap">{formatKg(ex.targetLoadKg)}</span>
+          )}
+        </div>
+        <div className="num mt-0.5 text-meta text-[var(--color-text-muted)]">{formatTarget(ex)}</div>
+        {ex.loadDecision && (
+          <div className="mt-1.5 text-xs leading-snug text-[var(--color-text-muted)]">
+            <LoadDeltaBadge decision={ex.loadDecision} /> {ex.loadDecision.messageVi}
+            <div className="mt-1">
+              <WrongFeedbackButton source={{ loadDecisionId: ex.loadDecision.id }} />
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function Hero({ cell, title, children }: { cell: MonthCell; title: string; children: ReactNode }) {
+  return (
+    <section
+      aria-label={`Hôm nay, ${dayTitle(cell.date)}`}
+      className="-mx-5 mt-5.5 bg-[var(--hero-bg)] px-5 pt-5.5 pb-5 text-[var(--hero-fg)]"
+    >
+      <div className="flex items-center gap-2.5">
+        <HeroTag>Hôm nay</HeroTag>
+        <span className="num text-meta font-semibold">{dayTitle(cell.date)}</span>
+      </div>
+      <h2 className="mt-1.5 text-display leading-[1.15] font-bold tracking-[-0.025em]">{title}</h2>
+      {children}
+    </section>
+  )
+}
+
+/** Nút trên nền đậm: viền focus theo màu chữ của khối, vì màu nhấn ở giao diện Đen trắng trùng màu nền khối. */
+const HERO_BUTTON =
+  "mt-4.5 flex min-h-[52px] w-full items-center justify-center rounded-[var(--radius-btn)] bg-[var(--hero-btn-bg)] text-base font-bold text-[var(--hero-btn-fg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--hero-fg)]"
 
 function DoneCard({ cell, workout }: { cell: MonthCell; workout: ScheduledWorkoutView }) {
   const session = useSessionOfDay(workout.id)
@@ -138,7 +287,7 @@ function DoneCard({ cell, workout }: { cell: MonthCell; workout: ScheduledWorkou
                       key={s.setIndex}
                       className="rounded-[var(--radius-sm)] bg-[var(--color-surface-2)] px-1.5 py-1 text-2xs text-[var(--color-text-muted)]"
                     >
-                      bỏ · {skipLabel(s.skipReason)}
+                      {skipText(s.skipReason)}
                     </span>
                   ) : (
                     <span
@@ -174,6 +323,7 @@ function NoWorkoutCard({ cell, workouts }: { cell: MonthCell; workouts: Schedule
   const dates = workouts.map((w) => w.scheduledOn).sort()
   const inProgram = cell.date >= dates[0] && cell.date <= dates[dates.length - 1]
   const next = inProgram ? nextPlannedAfter(workouts, cell.date) : null
+  if (cell.isToday && inProgram) return <RestHero cell={cell} next={next} workouts={workouts} />
   return (
     <div className="mt-3.5 flex flex-col items-center rounded-[var(--radius-lg)] bg-[var(--color-surface)] p-5 text-center text-sm leading-relaxed text-[var(--color-text-muted)]">
       <IconCircle
@@ -181,14 +331,16 @@ function NoWorkoutCard({ cell, workouts }: { cell: MonthCell; workouts: Schedule
         className="size-12 [&>svg]:size-5.5"
       />
       <div className="mt-2.5 text-title font-semibold text-[var(--color-text)]">
-        {dayTitle(cell.date)}
-        {inProgram && (cell.isRestDay ? " · Ngày nghỉ" : " · Không có buổi")}
+        {!inProgram ? "Ngoài thời gian chương trình" : cell.isRestDay ? "Ngày nghỉ" : "Không có buổi"}
       </div>
-      {!inProgram && <div>Ngoài thời gian chương trình</div>}
+      <div className="num">{dayTitle(cell.date)}</div>
       {next && (
-        <div className="num">
-          Buổi tới: {WEEKDAY_SHORT[parseIso(next.scheduledOn).getDay()]} {dayTitle(next.scheduledOn).split(" ").pop()} · Buổi{" "}
-          {next.label ?? ""}
+        <div className="num mt-2">
+          Buổi tới:{" "}
+          <b className="font-semibold text-[var(--color-text)]">
+            Buổi {next.label ?? ""}, {WEEKDAY_SHORT[parseIso(next.scheduledOn).getDay()]}{" "}
+            {dayTitle(next.scheduledOn).split(" ").pop()}
+          </b>
         </div>
       )}
     </div>
@@ -199,32 +351,21 @@ function CardShell({
   cell,
   workout,
   pill,
-  highlight = false,
   children,
 }: {
   cell: MonthCell
-  workout: ScheduledWorkoutView
+  workout: ScheduledWorkoutView
+
   pill: ReactNode
-  highlight?: boolean
   children: ReactNode
 }) {
   return (
     <section
       aria-label={dayTitle(cell.date)}
-      className={cn(
-        "mt-3.5 rounded-[var(--radius-lg)] border border-[var(--color-border)] p-3.5",
-        highlight ? "bg-[var(--color-surface-2)]" : "bg-[var(--color-surface)]",
-      )}
+      className="mt-3.5 rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface)] p-3.5"
     >
       <div className="flex items-center justify-between gap-2">
-        <span
-          className={cn(
-            "num text-meta font-semibold",
-            highlight ? "text-[var(--color-accent)]" : "text-[var(--color-text-muted)]",
-          )}
-        >
-          {dayTitle(cell.date)}
-        </span>
+        <span className="num text-meta font-semibold text-[var(--color-text-muted)]">{dayTitle(cell.date)}</span>
         {pill}
       </div>
       <div className="mt-0.5 text-lg leading-7 font-extrabold">Buổi {workout.label ?? ""}</div>
@@ -252,11 +393,7 @@ function PlanList({ workout }: { workout: ScheduledWorkoutView }) {
           className="flex justify-between gap-2 border-t border-[var(--color-border)] py-2 text-sm first:border-t-0"
         >
           <span>{ex.exerciseName}</span>
-          <span className="num text-[var(--color-text-muted)]">
-            {ex.targetSets}×{ex.targetReps}
-            {ex.targetRepsMax > ex.targetReps ? `–${ex.targetRepsMax}` : ""}
-            {ex.targetLoadKg === null ? "" : ` · ${formatKg(ex.targetLoadKg)}`}
-          </span>
+          <Target ex={ex} />
         </div>
       ))}
     </div>
@@ -315,6 +452,3 @@ function Stat({ value, label }: { value: string; label: string }) {
   )
 }
 
-function skipLabel(reason: string | null): string {
-  return SKIP_REASONS.find((r) => r.value === reason)?.label.toLowerCase() ?? "không rõ lý do"
-}

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { BODY_AREAS } from "@/features/workout/types"
 import { BODY_VIEWS } from "@/features/workout/utils/bodyMap"
-import { BODY_PATHS } from "@/features/workout/utils/bodyPaths"
+import { BODY_PATHS } from "@/lib/bodyPaths"
 
 const view = (key: "front" | "back") => BODY_VIEWS.find((v) => v.key === key)!
 const mid = (key: "front" | "back") => {

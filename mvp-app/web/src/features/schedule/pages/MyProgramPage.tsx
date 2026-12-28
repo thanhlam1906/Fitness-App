@@ -11,7 +11,8 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { useCurrentProgram } from "@/features/program/api/useCurrentProgram"
 import { cn } from "@/lib/cn"
 import { ExerciseGuideSheet } from "@/features/schedule/components/ExerciseGuideSheet"
-import { formatTarget, programDays, shortDayTitle, type ProgramDay } from "@/features/schedule/utils/programDays"
+import { programDays, shortDayTitle, type ProgramDay } from "@/features/schedule/utils/programDays"
+import { Target } from "@/features/schedule/components/Target"
 import { TrainingDaysSheet } from "@/features/schedule/components/TrainingDaysSheet"
 import type { ScheduledExerciseView } from "@/features/schedule/types"
 import { useSchedule } from "@/features/schedule/api/useSchedule"
@@ -74,22 +75,28 @@ export function MyProgramPage() {
       <BackLink to="/schedule">Lịch</BackLink>
       <h1 className="mt-3 text-page leading-tight font-extrabold tracking-[-0.02em]">{current.templateName}</h1>
       <p className="num mt-2 text-meta text-[var(--color-text-muted)]">
-        {progress.weekIndex !== null && `Tuần ${progress.weekIndex}/${progress.totalWeeks} · `}
-        từ <b className="font-semibold text-[var(--color-text)]">{dayMonth(startDate)}</b>
+        Từ <b className="font-semibold text-[var(--color-text)]">{dayMonth(startDate)}</b>
         {lastDate && (
           <>
             {" "}đến <b className="font-semibold text-[var(--color-text)]">{dayMonth(lastDate)}</b>
           </>
         )}
       </p>
-      <span
-        className={cn(
-          "mt-2.5 inline-block rounded-full px-2 py-0.5 text-2xs font-bold",
-          isCustom ? "bg-[var(--color-surface-2)] text-[var(--color-text-muted)]" : "bg-[var(--color-accent-tint)] text-[var(--color-accent)]",
+      <div className="mt-2.5 flex flex-wrap gap-1.5">
+        {progress.weekIndex !== null && (
+          <span className="num rounded-full bg-[var(--color-surface-2)] px-2 py-0.5 text-2xs font-bold">
+            Tuần {progress.weekIndex}/{progress.totalWeeks}
+          </span>
         )}
-      >
-        {isCustom ? "Không tự tăng tải" : "Tự tăng tải theo luật"}
-      </span>
+        <span
+          className={cn(
+            "rounded-full px-2 py-0.5 text-2xs font-bold",
+            isCustom ? "bg-[var(--color-surface-2)] text-[var(--color-text-muted)]" : "bg-[var(--color-accent-tint)] text-[var(--color-accent)]",
+          )}
+        >
+          {isCustom ? "Không tự tăng tải" : "Tự tăng tải theo luật"}
+        </span>
+      </div>
 
       <SectionTitle
         action={
@@ -124,7 +131,7 @@ export function MyProgramPage() {
         </p>
       )}
 
-      <SectionTitle>{isCustom ? "Các buổi trong tuần" : "Các buổi · lặp lại theo thứ tự"}</SectionTitle>
+      <SectionTitle>{isCustom ? "Các buổi trong tuần" : "Các buổi"}</SectionTitle>
       {days.map((day) => (
         <ProgramDayCard key={day.label} day={day} onEdit={() => setEditing(day)} onGuide={setGuide} />
       ))}
@@ -214,7 +221,7 @@ function ProgramDayCard({
         <div>
           <h3 className="text-lg font-extrabold">Buổi {day.label}</h3>
           <p className="num mt-0.5 text-xs text-[var(--color-text-muted)]">
-            {day.next ? `Còn ${day.remaining} buổi · tiếp theo ${shortDayTitle(day.next.scheduledOn)}` : "Đã tập hết"}
+            {day.next ? `Còn ${day.remaining} buổi, tiếp theo ${shortDayTitle(day.next.scheduledOn)}` : "Đã tập hết"}
           </p>
         </div>
         {day.next && (
@@ -239,7 +246,9 @@ function ProgramDayCard({
           >
             <ExerciseImage slug={ex.exerciseSlug} version={ex.imageVersion} alt="" variant="thumb" />
             <span className="min-w-0 flex-1 text-sm">{ex.exerciseName}</span>
-            <span className="num text-meta whitespace-nowrap text-[var(--color-text-muted)]">{formatTarget(ex)}</span>
+            <span className="text-meta">
+              <Target ex={ex} />
+            </span>
             <ChevronRight className="size-4 flex-none text-[var(--color-text-muted)]" aria-hidden />
           </button>
         ))}

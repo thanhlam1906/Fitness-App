@@ -121,7 +121,7 @@ export function TemplateEditor({
   return (
     <FormProvider {...form}>
       <form onSubmit={submit} className="flex min-w-0 flex-1 flex-col">
-        <AdminHeader group="Cấu hình · template" title={id ? (template?.name ?? "") : "Template mới"}>
+        <AdminHeader group="Cấu hình" title={id ? (template?.name ?? "") : "Template mới"}>
           {id && (
             <Button
               type="button"

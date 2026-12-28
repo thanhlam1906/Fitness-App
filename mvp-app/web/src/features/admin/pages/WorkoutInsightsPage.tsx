@@ -128,7 +128,7 @@ function InsightsBody({ data }: { data: WorkoutInsights }) {
           label="Báo đau"
           value={String(s.painReports)}
           unit="lần"
-          detail={s.painUsers === 0 ? "Chưa ai báo đau" : `${s.painUsers} người · mức TB ${s.avgPainSeverity.toFixed(1)}`}
+          detail={s.painUsers === 0 ? "Chưa ai báo đau" : `${s.painUsers} người, đau trung bình mức ${s.avgPainSeverity.toFixed(1)}`}
         />
         <StatTile
           icon={CalendarCheck}
@@ -136,7 +136,7 @@ function InsightsBody({ data }: { data: WorkoutInsights }) {
           label="Buổi đã tập"
           value={String(s.sessions)}
           unit="buổi"
-          detail={`${s.users} người · ${s.missedWorkouts} buổi lỡ`}
+          detail={`${s.users} người tập, lỡ ${s.missedWorkouts} buổi`}
         />
       </div>
 
@@ -187,7 +187,7 @@ function InsightsBody({ data }: { data: WorkoutInsights }) {
             rows={data.skipped.map((r) => ({
               key: r.exerciseId,
               name: r.exerciseName,
-              sub: `${r.skippedSets}/${r.sets} set · chủ yếu ${skipReasonLabel(r.topReason)} · ${r.users} người`,
+              sub: `${r.users} người bỏ ${r.skippedSets}/${r.sets} set${r.topReason && r.topReason !== "OTHER" ? `, chủ yếu vì ${skipReasonLabel(r.topReason).toLowerCase()}` : ""}`,
               value: r.skippedSets / r.sets,
               label: percent(r.skippedSets, r.sets),
               to: link,
@@ -205,7 +205,7 @@ function InsightsBody({ data }: { data: WorkoutInsights }) {
             rows={data.rpeOver.map((r) => ({
               key: r.exerciseId,
               name: r.exerciseName,
-              sub: `${r.overCount}/${r.rpeLogs} lần · RPE TB ${r.avgRpe.toFixed(1)}`,
+              sub: `Vượt ${r.overCount}/${r.rpeLogs} lần, RPE trung bình ${r.avgRpe.toFixed(1)}`,
               value: r.overCount / r.rpeLogs,
               label: percent(r.overCount, r.rpeLogs),
               to: link,
@@ -223,7 +223,7 @@ function InsightsBody({ data }: { data: WorkoutInsights }) {
             rows={data.repShort.map((r) => ({
               key: r.exerciseId,
               name: r.exerciseName,
-              sub: `${r.shortSets}/${r.sets} set · TB ${r.avgReps.toFixed(1)} rep / sàn ${r.avgFloor.toFixed(1)}`,
+              sub: `Hụt ${r.shortSets}/${r.sets} set, trung bình ${r.avgReps.toFixed(1)} rep so với sàn ${r.avgFloor.toFixed(1)}`,
               value: r.shortSets / r.sets,
               label: percent(r.shortSets, r.sets),
               to: link,

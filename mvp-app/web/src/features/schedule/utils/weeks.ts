@@ -62,6 +62,52 @@ export function toMonth(
   return cells
 }
 
+/** Dải tuần T2–CN chứa ngày đang chọn, đầu màn Lịch (doc/mockup-giao-dien-moi). Không làm mờ ngày khác tháng. */
+export function toWeek(
+  iso: string,
+  workouts: ScheduledWorkoutView[],
+  restDays: number[],
+  today = new Date(),
+): MonthCell[] {
+  const byDate = new Map(workouts.map((w) => [w.scheduledOn, w]))
+  const todayIso = toIso(today)
+  const monday = mondayOf(parseIso(iso))
+  return Array.from({ length: 7 }, (_, i) => {
+    const date = addDays(monday, i)
+    const day = toIso(date)
+    return {
+      date: day,
+      weekday: i + 1,
+      isToday: day === todayIso,
+      isRestDay: restDays.includes(i + 1),
+      workout: byDate.get(day) ?? null,
+      inMonth: true,
+    }
+  })
+}
+
+/**
+ * Số tuần lịch liền nhau, tính lùi từ tuần trước, mà buổi nào trong tuần cũng đã tập. Tuần đang dở không tính:
+ * mới thứ hai thì tuần này chưa thể đủ. Gặp tuần không có buổi (trước khi bắt đầu chương trình) thì dừng.
+ */
+export function fullWeekStreak(workouts: ScheduledWorkoutView[], today = new Date()): number {
+  let streak = 0
+  for (let monday = addDays(mondayOf(today), -7); ; monday = addDays(monday, -7)) {
+    const from = toIso(monday)
+    const to = toIso(addDays(monday, 6))
+    const week = workouts.filter((w) => w.scheduledOn >= from && w.scheduledOn <= to)
+    if (week.length === 0 || week.some((w) => w.status !== "DONE")) return streak
+    streak++
+  }
+}
+
+/** Buổi đã tập trong `days` ngày gần nhất, tính cả hôm nay: hình nhóm cơ của ngày nghỉ. */
+export function doneInLastDays(workouts: ScheduledWorkoutView[], days: number, today = new Date()) {
+  const from = toIso(addDays(today, 1 - days))
+  const to = toIso(today)
+  return workouts.filter((w) => w.status === "DONE" && w.scheduledOn >= from && w.scheduledOn <= to)
+}
+
 /** Các tháng có buổi của chương trình: nút ‹ › của màn Lịch chỉ lật trong khoảng này. */
 export function programMonths(workouts: ScheduledWorkoutView[]): { year: number; month: number }[] {
   if (workouts.length === 0) return []

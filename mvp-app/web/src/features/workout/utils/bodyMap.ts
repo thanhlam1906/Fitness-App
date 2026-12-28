@@ -1,5 +1,5 @@
 import { BODY_AREAS } from "@/features/workout/types"
-import { BODY_PATHS } from "@/features/workout/utils/bodyPaths"
+import { BODY_PATHS } from "@/lib/bodyPaths"
 
 type BodyArea = (typeof BODY_AREAS)[number]
 type AreaValue = BodyArea["value"]

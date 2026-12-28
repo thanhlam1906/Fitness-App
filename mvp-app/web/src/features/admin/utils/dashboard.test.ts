@@ -69,7 +69,7 @@ describe("hoàn thành theo chương trình", () => {
   })
 
   it("dòng phụ ghi số người, buổi đã tập, buổi lỡ", () => {
-    expect(completionRows([program("A", 34, 168, 32)])[0].sub).toBe("34 người · 168 buổi · 32 lỡ")
+    expect(completionRows([program("A", 34, 168, 32)])[0].sub).toBe("34 người tập 168 buổi, lỡ 32")
   })
 
   it("hoà tỉ lệ thì chương trình nhiều buổi hơn lên trước", () => {

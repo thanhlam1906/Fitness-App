@@ -1,4 +1,3 @@
-import { formatKg } from "@/lib/format"
 import type { ScheduledExerciseView, ScheduledWorkoutView } from "@/features/schedule/types"
 import { byDate, parseIso, toIso, WEEKDAY_LABELS } from "./weeks"
 
@@ -29,12 +28,12 @@ export function programDays(workouts: ScheduledWorkoutView[], todayIso: string):
   })
 }
 
-/** "4×6–8 · 32,5 kg" — mục tiêu một bài, cùng cách viết với thẻ ngày ở màn Lịch. */
+/** "4×6–8": số set và rep của một bài. Mức tạ hiện riêng, đậm hơn (components/Target.tsx). */
 export function formatTarget(
   ex: Pick<ScheduledExerciseView, "targetSets" | "targetReps" | "targetRepsMax" | "targetLoadKg">,
 ): string {
   const reps = ex.targetRepsMax > ex.targetReps ? `${ex.targetReps}–${ex.targetRepsMax}` : `${ex.targetReps}`
-  return `${ex.targetSets}×${reps}${ex.targetLoadKg === null ? "" : ` · ${formatKg(ex.targetLoadKg)}`}`
+  return `${ex.targetSets}×${reps}`
 }
 
 /** 1=T2 … 7=CN, khớp restDays của backend. */

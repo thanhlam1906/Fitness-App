@@ -16,7 +16,8 @@ export const buttonVariants = cva(
       },
       size: {
         // CTA đáy màn điện thoại — design để 50–52px, đủ to để bấm khi đang cầm tạ.
-        md: "min-h-[50px] rounded-[var(--radius-md)] px-5 text-base",
+        // Bo theo giao diện: Đen trắng là viên thuốc, Tối giữ góc 10px như cũ.
+        md: "min-h-[50px] rounded-[var(--radius-btn)] px-5 text-base",
         // Nút trên thanh công cụ admin.
         sm: "h-[38px] rounded-[var(--radius-sm)] px-4 text-sm",
       },

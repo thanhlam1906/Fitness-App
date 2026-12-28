@@ -119,7 +119,10 @@ export function ProgramSelectionPage() {
         // không, các template tạ đòn nằm ở đây. Nhiều thì gập lại cho danh sách đỡ dài.
         <details className="mt-5" open={exact.length < 3}>
           <summary className={cn("section-title cursor-pointer rounded-sm", SHEET_FOCUS)}>
-            Số buổi khác · {others.length}
+            Số buổi khác
+            <span className="num ml-1.5 inline-grid size-5 place-items-center rounded-full bg-[var(--color-surface-2)] align-[1px] text-2xs">
+              {others.length}
+            </span>
           </summary>
           {/* Không nhãn hạng: tiêu đề nhóm đã nói các chương trình này khác số buổi. */}
           <div className="mt-3 space-y-3">{others.map((template) => card(template, ""))}</div>
@@ -328,14 +331,17 @@ function TemplateCard({
           {template.days.map((day) => (
             <div key={day.order}>
               <p className="text-meta font-semibold">Buổi {day.label}</p>
-              <p className="num mt-0.5 text-xs leading-relaxed text-[var(--color-text-muted)]">
-                {day.exercises
-                  .map(
-                    (ex) =>
-                      `${ex.name} ${ex.sets}×${ex.repsMin}${ex.repsMax > ex.repsMin ? `–${ex.repsMax}` : ""}`,
-                  )
-                  .join(" · ")}
-              </p>
+              <div className="mt-1 space-y-0.5 text-xs">
+                {day.exercises.map((ex, i) => (
+                  <div key={i} className="flex justify-between gap-3">
+                    <span className="text-[var(--color-text-muted)]">{ex.name}</span>
+                    <span className="num whitespace-nowrap">
+                      {ex.sets}×{ex.repsMin}
+                      {ex.repsMax > ex.repsMin ? `–${ex.repsMax}` : ""}
+                    </span>
+                  </div>
+                ))}
+              </div>
             </div>
           ))}
         </div>

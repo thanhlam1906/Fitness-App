@@ -1,3 +1,4 @@
+import { Tags } from "@/components/Tags"
 import { useState } from "react"
 import { IconText } from "@/components/StatusViews"
 import { Link } from "react-router"
@@ -127,13 +128,20 @@ export function ExerciseListPanel({ activeId }: { activeId?: string }) {
                   </span>
                 )}
               </div>
-              <div className="num mt-px truncate text-2xs text-[var(--color-text-muted)]">
-                {ex.formCheckCount > 0 ? `${ex.formCheckCount} khớp cần kiểm` : "chưa chấm form"}
-                {` · sửa ${formatEditedAt(ex.updatedAt)}`}
-                {!ex.hasStillImage && <span className="text-[var(--color-warn)]"> · chưa có ảnh</span>}
-                {/* Bài chưa duyệt cũng tắt nhưng đã có nhãn riêng ở dòng tên: "đã tắt" chỉ dành cho bài đã xoá. */}
-                {isDeleted(ex) && " · đã tắt"}
-              </div>
+              {/* Bài chưa duyệt cũng tắt nhưng đã có nhãn riêng ở dòng tên: "đã tắt" chỉ dành cho bài đã xoá. */}
+              <Tags
+                className="mt-0.5 flex-nowrap overflow-hidden text-2xs text-[var(--color-text-muted)]"
+                items={[
+                  ex.formCheckCount > 0 ? `${ex.formCheckCount} khớp cần kiểm` : "chưa chấm form",
+                  `sửa ${formatEditedAt(ex.updatedAt)}`,
+                  !ex.hasStillImage && (
+                    <span key="anh" className="text-[var(--color-warn)]">
+                      chưa có ảnh
+                    </span>
+                  ),
+                  isDeleted(ex) && "đã tắt",
+                ]}
+              />
             </Link>
           )
         })}

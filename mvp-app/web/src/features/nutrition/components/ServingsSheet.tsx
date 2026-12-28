@@ -48,14 +48,24 @@ export function ServingsSheet({
       />
       <div className="px-4 pb-6">
         <p className="num text-center text-meta text-[var(--color-text-muted)]">
-          1 khẩu phần = {portion.portionLabel} · {formatNumber(portion.kcal)} calo
+          1 khẩu phần là {portion.portionLabel}, {formatNumber(portion.kcal)} calo
         </p>
         <div className="my-3.5">
           <ServingsStepper value={servings} onChange={setServings} />
         </div>
-        <p className="num text-center text-meta text-[var(--color-text-muted)]">
-          {formatNumber(t.kcal)} calo · đạm {t.proteinG} g · tinh bột {t.carbG} g · béo {t.fatG} g
-        </p>
+        <div className="num grid grid-cols-4 text-center">
+          {[
+            [formatNumber(t.kcal), "calo"],
+            [`${t.proteinG} g`, "đạm"],
+            [`${t.carbG} g`, "tinh bột"],
+            [`${t.fatG} g`, "béo"],
+          ].map(([value, label]) => (
+            <div key={label}>
+              <div className="text-title font-bold">{value}</div>
+              <div className="text-2xs text-[var(--color-text-muted)]">{label}</div>
+            </div>
+          ))}
+        </div>
         <p className="mt-3.5 text-meta text-[var(--color-text-muted)]" id="meal-label">
           Bữa
         </p>

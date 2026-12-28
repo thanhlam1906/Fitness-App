@@ -1,6 +1,7 @@
 import { ExerciseGuideBody } from "@/components/ExerciseGuideBody"
 import { Sheet, SheetHeader } from "@/components/ui/sheet"
-import { formatTarget, type ProgramDay } from "@/features/schedule/utils/programDays"
+import type { ProgramDay } from "@/features/schedule/utils/programDays"
+import { Target } from "./Target"
 import type { ScheduledExerciseView } from "@/features/schedule/types"
 
 /** Bấm một bài ở màn Chương trình (spec §3.3): ảnh động, cơ chính, cách tập, lỗi hay gặp (doc/design-anh-dong-v1.md). */
@@ -16,7 +17,7 @@ export function ExerciseGuideSheet({
   onClose: () => void
 }) {
   const usedIn = days.flatMap((d) =>
-    d.exercises.filter((e) => e.exerciseId === exercise.exerciseId).map((e) => ({ label: d.label, target: formatTarget(e) })),
+    d.exercises.filter((e) => e.exerciseId === exercise.exerciseId).map((e) => ({ label: d.label, target: e })),
   )
   return (
     <Sheet open={open} onClose={onClose} label={exercise.exerciseName}>
@@ -35,7 +36,7 @@ export function ExerciseGuideSheet({
           {usedIn.map((u) => (
             <div key={u.label} className="flex justify-between border-t border-[var(--color-border)] py-2 text-meta first:border-t-0">
               <span>Buổi {u.label}</span>
-              <span className="num text-[var(--color-text-muted)]">{u.target}</span>
+              <Target ex={u.target} />
             </div>
           ))}
         </div>

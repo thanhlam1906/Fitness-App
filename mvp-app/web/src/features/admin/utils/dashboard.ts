@@ -54,7 +54,7 @@ export function completionRows(programs: Program[], limit = Infinity): BarRow[] 
     .map(({ p, rate }) => ({
       key: p.templateId ?? "custom",
       name: p.name,
-      sub: `${p.users} người · ${p.done} buổi · ${p.missed} lỡ`,
+      sub: `${p.users} người tập ${p.done} buổi, lỡ ${p.missed}`,
       value: rate,
       label: percent(p.done, p.done + p.missed),
       color: rateColor(rate),

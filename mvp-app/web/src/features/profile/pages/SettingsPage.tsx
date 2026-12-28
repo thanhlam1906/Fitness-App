@@ -1,14 +1,16 @@
-import type { ComponentType, ReactNode } from "react"
+import { useState, type ComponentType, type ReactNode } from "react"
 import { ChevronRight, Info, KeyRound, ListChecks, Scale, ShieldCheck, TrendingUp, User } from "lucide-react"
 import { Link } from "react-router"
 import { useAuth } from "@/features/auth/components/AuthContext"
 import { SHEET_FOCUS } from "@/components/ui/sheet"
 import { Skeleton } from "@/components/ui/skeleton"
+import { Tags } from "@/components/Tags"
 import { cn } from "@/lib/cn"
 import { formatKg } from "@/lib/format"
 import { useCurrentProgram } from "@/features/program/api/useCurrentProgram"
 import { GOALS, labelOf } from "@/features/profile/types"
 import { useBodyMetrics, useProfile, useProgress } from "@/features/profile/api/useProfile"
+import { getTheme, setTheme, type Theme } from "@/features/profile/utils/theme"
 
 /**
  * Tab Cài đặt (doc/design-cai-dat-v1.md, mockup doc/mockup-settings/demo.html): thẻ tóm tắt rồi
@@ -38,19 +40,25 @@ export function SettingsPage() {
         </span>
         <div className="min-w-0">
           <p className="truncate text-base font-bold">{data?.fullName || "Tài khoản của bạn"}</p>
-          <p className="num mt-0.5 truncate text-xs text-[var(--color-text-muted)]">
-            {data
-              ? [
-                  data.goal && labelOf(GOALS, data.goal),
-                  data.sessionsPerWeek != null && `${data.sessionsPerWeek} buổi/tuần`,
-                  weight != null && formatKg(weight),
-                ]
-                  .filter(Boolean)
-                  .join(" · ") || "Chưa khai hồ sơ"
-              : profile.isError
-                ? "Không tải được hồ sơ"
-                : <span role="status" aria-label="Đang tải" className="block"><Skeleton className="mt-1 h-3 w-40" /></span>}
-          </p>
+          {data ? (
+            <ProfileTags
+              tags={[
+                data.goal && labelOf(GOALS, data.goal),
+                data.sessionsPerWeek != null && `${data.sessionsPerWeek} buổi/tuần`,
+                weight != null && formatKg(weight),
+              ]}
+            />
+          ) : (
+            <p className="mt-0.5 text-xs text-[var(--color-text-muted)]">
+              {profile.isError ? (
+                "Không tải được hồ sơ"
+              ) : (
+                <span role="status" aria-label="Đang tải" className="block">
+                  <Skeleton className="mt-1 h-3 w-40" />
+                </span>
+              )}
+            </p>
+          )}
         </div>
       </div>
 
@@ -62,7 +70,7 @@ export function SettingsPage() {
           title="Chương trình"
           sub={
             program.data
-              ? [program.data.templateName, restDaysLabel(program.data.restDays)].filter(Boolean).join(" · ")
+              ? program.data.templateName
               : program.isLoading
                 ? <span role="status" aria-label="Đang tải" className="block"><Skeleton className="mt-1 h-3 w-32" /></span>
                 : "Chưa có chương trình"
@@ -82,6 +90,10 @@ export function SettingsPage() {
         />
       </Group>
 
+      <Group title="Giao diện">
+        <ThemePicker />
+      </Group>
+
       <Group title="Khác">
         <Row to="/settings/password" Icon={KeyRound} title="Đổi mật khẩu" />
         <Row to="/settings/privacy" Icon={ShieldCheck} title="Dữ liệu & quyền riêng tư" sub="Video, trợ lý" />
@@ -98,16 +110,45 @@ export function SettingsPage() {
       >
         Đăng xuất
       </button>
-      <p className="mt-3 text-center text-2xs text-[var(--color-text-muted)]">VFit · bản thử nghiệm</p>
     </div>
   )
 }
 
-const WEEKDAY_LABEL = ["", "T2", "T3", "T4", "T5", "T6", "T7", "CN"]
+function ProfileTags({ tags }: { tags: (string | false | null | undefined)[] }) {
+  if (!tags.some(Boolean)) return <p className="mt-0.5 text-xs text-[var(--color-text-muted)]">Chưa khai hồ sơ</p>
+  return <Tags items={tags} className="mt-1.5 text-2xs font-semibold" />
+}
 
-/** "nghỉ T3, T5" như màn Hồ sơ cũ; không nghỉ ngày nào thì bỏ hẳn. */
-function restDaysLabel(restDays: number[]): string {
-  return restDays.length === 0 ? "" : `nghỉ ${restDays.map((d) => WEEKDAY_LABEL[d] ?? d).join(", ")}`
+const THEMES: { value: Theme; label: string }[] = [
+  { value: "den-trang", label: "Đen trắng" },
+  { value: "toi", label: "Tối" },
+]
+
+function ThemePicker() {
+  const [theme, setThemeState] = useState(getTheme)
+  return (
+    <div role="radiogroup" aria-label="Giao diện" className="flex gap-1.5 p-1.5">
+      {THEMES.map((t) => (
+        <button
+          key={t.value}
+          type="button"
+          role="radio"
+          aria-checked={theme === t.value}
+          onClick={() => {
+            setTheme(t.value)
+            setThemeState(t.value)
+          }}
+          className={cn(
+            "h-10 flex-1 rounded-[var(--radius-sm)] text-meta font-bold",
+            theme === t.value ? "bg-[var(--color-accent)] text-[var(--color-accent-fg)]" : "text-[var(--color-text-muted)] hover:text-[var(--color-text)]",
+            SHEET_FOCUS,
+          )}
+        >
+          {t.label}
+        </button>
+      ))}
+    </div>
+  )
 }
 
 function Group({ title, children }: { title: string; children: ReactNode }) {

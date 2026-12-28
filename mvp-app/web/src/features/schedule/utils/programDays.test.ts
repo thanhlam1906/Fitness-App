@@ -42,7 +42,7 @@ describe("programDays", () => {
 
 describe("formatTarget", () => {
   it("rep cố định, không tạ", () => expect(formatTarget(ex("x", 3, 8, 8))).toBe("3×8"))
-  it("khoảng rep kèm tạ", () => expect(formatTarget(ex("x", 4, 6, 8, 32.5))).toBe("4×6–8 · 32,5 kg"))
+  it("khoảng rep, mức tạ không nằm trong chuỗi", () => expect(formatTarget(ex("x", 4, 6, 8, 32.5))).toBe("4×6–8"))
 })
 
 it("shortDayTitle", () => expect(shortDayTitle("2026-09-28")).toBe("T2 28/9"))

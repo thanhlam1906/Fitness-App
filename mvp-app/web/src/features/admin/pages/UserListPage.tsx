@@ -120,11 +120,11 @@ export function UserListPage() {
           <Stat
             label="Người tập"
             value={`${o?.traineeCount ?? "—"}`}
-            suffix={o ? ` · +${o.newTraineesLast7Days} trong 7 ngày` : undefined}
+            suffix={o ? `+${o.newTraineesLast7Days} trong 7 ngày` : undefined}
           />
-          <Stat label="Đang tập · 7 ngày" value={`${o?.activeTraineesLast7Days ?? "—"}`} tone="var(--color-success)" />
+          <Stat label="Đang tập 7 ngày qua" value={`${o?.activeTraineesLast7Days ?? "—"}`} tone="var(--color-success)" />
           <Stat label="Chưa bắt đầu" value={`${o?.notStartedTrainees ?? "—"}`} tone="var(--color-warn)" />
-          <Stat label="Buổi tập · 7 ngày" value={`${o?.traineeSessionsLast7Days ?? "—"}`} />
+          <Stat label="Buổi tập 7 ngày qua" value={`${o?.traineeSessionsLast7Days ?? "—"}`} />
         </div>
 
         <div className="mt-5.5 flex flex-wrap items-center gap-2.5">
@@ -234,8 +234,9 @@ export function UserListPage() {
         {page && (
           <div className="mt-3.5 flex items-center gap-3 text-meta text-[var(--color-text-muted)]">
             <span className="num">
-              Trang {params.page + 1} / {pageCount} · {page.total} người
+              Trang {params.page + 1}/{pageCount}
             </span>
+            <span className="num">{page.total} người</span>
             <div className="flex-1" />
             <Button
               size="sm"
@@ -333,7 +334,7 @@ function Stat({
       >
         {value}
         {suffix && (
-          <span className="text-title font-semibold text-[var(--color-text-muted)]">{suffix}</span>
+          <span className="ml-2 text-title font-semibold text-[var(--color-text-muted)]">{suffix}</span>
         )}
       </div>
     </div>

@@ -51,7 +51,8 @@ export function WeightHistoryPage() {
         <>
           <div className="mt-4 flex items-baseline gap-2.5">
             <span className="num text-hero leading-none font-extrabold">{formatNumber(latest.weightKg!, 1)}</span>
-            <span className="text-sm text-[var(--color-text-muted)]">kg · {formatDayMonth(latest.measuredOn)}</span>
+            <span className="text-sm font-semibold">kg</span>
+            <span className="num ml-auto text-xs text-[var(--color-text-muted)]">ngày {formatDayMonth(latest.measuredOn)}</span>
           </div>
           {series.delta != null && (
             <span className="num mt-2 inline-block rounded-full bg-[var(--color-surface-2)] px-2.5 py-0.5 text-xs font-bold">

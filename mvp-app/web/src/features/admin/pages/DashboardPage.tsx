@@ -67,7 +67,7 @@ export function DashboardPage() {
               label="Người dùng"
               value={String(overview.data?.statusCounts.ALL ?? "—")}
               unit=""
-              detail={`+${overview.data?.newTraineesLast7Days ?? 0} mới tuần này · ${overview.data?.statusCounts.LOCKED ?? 0} đang khoá`}
+              detail={`+${overview.data?.newTraineesLast7Days ?? 0} mới tuần này, ${overview.data?.statusCounts.LOCKED ?? 0} đang khoá`}
             />
             <StatTile
               icon={ClipboardList}

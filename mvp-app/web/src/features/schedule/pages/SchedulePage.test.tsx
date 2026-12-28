@@ -71,6 +71,6 @@ it("buổi cuối là hôm nay mà chưa tập thì lịch chưa hết", async (
   api.get.mockResolvedValue(schedule(workout(-2, "DONE"), workout(0, "PLANNED")))
   open()
 
-  expect(await screen.findByText(/hôm nay/i)).toBeInTheDocument()
+  expect(await screen.findByRole("region", { name: /^Hôm nay,/ })).toBeInTheDocument()
   expect(screen.queryByText("Lịch tập đã kết thúc")).not.toBeInTheDocument()
 })

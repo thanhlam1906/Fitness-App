@@ -56,7 +56,10 @@ export function CopyDaySheet({
           ) : count === 0 ? (
             "Ngày này chưa có món nào."
           ) : (
-            `${count} món · ${formatNumber(source.data?.planned.kcal ?? 0)} calo`
+            // Số món đã có trên nút "Thêm N món" ngay dưới, ở đây chỉ còn tổng calo.
+            <span className="num">
+              <b className="font-bold text-[var(--color-text)]">{formatNumber(source.data?.planned.kcal ?? 0)}</b> calo
+            </span>
           )}
         </div>
         <Button className="mt-3.5 w-full" disabled={count === 0 || copying} onClick={() => onCopy(from)}>

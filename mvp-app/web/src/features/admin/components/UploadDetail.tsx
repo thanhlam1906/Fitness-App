@@ -70,7 +70,7 @@ export function UploadDetail({ id }: { id: string }) {
     <>
       {heading("Chờ duyệt")}
       <p className="num mt-1.5 text-sm text-[var(--color-text-muted)]">
-        {u.chunks.length} đoạn · thả lên {formatDate(u.createdAt)}
+        {u.chunks.length} đoạn, thả lên {formatDate(u.createdAt)}
       </p>
       <Card className="mt-4.5 max-w-2xl space-y-3">
         <div>

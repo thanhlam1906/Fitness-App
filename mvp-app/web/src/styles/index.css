@@ -1,45 +1,48 @@
 @import "tailwindcss";
 
-/* concept-frontend-v1.md §3 — token dùng chung web/mobile, giá trị thuần không dính Tailwind */
+/* concept-frontend-v1.md §3 — token dùng chung web/mobile, giá trị thuần không dính Tailwind.
+   Hai giao diện (doc/mockup-giao-dien-moi, người dùng duyệt 12-28): giá trị ở @theme là Đen trắng, mặc định;
+   :root[data-theme="toi"] ở dưới là giao diện Tối cũ. Người dùng đổi trong Cài đặt. */
 @theme {
-  --font-sans: Archivo, system-ui, "Segoe UI", sans-serif;
+  --font-sans: Inter, system-ui, "Segoe UI", sans-serif;
 
-  --color-bg: #0a0c0e;
-  --color-surface: #14181b;
-  --color-surface-2: #1d2226;
-  --color-border: #2a3136;
+  --color-bg: #ffffff;
+  --color-surface: #f5f5f5;
+  --color-surface-2: #ebebeb;
+  --color-border: #e5e5e5;
 
-  --color-text: #e8edef;
-  --color-text-muted: #8d9aa1;
+  --color-text: #111111;
+  --color-text-muted: #707072;
 
-  --color-accent: #b8ff3c;
-  --color-accent-fg: #0a0c0e;
+  --color-accent: #111111;
+  --color-accent-fg: #ffffff;
 
-  --color-success: #2fbf71;
-  --color-warn: #f5b544;
-  --color-danger: #f2635f;
+  --color-success: #007d48;
+  --color-warn: #9a6700;
+  --color-danger: #d30005;
 
   /* Nền pill có màu — design "Fitness MVP" dùng 16% của chính màu trạng thái,
-     không dùng viền. Giữ đúng giá trị trong design. */
-  --color-accent-tint: rgba(184, 255, 60, 0.16);
-  --color-success-tint: rgba(47, 191, 113, 0.16);
-  --color-warn-tint: rgba(245, 181, 68, 0.16);
-  --color-danger-tint: rgba(242, 99, 95, 0.16);
+     không dùng viền. Nền trắng thì nhạt hơn để chữ màu trên nó vẫn đậm. */
+  --color-accent-tint: rgba(17, 17, 17, 0.07);
+  --color-success-tint: rgba(0, 125, 72, 0.12);
+  --color-warn-tint: rgba(154, 103, 0, 0.14);
+  --color-danger-tint: rgba(211, 0, 5, 0.1);
 
-  /* Biểu đồ phân loại (trang Buổi tập): 5 màu đã chạy validate_palette dark trên --color-surface, đạt cả
-     5 kiểm tra. Gán theo vị trí cố định của thực thể, không theo hạng. */
+  /* Biểu đồ phân loại (trang Buổi tập): 5 màu đã chạy validate_palette trên --color-surface của từng
+     giao diện, đạt cả 5 kiểm tra. Nền sáng làm đậm màu 4 (#c98500 chỉ đạt 2,8:1). Gán theo vị trí cố định
+     của thực thể, không theo hạng. */
   --color-chart-1: #3987e5;
   --color-chart-2: #d95926;
   --color-chart-3: #199e70;
-  --color-chart-4: #c98500;
+  --color-chart-4: #b07600;
   --color-chart-5: #d55181;
   /* "Giữ" và "Khác": trung tính, vẫn tách khỏi nền thẻ. */
   --color-chart-neutral: #5b666d;
 
-  /* Thẻ kính nằm trên ảnh nền màn đăng nhập, đăng ký: surface 62% đục để ảnh
+  /* Thẻ kính nằm trên ảnh nền màn đăng nhập, đăng ký: surface đục vừa đủ để ảnh
      còn lộ qua mà chữ trong form vẫn đọc được. */
-  --color-glass: rgba(20, 24, 27, 0.62);
-  --color-glass-border: rgba(255, 255, 255, 0.08);
+  --color-glass: rgba(255, 255, 255, 0.86);
+  --color-glass-border: rgba(0, 0, 0, 0.06);
 
   /* Thang cỡ chữ 13 bậc (doc/design-gon-giao-dien-admin-v1.md §2, người dùng duyệt 11-10). Chỉ dùng các
      bậc này, không viết px tay: cỡ lệch nhau 1–2px giữa các màn là thứ làm giao diện trông không đều tay.
@@ -56,12 +59,84 @@
   --text-page: 28px;
   --text-2xl: 32px;
   --text-hero: 40px;
+  /* Tiêu đề khối đầu màn Lịch, màn xong buổi và số nổi bật (doc/mockup-giao-dien-moi, cỡ chữ "Nhẹ"). */
+  --text-display: 36px;
+  --text-display-sm: 30px;
+  --text-big: 60px;
   /* Số tải trên màn buổi tập — design để 64px, to gấp đôi mọi thứ quanh nó. */
   --text-load: 64px;
 
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  /* Mockup để thẻ vuông, nhưng lớp rounded-lg của Tailwind cũng đọc biến này và ô nhập, nút ở nhiều màn
+     (nhất là admin) dùng nó: để 0 thì chúng vuông theo. Bo bằng md cho đồng đều. */
+  --radius-lg: 8px;
+}
+
+/* Token không phải của Tailwind: nút chính, tải tăng, khối hình nhóm cơ (MuscleMap). */
+:root {
+  color-scheme: light;
+  --radius-btn: 999px;
+  --color-load-up: #007d48;
+  --hero-bg: #111111;
+  --hero-fg: #ffffff;
+  --hero-muted: #9a9a9a;
+  /* Mức tô cơ: m0 cơ không tập, m1 cơ phụ, m2 cơ chính; w1–w3 đậm dần theo số set 7 ngày. */
+  --muscle-0: #333333;
+  --muscle-1: #8a8a8a;
+  --muscle-2: #ffffff;
+  --heat-1: #626262;
+  --heat-2: #a3a3a3;
+  --heat-3: #ffffff;
+  --muscle-dot: #ffffff;
+  /* Nút, số nổi bật, mũi tên tăng nằm trên khối nền --hero-bg. */
+  --hero-btn-bg: #ffffff;
+  --hero-btn-fg: #111111;
+  --hero-num: #ffffff;
+  --hero-up: #007d48;
+}
+
+/* Giao diện Tối: đúng bộ token web dùng trước 12-28. */
+:root[data-theme="toi"] {
+  color-scheme: dark;
+  --font-sans: Archivo, system-ui, "Segoe UI", sans-serif;
+  --color-bg: #0a0c0e;
+  --color-surface: #14181b;
+  --color-surface-2: #1d2226;
+  --color-border: #2a3136;
+  --color-text: #e8edef;
+  --color-text-muted: #8d9aa1;
+  --color-accent: #b8ff3c;
+  --color-accent-fg: #0a0c0e;
+  --color-success: #2fbf71;
+  --color-warn: #f5b544;
+  --color-danger: #f2635f;
+  --color-accent-tint: rgba(184, 255, 60, 0.16);
+  --color-success-tint: rgba(47, 191, 113, 0.16);
+  --color-warn-tint: rgba(245, 181, 68, 0.16);
+  --color-danger-tint: rgba(242, 99, 95, 0.16);
+  --color-chart-4: #c98500;
+  --color-glass: rgba(20, 24, 27, 0.62);
+  --color-glass-border: rgba(255, 255, 255, 0.08);
   --radius-sm: 6px;
   --radius-md: 10px;
   --radius-lg: 14px;
+  --radius-btn: 10px;
+  --color-load-up: #b8ff3c;
+  --hero-bg: #14181b;
+  --hero-fg: #e8edef;
+  --hero-muted: #8d9aa1;
+  --muscle-0: #2a3136;
+  --muscle-1: #5b666d;
+  --muscle-2: #b8ff3c;
+  --heat-1: color-mix(in srgb, #b8ff3c 35%, #14181b);
+  --heat-2: color-mix(in srgb, #b8ff3c 65%, #14181b);
+  --heat-3: #b8ff3c;
+  --muscle-dot: #b8ff3c;
+  --hero-btn-bg: #b8ff3c;
+  --hero-btn-fg: #0a0c0e;
+  --hero-num: #b8ff3c;
+  --hero-up: #0a0c0e;
 }
 
 body {
@@ -121,6 +196,22 @@ body {
   }
   50% {
     top: 70%;
+  }
+}
+/* Nhãn "▲ 2,5 kg" ở màn xong buổi nảy lên sau khi số đếm xong. */
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pop-in {
+    animation: pop-in 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.2) 0.9s both;
   }
 }
 @media (prefers-reduced-motion: reduce) {

@@ -1,5 +1,11 @@
 import type { ScheduledExerciseView, ScheduledWorkoutView } from "@/features/schedule/types"
-import type { SetLogResponse } from "@/features/workout/types"
+import { SKIP_REASONS, type SetLogResponse } from "@/features/workout/types"
+
+/** "bỏ vì đau". Lý do "Khác" hoặc không ghi thì chỉ "bỏ": "bỏ vì khác" không thành câu. */
+export function skipText(reason: string | null): string {
+  const label = SKIP_REASONS.find((r) => r.value === reason && r.value !== "OTHER")?.label
+  return label ? `bỏ vì ${label.toLowerCase()}` : "bỏ"
+}
 
 /**
  * Mã các bài không đưa ra khi "Thay bài" vì đã có trong buổi. Set lưu theo (buổi, bài, số set): hai dòng cùng một bài

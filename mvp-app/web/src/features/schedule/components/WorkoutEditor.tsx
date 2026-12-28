@@ -83,7 +83,7 @@ export function WorkoutEditSheet({
       {/* Thân khung mount lại mỗi lần mở (Sheet chỉ render con khi đã mở): nháp luôn bắt đầu từ lịch hiện tại. */}
       <EditBody
         title={`Sửa buổi ${workout.label ?? ""}`}
-        subtitle={`${formatDayMonth(workout.scheduledOn)} · chỉ buổi này`}
+        subtitle={`Chỉ buổi ${formatDayMonth(workout.scheduledOn)}`}
         exercises={workout.exercises}
         onSave={save}
         onClose={onClose}

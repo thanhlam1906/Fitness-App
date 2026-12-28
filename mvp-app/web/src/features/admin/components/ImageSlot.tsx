@@ -8,12 +8,12 @@ import { IMAGE_ACCEPT, imageFileError } from "@/features/admin/utils/imageFile"
 const TEXT: Record<ExerciseImageKind, { title: string; formats: string; use: string }> = {
   still: {
     title: "Ảnh tĩnh",
-    formats: "JPG, PNG, WebP · tối đa 5 MB",
+    formats: "JPG, PNG hoặc WebP, tối đa 5 MB",
     use: "Ô nhỏ trong buổi tập. Khung chi tiết cũng dùng ảnh này nếu bài không có ảnh động.",
   },
   animated: {
     title: "Ảnh động",
-    formats: "GIF, WebP · tối đa 5 MB · tuỳ chọn",
+    formats: "GIF hoặc WebP, tối đa 5 MB, không bắt buộc",
     use: "Chỉ hiện ở khung chi tiết bài.",
   },
 }

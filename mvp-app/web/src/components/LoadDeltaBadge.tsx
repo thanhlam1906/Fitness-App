@@ -9,8 +9,9 @@ export type LoadDecision = {
 }
 
 /**
- * §3.2 concept-frontend-v1.md — tải TĂNG dùng accent, tải GIẢM dùng danger,
- * GIỮ dùng text-muted. Không màu nào có hai nghĩa.
+ * §3.2 concept-frontend-v1.md — tải TĂNG dùng màu tải tăng (accent ở giao diện Tối, xanh lá ở Đen trắng vì
+ * accent ở đó là đen, trùng màu chữ), tải GIẢM dùng danger,
+ * GIỮ dùng text-muted. Ở Đen trắng, tải tăng dùng chung xanh lá với "đã tập": cả hai đều là tin tốt.
  *
  * Design để nó là chữ đậm có màu đứng ngay trước câu lý do, không phải viên
  * thuốc: lý do mới là thứ người dùng đọc, con số chỉ để liếc.
@@ -33,7 +34,7 @@ function describe(decision: LoadDecision): { label: string; tone: string } {
     case "UP":
       return {
         label: `+${kg == null ? "" : formatKg(kg)}`.trim(),
-        tone: "text-[var(--color-accent)]",
+        tone: "text-[var(--color-load-up)]",
       }
     case "DOWN":
       return {

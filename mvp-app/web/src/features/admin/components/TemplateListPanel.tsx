@@ -40,7 +40,14 @@ export function TemplateListPanel({ activeId }: { activeId?: string }) {
                   t.active ? "text-[var(--color-text-muted)]" : "text-[var(--color-warn)]",
                 )}
               >
-                {t.active ? `${sessions} buổi · ${t.activeUsers} người dùng` : "Đã tắt"}
+                {t.active ? (
+                  <span className="flex gap-2.5">
+                    <span>{sessions} buổi</span>
+                    <span>{t.activeUsers} người dùng</span>
+                  </span>
+                ) : (
+                  "Đã tắt"
+                )}
               </div>
             </Link>
           )

@@ -85,7 +85,7 @@ export function painSlices(pain: WorkoutInsights["pain"], totalReports: number):
     label: bodyAreaLabel(p.bodyArea),
     value: p.reports,
     color: CHART_COLORS[i % CHART_COLORS.length],
-    detail: `${p.users} người · mức TB ${p.avgSeverity.toFixed(1)}${p.topExerciseName ? ` · hay có ${p.topExerciseName}` : ""}`,
+    detail: `${p.users} người, đau trung bình mức ${p.avgSeverity.toFixed(1)}${p.topExerciseName ? `, hay gặp ở ${p.topExerciseName}` : ""}`,
   }))
   const rest = totalReports - pain.reduce((a, p) => a + p.reports, 0)
   // Khoá riêng: BODY_AREAS đã có vùng OTHER thật, dùng "OTHER" cho phần gộp sẽ trùng key trong danh sách.

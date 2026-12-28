@@ -35,7 +35,7 @@ export function evidenceOf(c: CheckResult): Evidence[] {
 }
 
 export function evidenceLine(e: Evidence): string {
-  return `Rep ${e.rep} · góc ${e.view_vi} · ${e.label_vi} ${e.value}${e.unit ?? ""}`
+  return `Rep ${e.rep}, góc ${e.view_vi}: ${e.label_vi} ${e.value}${e.unit ?? ""}`
 }
 
 /** `measured` của mục chấm theo ngưỡng admin nhập (doc/design-cham-form-nguong-v1.md §6). */
@@ -61,12 +61,12 @@ export function gradedOf(c: CheckResult): Graded | null {
   }
 }
 
-/** "Góc gối lúc sâu nhất: 105° ở rep 5 (cần không quá 100°)" rồi "Từng rep: 88° · 93° · …". */
+/** "Góc gối lúc sâu nhất: 105° ở rep 5 (cần không quá 100°)" rồi "Từng rep: 88°, 93°, …". */
 export function gradedLines(g: Graded): string[] {
   const label = `${MEASURES[g.measure].label} ${MOMENT_NAME[g.moment].toLowerCase()}`
   return [
     `${label}: ${g.worst.value}° ở rep ${g.worst.rep} (cần ${rangeText(g)})`,
-    `Từng rep: ${g.values.map((v) => `${v.value}°`).join(" · ")}`,
+    `Từng rep: ${g.values.map((v) => `${v.value}°`).join(", ")}`,
   ]
 }
 

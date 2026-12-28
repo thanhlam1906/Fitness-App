@@ -36,17 +36,17 @@ const FRONT: ViewCode[] = ["FRONTAL", "DIAGONAL"]
 
 export const MEASURES: Record<MeasureKey, Measure> = {
   ankle: { name: "Cổ chân", label: "Góc cổ chân", ref: "90° = cẳng chân dựng đứng", max: 180, views: SIDE },
-  knee: { name: "Gối", label: "Góc gối", ref: "180° = duỗi thẳng · 90° = vuông góc", max: 180, views: SIDE },
+  knee: { name: "Gối", label: "Góc gối", ref: "180° là duỗi thẳng, 90° là vuông góc", max: 180, views: SIDE },
   hip: { name: "Hông", label: "Góc hông", ref: "180° = đứng thẳng", max: 180, views: SIDE },
   shoulder: {
     name: "Vai",
     label: "Góc vai",
-    ref: "0° = tay sát thân · 180° = tay qua đầu",
+    ref: "0° là tay sát thân, 180° là tay qua đầu",
     max: 180,
     views: ["SAGITTAL", "FRONTAL", "DIAGONAL"],
   },
-  elbow: { name: "Khuỷu", label: "Góc khuỷu", ref: "180° = duỗi thẳng · 90° = vuông góc", max: 180, views: SIDE },
-  torso: { name: "Thân nghiêng", label: "Thân nghiêng", ref: "0° = thân dựng đứng · 90° = nằm ngang", max: 90, views: SIDE },
+  elbow: { name: "Khuỷu", label: "Góc khuỷu", ref: "180° là duỗi thẳng, 90° là vuông góc", max: 180, views: SIDE },
+  torso: { name: "Thân nghiêng", label: "Thân nghiêng", ref: "0° là thân dựng đứng, 90° là nằm ngang", max: 90, views: SIDE },
   line: {
     name: "Thân thẳng",
     label: "Đường vai – hông – cổ chân",

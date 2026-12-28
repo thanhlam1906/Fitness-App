@@ -29,7 +29,7 @@ export function UserDetailPage() {
     // Khung của trang: header, thẻ tài khoản (2 dòng), thẻ hồ sơ (5 dòng).
     return (
       <>
-        <AdminHeader group="Theo dõi · người dùng" title={<Skeleton className="h-6 w-56" />}>
+        <AdminHeader group="Theo dõi" title={<Skeleton className="h-6 w-56" />}>
           <Link to="/admin/users" className="text-meta whitespace-nowrap text-[var(--color-text-muted)] hover:text-[var(--color-text)]">
             ← Danh sách
           </Link>
@@ -49,7 +49,7 @@ export function UserDetailPage() {
 
   return (
     <>
-      <AdminHeader group="Theo dõi · người dùng" title={d.user.email}>
+      <AdminHeader group="Theo dõi" title={d.user.email}>
         <Link to={(location.state as { back?: string } | null)?.back ?? "/admin/users"} className="text-meta whitespace-nowrap text-[var(--color-text-muted)] hover:text-[var(--color-text)]">
           ← Danh sách
         </Link>

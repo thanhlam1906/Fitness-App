@@ -48,7 +48,13 @@ function ExerciseRows({ cards }: { cards: ExerciseCard[] }) {
               <ExerciseImage slug={c.slug} version={c.imageVersion} alt="" variant="thumb" inCard />
               <span className="min-w-0 flex-1">
                 <b className="block truncate text-sm font-bold">{c.nameEn}</b>
-                <small className="block truncate text-xs text-[var(--color-text-muted)]">{summary(c)}</small>
+                <span className="mt-0.5 flex gap-1 overflow-hidden">
+                  {summary(c).map((t) => (
+                    <small key={t} className="truncate rounded-[var(--radius-sm)] bg-[var(--color-surface-2)] px-1.5 text-2xs text-[var(--color-text-muted)]">
+                      {t}
+                    </small>
+                  ))}
+                </span>
               </span>
               <ChevronDown
                 aria-hidden
@@ -82,9 +88,9 @@ function bodyProps(c: ExerciseCard) {
   }
 }
 
-/** "Cơ chính · dụng cụ" của hàng gọn. Bài không cần dụng cụ ghi "Không cần" như trong thân thẻ. */
-function summary(c: ExerciseCard): string {
+/** Cơ chính và dụng cụ của hàng gọn, mỗi thứ một thẻ nhỏ. Bài không cần dụng cụ ghi "Không cần" như trong thân thẻ. */
+function summary(c: ExerciseCard): string[] {
   const main = c.muscleGroups[0]
   const equipment = c.equipment.length > 0 ? c.equipment.map((code) => EQUIPMENT_VI[code] ?? code).join(", ") : "Không cần"
-  return [main && (MUSCLE_VI[main] ?? main), equipment].filter(Boolean).join(" · ")
+  return [main && (MUSCLE_VI[main] ?? main), equipment].filter((t): t is string => Boolean(t))
 }

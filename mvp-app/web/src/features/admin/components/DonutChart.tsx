@@ -26,7 +26,8 @@ export function DonutChart({
     C,
   )
   const pct = (v: number) => (total === 0 ? 0 : Math.round((v * 100) / total))
-  const describe = (s: Slice) => `${s.label}: ${s.value} (${pct(s.value)}%)${s.detail ? ` · ${s.detail}` : ""}`
+  // Chữ hiện khi rê chuột: phần chi tiết xuống dòng riêng.
+  const describe = (s: Slice) => `${s.label}: ${s.value} (${pct(s.value)}%)${s.detail ? `\n${s.detail}` : ""}`
 
   return (
     <div className="flex flex-col gap-3.5">

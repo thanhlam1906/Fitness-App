@@ -1,3 +1,4 @@
+import { Tags } from "@/components/Tags"
 import { useRef, useState, type ReactNode } from "react"
 import { IconText } from "@/components/StatusViews"
 import { Link, useNavigate } from "react-router"
@@ -24,7 +25,7 @@ export function CorpusListPanel({ activeId }: { activeId?: string }) {
         {pending.length > 0 && (
           <>
             <GroupLabel>
-              Đang xử lý · <span className="num">{pending.length}</span>
+              Đang xử lý <Count n={pending.length} />
             </GroupLabel>
             {pending.map((u) => (
               <Row key={u.id} to={`/admin/corpus/uploads/${u.id}`} active={u.id === activeId} title={u.fileName}>
@@ -34,14 +35,12 @@ export function CorpusListPanel({ activeId }: { activeId?: string }) {
           </>
         )}
         <GroupLabel>
-          Trong kho · <span className="num">{docs.length}</span>
+          Trong kho <Count n={docs.length} />
         </GroupLabel>
         {documents.isLoading && <ListRowsSkeleton count={5} />}
         {docs.map((d) => (
           <Row key={d.id} to={`/admin/corpus/documents/${d.id}`} active={d.id === activeId} title={d.title}>
-            <span className="num">
-              {d.source} · {formatDate(d.ingestedAt)} · {d.chunkCount} đoạn
-            </span>
+            <Tags items={[d.source, formatDate(d.ingestedAt), `${d.chunkCount} đoạn`]} />
             {d.wrongCount > 0 && (
               <Pill tone="danger">
                 <span className="num">{d.wrongCount}</span> lần bị báo sai
@@ -109,7 +108,7 @@ function DropZone() {
     >
       <div className="text-sm font-bold">Thả file PDF hoặc Markdown (.md) vào đây</div>
       <div className="mt-1 text-xs text-[var(--color-text-muted)]">
-        {upload.isPending ? "Đang gửi…" : "hoặc bấm để chọn · nhiều file cùng lúc · tối đa 60 MB mỗi file"}
+        {upload.isPending ? "Đang gửi…" : "hoặc bấm để chọn nhiều file, mỗi file tối đa 60 MB"}
       </div>
       {errors.map((m) => (
         <IconText key={m} className="mt-2 justify-center text-xs">
@@ -128,6 +127,13 @@ function DropZone() {
         }}
       />
     </div>
+  )
+}
+
+/** Số mục của nhóm trong vòng tròn nhỏ cạnh tên nhóm. */
+function Count({ n }: { n: number }) {
+  return (
+    <span className="num ml-1 inline-grid min-w-5 place-items-center rounded-full bg-[var(--color-surface-2)] px-1 text-2xs">{n}</span>
   )
 }
 

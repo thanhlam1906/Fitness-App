@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { useNavigate, useParams } from "react-router"
 import { CloudOff, SearchX } from "lucide-react"
 import { BodyMap } from "@/features/workout/components/BodyMap"
@@ -6,9 +6,14 @@ import { Button } from "@/components/ui/button"
 import { IconText, StatusBlock } from "@/components/StatusViews"
 import { Skeleton } from "@/components/ui/skeleton"
 import { FlowScreen } from "@/components/UserShell"
+import { MuscleMap } from "@/components/MuscleMap"
 import { cn } from "@/lib/cn"
-import { formatDayMonth, formatNumber } from "@/lib/format"
-import { useSchedule } from "@/features/schedule/api/useSchedule"
+import { formatNumber } from "@/lib/format"
+import { primaryLabels, sessionLevels } from "@/lib/muscleMap"
+import { useSchedule, useSessionOfDay } from "@/features/schedule/api/useSchedule"
+import { HeroTag } from "@/components/HeroTag"
+import { byDate, dayTitle } from "@/features/schedule/utils/weeks"
+import { finishHighlight } from "@/features/workout/utils/finishHighlight"
 import type { SetLogResponse } from "@/features/workout/types"
 import { useFinishSession, useWorkoutSession } from "@/features/workout/api/useWorkoutSession"
 
@@ -42,7 +47,12 @@ export function FinishSessionPage() {
   const [severity, setSeverity] = useState(2)
   const [sessionRpe, setSessionRpe] = useState<number | null>(null)
 
-  const workout = schedule.data?.workouts.find((w) => w.id === scheduledWorkoutId)
+  const workouts = schedule.data?.workouts ?? []
+  const workout = workouts.find((w) => w.id === scheduledWorkoutId)
+  const done = workouts.filter((w) => w.status === "DONE" && w.id !== scheduledWorkoutId)
+  // Lần gần nhất tập buổi cùng tên, để so tổng tạ.
+  const previous = workout ? done.filter((w) => w.label === workout.label && w.scheduledOn <= workout.scheduledOn).sort(byDate).at(-1) : undefined
+  const previousSession = useSessionOfDay(previous?.id ?? null)
 
   if (schedule.isLoading || session.isLoading) {
     return <FinishSkeleton />
@@ -64,18 +74,53 @@ export function FinishSessionPage() {
 
   const sets = session.data!.sets
   const stats = summarise(sets, workout.exercises)
+  const previousKg =
+    previous && previousSession.data ? summarise(previousSession.data.sets, previous.exercises).volumeKg : null
+  const highlight = finishHighlight(sets, workout.exercises, stats.volumeKg, workout.label, previousKg)
 
   return (
     <FlowScreen>
-      <div className="num text-meta text-[var(--color-text-muted)]">{formatDayMonth(workout.scheduledOn)}</div>
-      <h1 className="mt-1 text-page leading-tight font-extrabold tracking-[-0.02em]">
-        Xong buổi {workout.label ?? ""}.
-      </h1>
+      {/* Khối đầu nền đậm tràn mép (doc/mockup-giao-dien-moi, duyệt 12-28): nhóm cơ vừa tập và một số nổi bật. */}
+      <section className="-mx-5 -mt-8 bg-[var(--hero-bg)] px-5 pt-6.5 pb-5.5 text-[var(--hero-fg)]">
+        <div className="flex items-center gap-2.5">
+          <HeroTag>Buổi thứ {done.length + 1}</HeroTag>
+          <span className="num text-meta text-[var(--hero-muted)]">{dayTitle(workout.scheduledOn)}</span>
+        </div>
+        <h1 className="mt-2.5 text-display-sm leading-[1.15] font-bold tracking-[-0.025em]">
+          Xong buổi {workout.label ?? ""}
+        </h1>
+        <div className="mt-4">
+          <MuscleMap
+            levels={sessionLevels(workout.exercises)}
+            palette="session"
+            labels={primaryLabels(workout.exercises)}
+            height={160}
+          />
+        </div>
+        {highlight && (
+          <div className="mt-4">
+            <div className="text-sm font-semibold text-[var(--hero-muted)]">{highlight.title}</div>
+            <div className="flex items-end gap-2">
+              <CountUp to={highlight.kg} />
+              <span className="pb-2 text-lg font-bold">kg</span>
+            </div>
+            {highlight.up && (
+              <div className="pop-in num mt-2 inline-flex items-center gap-1.5 rounded-full bg-[var(--hero-btn-bg)] px-3 py-1.5 text-sm font-bold text-[var(--hero-btn-fg)]">
+                <span aria-hidden className="text-[var(--hero-up)]">
+                  ▲
+                </span>
+                <span className="sr-only">Tăng</span>
+                {highlight.up}
+              </div>
+            )}
+          </div>
+        )}
+      </section>
 
-      <div className="mt-4.5 grid grid-cols-2 gap-2">
+      <div className={cn("mt-3.5 grid gap-1.5", highlight?.isVolume ? "grid-cols-3" : "grid-cols-4")}>
         <Stat value={`${stats.loggedSets}`} label="set đã ghi" />
-        <Stat value={formatNumber(stats.volumeKg)} label="kg tổng tạ" />
-        <Stat value={`${stats.doneExercises} / ${workout.exercises.length}`} label="bài hoàn thành" />
+        {!highlight?.isVolume && <Stat value={formatNumber(stats.volumeKg)} label="kg tổng tạ" />}
+        <Stat value={`${stats.doneExercises}/${workout.exercises.length}`} label="bài xong" />
         <Stat value={elapsed(session.data!.startedAt)} label="thời gian" />
       </div>
 
@@ -94,7 +139,7 @@ export function FinishSessionPage() {
               aria-pressed={sessionRpe === value}
               onClick={() => setSessionRpe(sessionRpe === value ? null : value)}
               className={cn(
-                "num flex-1 rounded-lg py-3 text-center",
+                "num flex-1 rounded-[var(--radius-md)] py-3 text-center",
                 sessionRpe === value
                   ? "bg-[var(--color-accent)] text-title font-bold text-[var(--color-accent-fg)]"
                   : "bg-[var(--color-surface)] text-sm text-[var(--color-text-muted)]",
@@ -178,16 +223,15 @@ export function FinishSessionPage() {
   )
 }
 
-/** Cùng khung với màn kết buổi: ngày, tiêu đề, lưới 4 số, hai khối hỏi RPE và đau, nút cuối. */
+/** Cùng khung với màn kết buổi: khối đầu, hàng 4 số, hai khối hỏi RPE và đau, nút cuối. */
 function FinishSkeleton() {
   return (
     <FlowScreen>
       <div role="status" aria-label="Đang tải" className="flex flex-1 flex-col">
-        <Skeleton className="h-4 w-16" />
-        <Skeleton className="mt-1 h-8 w-56" />
-        <div className="mt-4.5 grid grid-cols-2 gap-2">
+        <Skeleton className="-mx-5 -mt-8 h-[420px] rounded-none" />
+        <div className="mt-3.5 grid grid-cols-4 gap-1.5">
           {Array.from({ length: 4 }, (_, i) => (
-            <Skeleton key={i} className="h-20" />
+            <Skeleton key={i} className="h-16" />
           ))}
         </div>
         <Skeleton className="mt-6 h-5 w-44" />
@@ -209,10 +253,32 @@ function elapsed(startedAt: string): string {
 
 function Stat({ value, label }: { value: string; label: string }) {
   return (
-    <div className="rounded-[var(--radius-md)] bg-[var(--color-surface)] p-3.5">
-      <div className="num text-page leading-none font-bold">{value}</div>
-      <div className="mt-1 text-xs text-[var(--color-text-muted)]">{label}</div>
+    <div className="rounded-[var(--radius-md)] bg-[var(--color-surface)] p-2.5">
+      <div className="num text-lg leading-none font-bold tracking-[-0.02em]">{value}</div>
+      <div className="mt-1 text-2xs text-[var(--color-text-muted)]">{label}</div>
     </div>
+  )
+}
+
+/** Số nổi bật đếm từ 0 lên trong 0,9 giây lúc mở màn. Máy bật giảm chuyển động thì hiện số luôn. */
+function CountUp({ to }: { to: number }) {
+  const [shown, setShown] = useState(() => (matchMedia("(prefers-reduced-motion: reduce)").matches ? to : 0))
+  useEffect(() => {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return
+    const start = performance.now()
+    let frame = requestAnimationFrame(function tick(now) {
+      const k = Math.min(1, (now - start) / 900)
+      setShown(k === 1 ? to : to * (1 - (1 - k) ** 3))
+      if (k < 1) frame = requestAnimationFrame(tick)
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [to])
+  const decimals = Number.isInteger(to) ? 0 : 1
+  return (
+    <span className="num text-big leading-none font-bold tracking-[-0.04em] text-[var(--hero-num)]">
+      <span aria-hidden>{formatNumber(shown === to ? to : +shown.toFixed(decimals), 2)}</span>
+      <span className="sr-only">{formatNumber(to, 2)}</span>
+    </span>
   )
 }
 
@@ -221,7 +287,8 @@ function summarise(sets: SetLogResponse[], exercises: { exerciseId: string; targ
   const rpes = sets.map((s) => s.rpe).filter((r): r is number => r != null)
   return {
     loggedSets: logged.length,
-    volumeKg: Math.round(logged.reduce((sum, s) => sum + (s.reps ?? 0) * (s.loadKg ?? 0), 0)),
+    // Không làm tròn: 5 × 42,5 phải hiện 212,5 như trang Tiến bộ, không phải 213.
+    volumeKg: logged.reduce((sum, s) => sum + (s.reps ?? 0) * (s.loadKg ?? 0), 0),
     doneExercises: exercises.filter(
       (ex) => sets.filter((s) => s.exerciseId === ex.exerciseId).length >= ex.targetSets,
     ).length,

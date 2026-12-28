@@ -68,7 +68,7 @@ describe("biểu đồ tròn", () => {
   it("vùng đau thêm phần Khác cho số lần ngoài top 5", () => {
     const s = painSlices([{ bodyArea: "KNEE_L", reports: 3, users: 2, avgSeverity: 2.5, topExerciseName: "Squat" }], 5)
     expect(s.map((x) => [x.label, x.value])).toEqual([["Gối trái", 3], ["Khác", 2]])
-    expect(s[0].detail).toBe("2 người · mức TB 2.5 · hay có Squat")
+    expect(s[0].detail).toBe("2 người, đau trung bình mức 2.5, hay gặp ở Squat")
   })
 
   it("phần Khác gộp có khoá riêng, không trùng vùng OTHER thật", () => {

@@ -12,6 +12,7 @@ import { formatKg } from "@/lib/format"
 import { WrongFeedbackButton } from "@/features/feedback/components/WrongFeedbackButton"
 import type { ScheduledExerciseView } from "@/features/schedule/types"
 import { SKIP_REASONS, type SetLogResponse } from "@/features/workout/types"
+import { skipText } from "@/features/workout/utils/exerciseLogger"
 import { useLogSet, useSubstitute, useSubstitutes } from "@/features/workout/api/useWorkoutSession"
 import { lastLoadKg } from "@/features/workout/utils/exerciseLogger"
 
@@ -139,11 +140,16 @@ function SetSummaryRow({
       )}
     >
       <span className="w-11 text-xs text-[var(--color-text-muted)]">Set {setIndex}</span>
-      <span className="num flex-1">
-        {logged?.skipped
-          ? `bỏ set · ${SKIP_REASONS.find((r) => r.value === logged.skipReason)?.label ?? "khác"}`
-          : `${logged?.reps ?? targetReps} rep · ${formatKg(logged?.loadKg ?? targetLoadKg)}`}
-      </span>
+      {logged?.skipped ? (
+        <span className="flex-1 first-letter:uppercase">{skipText(logged.skipReason)}</span>
+      ) : (
+        <span className="num flex flex-1 gap-3">
+          <span>{logged?.reps ?? targetReps} rep</span>
+          {(logged?.loadKg ?? targetLoadKg) != null && (
+            <span className="font-semibold">{formatKg(logged?.loadKg ?? targetLoadKg)}</span>
+          )}
+        </span>
+      )}
       {trained ? (
         <span className="num text-[var(--color-success)]">
           {logged.rpe != null ? `RPE ${logged.rpe}` : ""}

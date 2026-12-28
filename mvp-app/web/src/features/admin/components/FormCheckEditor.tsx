@@ -131,7 +131,7 @@ function CheckRow({ check, onEdit }: { check: FormCheck; onEdit: () => void }) {
       <div className="min-w-0 flex-1">
         <div className="truncate text-title font-bold">{check.nameVi}</div>
         <div className="mt-0.5 text-meta text-[var(--color-text-muted)]">
-          {measure.name} · {MOMENT_NAME[check.moment].toLowerCase()} · đạt {shortRule(check)}
+          {measure.name} {MOMENT_NAME[check.moment].toLowerCase()}, đạt {shortRule(check)}
         </div>
       </div>
       <div className="w-[110px] flex-none">

@@ -52,8 +52,9 @@ describe("ExerciseCards", () => {
     expect(expanded()).toEqual(["false", "false", "false"])
   })
 
-  it("hàng gọn ghi 'cơ chính · dụng cụ' bằng tiếng Việt", () => {
+  it("hàng gọn ghi cơ chính và dụng cụ thành hai thẻ tiếng Việt", () => {
     render(<ExerciseCards cards={three} />)
-    expect(screen.getAllByText("Ngực · Máy cáp")).toHaveLength(3)
+    expect(screen.getAllByText("Ngực", { selector: "small" })).toHaveLength(3)
+    expect(screen.getAllByText("Máy cáp", { selector: "small" })).toHaveLength(3)
   })
 })

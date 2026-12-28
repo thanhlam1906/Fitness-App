@@ -157,9 +157,13 @@ export function ProgressionPreview({
           </span>
 
           <span className={label}>Trước buổi này</span>
-          <span className="flex flex-wrap items-center gap-1.5 text-sm">
-            hụt rep <input value={failBefore} onChange={(e) => setFailBefore(e.target.value)} inputMode="numeric" aria-label="Số buổi hụt rep liền trước đó" className={BOX} /> buổi liền ·
-            RPE thấp <input value={lowBefore} onChange={(e) => setLowBefore(e.target.value)} inputMode="numeric" aria-label="Số buổi RPE thấp liền trước đó" className={BOX} /> buổi liền
+          <span className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm">
+            <span className="flex items-center gap-1.5">
+              hụt rep <input value={failBefore} onChange={(e) => setFailBefore(e.target.value)} inputMode="numeric" aria-label="Số buổi hụt rep liền trước đó" className={BOX} /> buổi liền
+            </span>
+            <span className="flex items-center gap-1.5">
+              RPE thấp <input value={lowBefore} onChange={(e) => setLowBefore(e.target.value)} inputMode="numeric" aria-label="Số buổi RPE thấp liền trước đó" className={BOX} /> buổi liền
+            </span>
           </span>
         </div>
 
@@ -195,7 +199,10 @@ export function ProgressionPreview({
                       : `${formatNumber(result.newLoadKg, 2)} kg (${(result.deltaKg ?? 0) > 0 ? "+" : "−"}${formatNumber(Math.abs(result.deltaKg ?? 0), 2)})`}
                 </div>
                 <p className="mt-1.5 text-meta leading-normal">
-                  <b className="text-[var(--color-accent)]">Quy tắc {hit}</b> · {result.messageVi}
+                  <b className="mr-1.5 rounded-full bg-[var(--color-accent-tint)] px-2 py-0.5 text-2xs text-[var(--color-accent)]">
+                    Quy tắc {hit}
+                  </b>
+                  {result.messageVi}
                 </p>
               </>
             )}
