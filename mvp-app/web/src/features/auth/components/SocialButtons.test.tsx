@@ -39,21 +39,21 @@ function renderButtons() {
   )
 }
 
-it("server chưa cấu hình: cả hai nút khoá kèm Sắp có", async () => {
+it("server chưa cấu hình: không hiện nút nào, không có vạch hoặc, không có chữ Sắp có", async () => {
   vi.mocked(api.get).mockResolvedValue({ googleClientId: null, facebookAppId: null })
   renderButtons()
 
-  await waitFor(() => expect(api.get).toHaveBeenCalledWith("/auth/social-config"))
-  expect(screen.getByRole("button", { name: /Google/ })).toBeDisabled()
-  expect(screen.getByRole("button", { name: /Facebook/ })).toBeDisabled()
-  expect(screen.getAllByText("Sắp có")).toHaveLength(2)
+  await waitFor(() => expect(screen.queryByRole("button", { name: /Google/ })).not.toBeInTheDocument())
+  expect(screen.queryByRole("button", { name: /Facebook/ })).not.toBeInTheDocument()
+  expect(screen.queryByText("hoặc")).not.toBeInTheDocument()
+  expect(screen.queryByText(/Sắp có/)).not.toBeInTheDocument()
 })
 
-it("chỉ có Google: nút Google bấm được, Facebook vẫn Sắp có", async () => {
+it("chỉ có Google: chỉ hiện nút Google, bấm được", async () => {
   vi.mocked(api.get).mockResolvedValue({ googleClientId: "gid", facebookAppId: null })
   renderButtons()
 
   await waitFor(() => expect(screen.getByRole("button", { name: /Google/ })).toBeEnabled())
-  expect(screen.getByRole("button", { name: /Facebook/ })).toBeDisabled()
-  expect(screen.getAllByText("Sắp có")).toHaveLength(1)
+  expect(screen.queryByRole("button", { name: /Facebook/ })).not.toBeInTheDocument()
+  expect(screen.getByText("hoặc")).toBeInTheDocument()
 })

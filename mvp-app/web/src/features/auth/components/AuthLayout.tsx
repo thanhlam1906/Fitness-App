@@ -56,12 +56,13 @@ const PROVIDERS = [
 ] as const
 
 /**
- * Nút nào server chưa cấu hình (thiếu Client ID, App ID trong .env) thì khoá kèm nhãn "Sắp có", như trước khi nối
- * OAuth. Có cấu hình thì bấm mở cửa sổ Google/Facebook, xong vào app như đăng nhập thường; người mới bị
- * RequireOnboarding đưa về /onboarding (doc/design-dang-nhap-mxh-v1.md).
+ * Chỉ hiện nút của bên server đã cấu hình (có Client ID, App ID trong .env); không bên nào thì ẩn cả cụm lẫn
+ * vạch "hoặc" (người dùng bỏ nhãn "Sắp có" 12-28, như app). Lúc đang hỏi server vẫn giữ chỗ hai nút khoá để form
+ * không nhảy. Bấm mở cửa sổ Google/Facebook, xong vào app như đăng nhập thường; người mới bị RequireOnboarding đưa
+ * về /onboarding (doc/design-dang-nhap-mxh-v1.md).
  */
 export function SocialButtons() {
-  const { data: config } = useSocialConfig()
+  const { data: config, isPending } = useSocialConfig()
   const { socialLogin } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
@@ -106,10 +107,13 @@ export function SocialButtons() {
     }
   }
 
+  const shown = isPending ? PROVIDERS : PROVIDERS.filter((p) => ids[p.id])
+  if (shown.length === 0) return null
+
   return (
     <>
-      <div className="grid grid-cols-2 gap-2.5">
-        {PROVIDERS.map(({ id: provider, name, Icon }) => {
+      <div className={cn("grid gap-2.5", shown.length === 1 ? "grid-cols-1" : "grid-cols-2")}>
+        {shown.map(({ id: provider, name, Icon }) => {
           const id = ids[provider]
           return (
             <button
@@ -119,18 +123,12 @@ export function SocialButtons() {
               aria-busy={busy === provider}
               onClick={id ? () => signIn(provider, id) : undefined}
               className={cn(
-                "relative flex h-12 items-center justify-center gap-2 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] text-sm font-semibold",
-                id ? "hover:bg-[var(--color-surface-2)] disabled:opacity-70" : "cursor-not-allowed opacity-70",
+                "flex h-12 items-center justify-center gap-2 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] text-sm font-semibold hover:bg-[var(--color-surface-2)] disabled:opacity-70",
                 FOCUS,
               )}
             >
               <Icon />
               {name}
-              {!id && (
-                <span className="absolute -top-2 right-2 rounded-full border border-[var(--color-border)] bg-[var(--color-surface-2)] px-1.5 text-2xs font-bold text-[var(--color-text-muted)]">
-                  Sắp có
-                </span>
-              )}
             </button>
           )
         })}
@@ -140,11 +138,12 @@ export function SocialButtons() {
           {error}
         </p>
       )}
+      <OrDivider label="hoặc" />
     </>
   )
 }
 
-export function OrDivider({ label }: { label: string }) {
+function OrDivider({ label }: { label: string }) {
   return (
     <div className="my-5 flex items-center gap-3 text-xs text-[var(--color-text-muted)] before:h-px before:flex-1 before:bg-[var(--color-border)] after:h-px after:flex-1 after:bg-[var(--color-border)]">
       {label}

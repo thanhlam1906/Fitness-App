@@ -6,7 +6,7 @@ import { ApiError } from "@/api/client"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
-import { AuthField, AuthLayout, OrDivider, PasswordInput, SocialButtons } from "@/features/auth/components/AuthLayout"
+import { AuthField, AuthLayout, PasswordInput, SocialButtons } from "@/features/auth/components/AuthLayout"
 import { useAuth } from "@/features/auth/components/AuthContext"
 import { registerSchema, toRegisterPayload, type RegisterValues } from "@/features/auth/types/registerSchema"
 
@@ -36,7 +36,6 @@ export function RegisterPage() {
   return (
     <AuthLayout title="Tạo tài khoản">
       <SocialButtons />
-      <OrDivider label="hoặc" />
       <form noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-3.5">
         <AuthField id="fullName" label="Họ và tên" error={errors.fullName?.message}>
           <Input

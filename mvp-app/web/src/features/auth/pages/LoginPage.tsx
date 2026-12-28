@@ -7,7 +7,7 @@ import { z } from "@/lib/zodSetup"
 import { ApiError } from "@/api/client"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { AuthField, AuthLayout, OrDivider, PasswordInput, SocialButtons } from "@/features/auth/components/AuthLayout"
+import { AuthField, AuthLayout, PasswordInput, SocialButtons } from "@/features/auth/components/AuthLayout"
 import { useAuth } from "@/features/auth/components/AuthContext"
 import { landingPath } from "@/features/auth/utils/homePath"
 import { getStoredSession } from "@/features/auth/utils/tokenStorage"
@@ -72,7 +72,6 @@ export function LoginPage() {
   return (
     <AuthLayout title="Đăng nhập">
       <SocialButtons />
-      <OrDivider label="hoặc" />
       <form noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-3.5">
         <AuthField id="email" label="Email" error={errors.email?.message}>
           <Input
