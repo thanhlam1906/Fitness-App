@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from "react"
+import { useEffect, useLayoutEffect, type ReactNode } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 import { CalendarDays, Settings, Utensils } from "lucide-react"
 import { AssistantTabIcon } from "@/components/AssistantMark"
@@ -27,6 +27,12 @@ export function UserShell({ children }: { children: ReactNode }) {
   // design không vẽ thanh tab ở đó và chồng hai thứ lên nhau thì bấm nhầm.
   const showTabs = TABS.some((tab) => tab.to === pathname)
   const queryClient = useQueryClient()
+
+  // Sang màn khác thì về đầu trang: trình duyệt giữ chỗ cuộn của màn trước, nên mở màn chi tiết chương trình từ danh
+  // sách đã cuộn thì thấy ngay giữa màn, mất nút lùi và tên chương trình (ui-verifier bắt 12-28).
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0)
+  }, [pathname])
 
   // Màn đang mở tải xong đã rồi mới lấy sẵn các tab còn lại, không giành mạng với nó. Mỗi lần vào màn có tab chỉ lấy một
   // lượt: lời gọi nào hỏng (404 khi chưa có chương trình) thì thôi, không gọi đi gọi lại.

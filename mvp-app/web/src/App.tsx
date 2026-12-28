@@ -9,7 +9,9 @@ import { homePath } from "@/features/auth/utils/homePath"
 import { AssistantPage } from "@/features/assistant/pages/AssistantPage"
 import { MealsPage } from "@/features/nutrition/pages/MealsPage"
 import { OnboardingPage } from "@/features/onboarding/pages/OnboardingPage"
+import { ProgramDetailPage } from "@/features/program/pages/ProgramDetailPage"
 import { ProgramSelectionPage } from "@/features/program/pages/ProgramSelectionPage"
+import { ProgramStartPage } from "@/features/program/pages/ProgramStartPage"
 import { AboutPage } from "@/features/profile/pages/AboutPage"
 import { PrivacyPage } from "@/features/profile/pages/PrivacyPage"
 import { ProfilePage } from "@/features/profile/pages/ProfilePage"
@@ -53,6 +55,8 @@ export function App() {
                     <Route path="/" element={<HomeRedirect />} />
                     <Route path="/onboarding" element={<OnboardingPage />} />
                     <Route path="/program" element={<ProgramSelectionPage />} />
+                    <Route path="/program/:slug" element={<ProgramDetailPage />} />
+                    <Route path="/program/:slug/xep-lich" element={<ProgramStartPage />} />
                     <Route path="/schedule" element={<SchedulePage />} />
                     <Route path="/meals" element={<MealsPage />} />
                     <Route path="/assistant" element={<AssistantPage />} />

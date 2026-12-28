@@ -79,6 +79,29 @@ class ProgramServiceIntegrationTest extends PostgresIntegrationTest {
 	}
 
 	@Test
+	void candidatesCarryMuscleGroupsAndLoadRules() {
+		saveProfile((short) 3, "BARBELL_RACK");
+
+		TemplateCandidateResponse fullBody = programService.findCandidateTemplates(userId).stream()
+				.filter(c -> c.slug().equals("full-body-3x")).findFirst().orElseThrow();
+		List<TemplateCandidateResponse.CycleExerciseResponse> exercises = fullBody.days().stream()
+				.flatMap(d -> d.exercises().stream()).toList();
+
+		// Màn chi tiết tô hình cơ và nói cách tăng tạ từ đúng số của template, không tự đặt.
+		TemplateCandidateResponse.CycleExerciseResponse squat = exercises.stream()
+				.filter(e -> e.slug().equals("barbell-back-squat")).findFirst().orElseThrow();
+		assertThat(squat.muscleGroups()).first().isEqualTo("QUADS");
+		assertThat(squat.incrementKg()).isEqualByComparingTo("2.5");
+		assertThat(squat.exerciseId()).isNotNull();
+		// Chống đẩy không dùng tạ: không tự tăng tạ.
+		assertThat(exercises.stream().filter(e -> e.slug().equals("push-up")).findFirst().orElseThrow().incrementKg())
+				.isNull();
+		assertThat(fullBody.progression().deloadPct()).isEqualTo(10);
+		assertThat(fullBody.progression().failStreakToDeload()).isEqualTo(2);
+		assertThat(fullBody.progression().missedSetsToDeload()).isEqualTo(2);
+	}
+
+	@Test
 	void candidatesStillOfferEquipmentMatchesWhenSessionCountDiffers() {
 		// Hồ sơ thật gây lỗi: 6 buổi/tuần, chỉ có giá gánh tạ — trước đây ra danh sách rỗng.
 		saveProfile((short) 6, "BARBELL_RACK");

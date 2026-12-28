@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { heatLevels, primaryLabels, sessionLevels, setsPerPart, topLabels } from "@/lib/muscleMap"
+import { heatLevels, primaryLabels, primarySets, sessionLevels, setsPerPart, topLabels } from "@/lib/muscleMap"
 
 const squat = { muscleGroups: ["QUADS", "GLUTES", "CORE"] }
 const press = { muscleGroups: ["SHOULDERS", "TRICEPS", "CORE"] }
@@ -22,6 +22,13 @@ describe("muscleMap", () => {
   it("một bài không cộng hai lần vào cùng một mảng", () => {
     expect(setsPerPart([{ ...row, sets: 3 }])["upper-back"]).toBe(3)
     expect(setsPerPart([{ ...squat, sets: 3 }, { ...squat, sets: 2 }]).quadriceps).toBe(5)
+  })
+
+  it("set của chương trình chỉ cộng vào cơ chính của bài", () => {
+    expect(primarySets([{ ...squat, sets: 4 }, { ...row, sets: 4 }, { ...squat, sets: 3 }])).toEqual({
+      quadriceps: 7,
+      "upper-back": 4,
+    })
   })
 
   it("bậc đậm theo số set: dưới 6, 6–8, từ 9", () => {

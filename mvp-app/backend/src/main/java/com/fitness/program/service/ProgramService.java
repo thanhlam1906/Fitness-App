@@ -22,6 +22,7 @@ import com.fitness.program.entity.ScheduledWorkout;
 import com.fitness.program.repository.ProgramRepository;
 import com.fitness.program.repository.ScheduledExerciseRepository;
 import com.fitness.program.repository.ScheduledWorkoutRepository;
+import com.fitness.program.service.progression.ProgressionConfig;
 import java.math.BigDecimal;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
@@ -116,26 +117,41 @@ public class ProgramService {
 
 	private TemplateCandidateResponse toCandidate(ProgramTemplate template, boolean matchesSessions,
 			List<CycleDay> weekStructure, Map<String, Exercise> bySlug) {
+		ProgressionConfig progression = parseProgression(template);
 		List<TemplateCandidateResponse.CycleDayResponse> days = weekStructure.stream()
 				.map(d -> new TemplateCandidateResponse.CycleDayResponse(d.order(), d.label(), d.exercises().stream()
-						.map(ex -> toExerciseView(ex, bySlug.get(ex.exerciseSlug())))
+						.map(ex -> toExerciseView(ex, bySlug.get(ex.exerciseSlug()), progression))
 						.toList()))
 				.toList();
 
 		return new TemplateCandidateResponse(
 				template.getId(), template.getSlug(), template.getName(), template.getMethodology(),
 				template.getSessionsMin(), template.getSessionsMax(),
-				List.of(template.getRequiredEquipment()), matchesSessions, days);
+				List.of(template.getRequiredEquipment()), matchesSessions, days,
+				new TemplateCandidateResponse.ProgressionResponse(
+						progression.missedSetsToDeload(), progression.failStreakToDeload(), progression.deloadPct()));
 	}
 
-	private TemplateCandidateResponse.CycleExerciseResponse toExerciseView(CycleExercise ex, Exercise exercise) {
+	private TemplateCandidateResponse.CycleExerciseResponse toExerciseView(
+			CycleExercise ex, Exercise exercise, ProgressionConfig progression) {
 		// Bài trong template mà chưa có trong bảng exercises: hiển thị slug và
 		// coi như cần tạ. createProgram sẽ báo lỗi rõ ràng khi người dùng xác nhận.
 		String name = exercise == null ? ex.exerciseSlug()
 				: exercise.getNameEn();
 		boolean needsLoad = exercise == null || exercise.getEquipment().length > 0;
+		List<String> muscleGroups = exercise == null ? List.of() : List.of(exercise.getMuscleGroups());
 		return new TemplateCandidateResponse.CycleExerciseResponse(
-				ex.exerciseSlug(), name, ex.sets(), ex.repsMin(), ex.repsMax(), ex.restSec(), needsLoad);
+				ex.exerciseSlug(), name, ex.sets(), ex.repsMin(), ex.repsMax(), ex.restSec(), needsLoad,
+				muscleGroups, progression.incrementFor(ex.exerciseSlug()),
+				exercise == null ? null : exercise.getId(), exercise == null ? null : exercise.getUpdatedAt());
+	}
+
+	private ProgressionConfig parseProgression(ProgramTemplate template) {
+		try {
+			return ProgressionConfig.from(objectMapper.readTree(template.getProgression()));
+		} catch (JsonProcessingException e) {
+			throw new IllegalStateException("progression JSON của template " + template.getSlug() + " hỏng", e);
+		}
 	}
 
 	public CurrentProgramResponse current(UUID userId) {

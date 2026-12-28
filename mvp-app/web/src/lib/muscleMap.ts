@@ -75,6 +75,19 @@ export function setsPerPart(done: { muscleGroups: string[]; sets: number }[]): R
   return sets
 }
 
+/**
+ * Tổng set của mỗi cơ chính (mảng đầu của nhóm đứng đầu bài) qua cả chu kỳ: nhãn màn chi tiết chương trình
+ * (doc/mockup-chon-chuong-trinh, duyệt 12-28). Cơ phụ không cộng để số set nói đúng phần chương trình nhắm vào.
+ */
+export function primarySets(exercises: { muscleGroups: string[]; sets: number }[]): Record<string, number> {
+  const sets: Record<string, number> = {}
+  for (const ex of exercises) {
+    const part = partsOf(ex.muscleGroups[0] ?? "")[0]
+    if (part) sets[part] = (sets[part] ?? 0) + ex.sets
+  }
+  return sets
+}
+
 /** Ba bậc đậm cho hình 7 ngày: tuần 3 buổi, mỗi bài 3 set thì cơ tập cả 3 buổi lên bậc cao nhất. */
 export function heatLevels(sets: Record<string, number>): Record<string, number> {
   return Object.fromEntries(Object.entries(sets).map(([part, n]) => [part, n >= 9 ? 3 : n >= 6 ? 2 : 1]))

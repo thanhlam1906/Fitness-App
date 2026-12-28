@@ -83,7 +83,7 @@ function TodayCard({ cell, workout }: { cell: MonthCell; workout: ScheduledWorko
             levels={sessionLevels(workout.exercises)}
             palette="session"
             labels={primaryLabels(workout.exercises)}
-            height={210}
+            height={180}
           />
         </div>
         <Link to={`/workout/${workout.id}`} className={HERO_BUTTON}>
@@ -155,7 +155,7 @@ function RestHero({
     <Hero cell={cell} title={cell.isRestDay ? "Ngày nghỉ" : "Không có buổi"}>
       {loading ? (
         <span role="status" aria-label="Đang tải" className="mt-4 block">
-          <Skeleton className="h-[210px] opacity-20" />
+          <Skeleton className="h-[180px] opacity-20" />
         </span>
       ) : (
         !failed &&
@@ -163,7 +163,7 @@ function RestHero({
         <>
           <div className="mt-2.5 text-xs text-[var(--hero-muted)]">Set 7 ngày qua</div>
           <div className="mt-4">
-            <MuscleMap levels={heatLevels(sets)} palette="heat" labels={topLabels(sets)} height={210} />
+            <MuscleMap levels={heatLevels(sets)} palette="heat" labels={topLabels(sets)} height={180} />
           </div>
         </>
         )
@@ -209,7 +209,7 @@ function Hero({ cell, title, children }: { cell: MonthCell; title: string; child
   return (
     <section
       aria-label={`Hôm nay, ${dayTitle(cell.date)}`}
-      className="-mx-5 mt-5.5 bg-[var(--hero-bg)] px-5 pt-5.5 pb-5 text-[var(--hero-fg)]"
+      className="hero-glow -mx-5 mt-5.5 px-5 pt-5.5 pb-5 text-[var(--hero-fg)]"
     >
       <div className="flex items-center gap-2.5">
         <HeroTag>Hôm nay</HeroTag>
