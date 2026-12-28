@@ -294,7 +294,7 @@ export function Composer({
                   <Film size={14} color={colors["text-muted"]} />
                   <Text className="text-xs text-text" style={{ fontVariant: ["tabular-nums"] }}>
                     Video {i + 1}
-                    {clip.seconds !== null && <Text className="text-text-muted"> · {clip.seconds} giây</Text>}
+                    {clip.seconds !== null && <Text className="text-text-muted">  {clip.seconds} giây</Text>}
                   </Text>
                   <Pressable
                     accessibilityRole="button"

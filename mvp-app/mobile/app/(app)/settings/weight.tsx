@@ -58,7 +58,10 @@ export default function WeightHistoryScreen() {
             <Text className="text-[40px] font-extrabold leading-[44px] text-text" style={NUM}>
               {formatNumber(latest.weightKg!, 1)}
             </Text>
-            <Text className="text-sm text-text-muted">kg · {formatDayMonth(latest.measuredOn)}</Text>
+            <Text className="text-sm font-semibold text-text">kg</Text>
+            <Text className="ml-auto text-xs text-text-muted" style={NUM}>
+              ngày {formatDayMonth(latest.measuredOn)}
+            </Text>
           </View>
           {series.delta != null && (
             <View className="mt-2 self-start rounded-full bg-surface-2 px-2.5 py-0.5">

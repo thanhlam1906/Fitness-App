@@ -5,7 +5,8 @@ import { BedDouble, CalendarMinus, Minus, Pencil } from "lucide-react-native"
 import { summarizeSession } from "@/features/schedule/utils/sessionSummary"
 import type { ScheduledWorkoutView } from "@/features/schedule/types"
 import { dayTitle, nextPlannedAfter, parseIso, type MonthCell } from "@/features/schedule/utils/weeks"
-import { SKIP_REASONS } from "@/features/workout/types"
+import { skipText } from "@/features/workout/utils/exerciseLogger"
+import { Target } from "./Target"
 import { cn } from "@/lib/cn"
 import { formatKg, formatNumber } from "@/lib/format"
 import { decisionReason, LoadDeltaBadge } from "~/components/LoadDeltaBadge"
@@ -138,7 +139,7 @@ function DoneCard({ cell, workout }: { cell: MonthCell; workout: ScheduledWorkou
                 {sets.map((s) =>
                   s.skipped ? (
                     <View key={s.setIndex} className="rounded-sm bg-surface-2 px-1.5 py-1">
-                      <Text className="text-[11px] text-text-muted">bỏ · {skipLabel(s.skipReason)}</Text>
+                      <Text className="text-[11px] text-text-muted">{skipText(s.skipReason)}</Text>
                     </View>
                   ) : (
                     <View
@@ -178,14 +179,18 @@ function NoWorkoutCard({ cell, workouts }: { cell: MonthCell; workouts: Schedule
     <View className="mt-3.5 items-center rounded-lg bg-surface p-5">
       <IconCircle icon={inProgram && cell.isRestDay ? BedDouble : CalendarMinus} size={48} iconSize={22} />
       <Text className="mt-2.5 text-center text-[15px] font-semibold text-text">
-        {dayTitle(cell.date)}
-        {inProgram && (cell.isRestDay ? " · Ngày nghỉ" : " · Không có buổi")}
+        {!inProgram ? "Ngoài thời gian chương trình" : cell.isRestDay ? "Ngày nghỉ" : "Không có buổi"}
       </Text>
-      {!inProgram && <Text className="text-center text-sm text-text-muted">Ngoài thời gian chương trình</Text>}
+      <Text className="text-center text-sm text-text-muted" style={NUM}>
+        {dayTitle(cell.date)}
+      </Text>
       {next && (
-        <Text className="text-center text-sm text-text-muted" style={NUM}>
-          Buổi tới: {WEEKDAY_SHORT[parseIso(next.scheduledOn).getDay()]} {dayTitle(next.scheduledOn).split(" ").pop()} ·
-          Buổi {next.label ?? ""}
+        <Text className="mt-2 text-center text-sm text-text-muted" style={NUM}>
+          Buổi tới:{" "}
+          <Text className="font-semibold text-text">
+            Buổi {next.label ?? ""}, {WEEKDAY_SHORT[parseIso(next.scheduledOn).getDay()]}{" "}
+            {dayTitle(next.scheduledOn).split(" ").pop()}
+          </Text>
         </Text>
       )}
     </View>
@@ -249,11 +254,7 @@ function PlanList({ workout }: { workout: ScheduledWorkoutView }) {
       {workout.exercises.map((ex, i) => (
         <View key={ex.id} className={cn("flex-row justify-between gap-2 py-2", i > 0 && "border-t border-border")}>
           <Text className="flex-1 text-sm text-text">{ex.exerciseName}</Text>
-          <Text className="text-sm text-text-muted" style={NUM}>
-            {ex.targetSets}×{ex.targetReps}
-            {ex.targetRepsMax > ex.targetReps ? `–${ex.targetRepsMax}` : ""}
-            {ex.targetLoadKg === null ? "" : ` · ${formatKg(ex.targetLoadKg)}`}
-          </Text>
+          <Target ex={ex} textClass="text-sm" />
         </View>
       ))}
     </View>
@@ -311,6 +312,3 @@ function Stat({ value, label }: { value: string; label: string }) {
   )
 }
 
-function skipLabel(reason: string | null): string {
-  return SKIP_REASONS.find((r) => r.value === reason)?.label.toLowerCase() ?? "không rõ lý do"
-}

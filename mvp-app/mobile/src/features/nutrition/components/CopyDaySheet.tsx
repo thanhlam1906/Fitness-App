@@ -55,7 +55,14 @@ export function CopyDaySheet({
             </View>
           ) : (
             <Text className="text-[13px] text-text-muted">
-              {count === 0 ? "Ngày này chưa có món nào." : `${count} món · ${formatNumber(source.data?.planned.kcal ?? 0)} calo`}
+              {/* Số món đã có trên nút "Thêm N món" ngay dưới, ở đây chỉ còn tổng calo. */}
+              {count === 0 ? (
+                "Ngày này chưa có món nào."
+              ) : (
+                <>
+                  <Text className="font-bold text-text">{formatNumber(source.data?.planned.kcal ?? 0)}</Text> calo
+                </>
+              )}
             </Text>
           )}
         </View>

@@ -146,7 +146,12 @@ export default function ProgramScreen() {
             ) : (
               <ChevronRight size={14} color={colors["text-muted"]} />
             )}
-            <SectionTitle>Số buổi khác · {others.length}</SectionTitle>
+            <SectionTitle>Số buổi khác</SectionTitle>
+            <View className="min-w-5 items-center rounded-full bg-surface-2 px-1">
+              <Text className="text-[11px] text-text" style={{ fontVariant: ["tabular-nums"] }}>
+                {others.length}
+              </Text>
+            </View>
           </Pressable>
           {/* Không nhãn hạng: tiêu đề nhóm đã nói các chương trình này khác số buổi. */}
           {othersOpen && <View className="mt-3 gap-3">{others.map((template) => card(template, ""))}</View>}
@@ -297,11 +302,17 @@ function TemplateCard({
           {template.days.map((day) => (
             <View key={day.order}>
               <Text className="text-[13px] font-semibold text-text">Buổi {day.label}</Text>
-              <Text className="mt-0.5 text-xs leading-5 text-text-muted" style={{ fontVariant: ["tabular-nums"] }}>
-                {day.exercises
-                  .map((ex) => `${ex.name} ${ex.sets}×${ex.repsMin}${ex.repsMax > ex.repsMin ? `–${ex.repsMax}` : ""}`)
-                  .join(" · ")}
-              </Text>
+              <View className="mt-1 gap-0.5">
+                {day.exercises.map((ex, i) => (
+                  <View key={i} className="flex-row justify-between gap-3">
+                    <Text className="flex-1 text-xs text-text-muted">{ex.name}</Text>
+                    <Text className="text-xs text-text" style={{ fontVariant: ["tabular-nums"] }}>
+                      {ex.sets}×{ex.repsMin}
+                      {ex.repsMax > ex.repsMin ? `–${ex.repsMax}` : ""}
+                    </Text>
+                  </View>
+                ))}
+              </View>
             </View>
           ))}
         </View>

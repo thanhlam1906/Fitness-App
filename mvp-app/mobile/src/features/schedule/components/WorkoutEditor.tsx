@@ -91,7 +91,7 @@ export function WorkoutEditSheet({
       {/* Thân khung dựng lại mỗi lần mở: nháp luôn bắt đầu từ lịch hiện tại. */}
       <EditBody
         title={`Sửa buổi ${workout.label ?? ""}`}
-        subtitle={`${formatDayMonth(workout.scheduledOn)} · chỉ buổi này`}
+        subtitle={`Chỉ buổi ${formatDayMonth(workout.scheduledOn)}`}
         exercises={workout.exercises}
         onSave={save}
         onClose={onClose}
@@ -154,7 +154,7 @@ export function ProgramDayEditSheet({
     >
       <EditBody
         title={`Sửa buổi ${label}`}
-        subtitle={`${remaining} buổi còn lại · từ ${shortDayTitle(workout.scheduledOn)}`}
+        subtitle={`${remaining} buổi còn lại, từ ${shortDayTitle(workout.scheduledOn)}`}
         exercises={workout.exercises}
         onSave={save}
         onClose={onClose}

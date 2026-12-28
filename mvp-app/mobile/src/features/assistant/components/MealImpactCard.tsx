@@ -75,9 +75,12 @@ export function MealImpactCard({ impact, messageId, threadId }: { impact: MealIm
             <View key={`${it.foodId}-${i}`} className="flex-row items-center gap-2 border-b border-border py-2">
               <View className="min-w-0 flex-1">
                 <Text className="text-sm font-semibold text-text">{it.nameVi}</Text>
-                <Text className="text-xs text-text-muted">
-                  {it.portionLabel} · {formatNumber(it.kcal)} calo
-                </Text>
+                <View className="flex-row gap-2">
+                  <Text className="text-xs text-text-muted">{it.portionLabel}</Text>
+                  <Text className="text-xs text-text-muted">
+                    <Text className="font-semibold text-text">{formatNumber(it.kcal)}</Text> calo
+                  </Text>
+                </View>
               </View>
               <ServingsStepper size="sm" value={it.servings} onChange={(servings) => setItems(items.map((x, j) => (j === i ? { ...x, servings } : x)))} />
               <Pressable accessibilityRole="button" accessibilityLabel={`Đổi ${it.nameVi}`} onPress={() => setPicking(i)} hitSlop={6}>

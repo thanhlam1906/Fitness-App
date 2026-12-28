@@ -1,5 +1,6 @@
 import { ScrollView, Text, View } from "react-native"
-import { formatTarget, type ProgramDay } from "@/features/schedule/utils/programDays"
+import type { ProgramDay } from "@/features/schedule/utils/programDays"
+import { Target } from "./Target"
 import type { ScheduledExerciseView } from "@/features/schedule/types"
 import { cn } from "@/lib/cn"
 import { ExerciseGuideBody } from "~/components/ExerciseGuideBody"
@@ -19,7 +20,7 @@ export function ExerciseGuideSheet({
   onClose: () => void
 }) {
   const usedIn = days.flatMap((d) =>
-    d.exercises.filter((e) => e.exerciseId === exercise.exerciseId).map((e) => ({ label: d.label, target: formatTarget(e) })),
+    d.exercises.filter((e) => e.exerciseId === exercise.exerciseId).map((e) => ({ label: d.label, target: e })),
   )
   return (
     <Sheet open={open} onClose={onClose} label={exercise.exerciseName}>
@@ -38,9 +39,7 @@ export function ExerciseGuideSheet({
           {usedIn.map((u, i) => (
             <View key={u.label} className={cn("flex-row justify-between py-2", i > 0 && "border-t border-border")}>
               <Text className="text-[13px] text-text">Buổi {u.label}</Text>
-              <Text className="text-[13px] text-text-muted" style={{ fontVariant: ["tabular-nums"] }}>
-                {u.target}
-              </Text>
+              <Target ex={u.target} textClass="text-[13px]" />
             </View>
           ))}
         </View>

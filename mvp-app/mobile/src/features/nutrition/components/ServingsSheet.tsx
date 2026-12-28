@@ -46,14 +46,26 @@ export function ServingsSheet({
       />
       <View className="px-4 pb-4">
         <Text className="text-center text-[13px] text-text-muted">
-          1 khẩu phần = {portion.portionLabel} · {formatNumber(portion.kcal)} calo
+          1 khẩu phần là {portion.portionLabel}, {formatNumber(portion.kcal)} calo
         </Text>
         <View className="my-3.5">
           <ServingsStepper value={servings} onChange={setServings} />
         </View>
-        <Text className="text-center text-[13px] text-text-muted">
-          {formatNumber(t.kcal)} calo · đạm {t.proteinG} g · tinh bột {t.carbG} g · béo {t.fatG} g
-        </Text>
+        <View className="flex-row">
+          {[
+            [formatNumber(t.kcal), "calo"],
+            [`${t.proteinG} g`, "đạm"],
+            [`${t.carbG} g`, "tinh bột"],
+            [`${t.fatG} g`, "béo"],
+          ].map(([value, label]) => (
+            <View key={label} className="flex-1 items-center">
+              <Text className="text-[15px] font-bold text-text" style={{ fontVariant: ["tabular-nums"] }}>
+                {value}
+              </Text>
+              <Text className="text-[11px] text-text-muted">{label}</Text>
+            </View>
+          ))}
+        </View>
         <Text className="mt-3.5 text-[13px] text-text-muted">Bữa</Text>
         <View accessibilityRole="radiogroup" className="mt-2 flex-row gap-1.5">
           {MEALS.map((m) => (

@@ -52,17 +52,18 @@ export default function SettingsScreen() {
             {data?.fullName || "Tài khoản của bạn"}
           </Text>
           {data || profile.isError ? (
-            <Text className="mt-0.5 text-xs text-text-muted" numberOfLines={1} style={NUM}>
-              {data
-                ? [
-                    data.goal && labelOf(GOALS, data.goal),
-                    data.sessionsPerWeek != null && `${data.sessionsPerWeek} buổi/tuần`,
-                    weight != null && formatKg(weight),
-                  ]
-                    .filter(Boolean)
-                    .join(" · ") || "Chưa khai hồ sơ"
-                : "Không tải được hồ sơ"}
-            </Text>
+            <ProfileTags
+              tags={
+                data
+                  ? [
+                      data.goal && labelOf(GOALS, data.goal),
+                      data.sessionsPerWeek != null && `${data.sessionsPerWeek} buổi/tuần`,
+                      weight != null && formatKg(weight),
+                    ]
+                  : []
+              }
+              empty={data ? "Chưa khai hồ sơ" : "Không tải được hồ sơ"}
+            />
           ) : (
             <View accessible accessibilityLabel="Đang tải">
               <Skeleton className="mt-1 h-3 w-40" />
@@ -79,7 +80,7 @@ export default function SettingsScreen() {
           title="Chương trình"
           sub={
             program.data
-              ? [program.data.templateName, restDaysLabel(program.data.restDays)].filter(Boolean).join(" · ")
+              ? program.data.templateName
               : program.isLoading
                 ? null
                 : "Chưa có chương trình"
@@ -120,16 +121,25 @@ export default function SettingsScreen() {
       >
         <Text className="text-[15px] font-bold text-danger">Đăng xuất</Text>
       </Pressable>
-      <Text className="mt-3 text-center text-[11px] text-text-muted">VFit · bản thử nghiệm</Text>
     </Screen>
   )
 }
 
-const WEEKDAY_LABEL = ["", "T2", "T3", "T4", "T5", "T6", "T7", "CN"]
-
-/** "nghỉ T3, T5"; không nghỉ ngày nào thì bỏ hẳn. */
-function restDaysLabel(restDays: number[]): string {
-  return restDays.length === 0 ? "" : `nghỉ ${restDays.map((d) => WEEKDAY_LABEL[d] ?? d).join(", ")}`
+/** Mục tiêu, số buổi, cân nặng thành từng thẻ nhỏ thay cho một dòng ghép bằng dấu chấm (12-28). */
+function ProfileTags({ tags, empty }: { tags: (string | false | null | undefined)[]; empty: string }) {
+  const shown = tags.filter((t): t is string => Boolean(t))
+  if (shown.length === 0) return <Text className="mt-0.5 text-xs text-text-muted">{empty}</Text>
+  return (
+    <View className="mt-1.5 flex-row flex-wrap gap-1">
+      {shown.map((t) => (
+        <View key={t} className="rounded-sm bg-surface-2 px-1.5 py-px">
+          <Text className="text-[11px] font-semibold text-text" style={NUM}>
+            {t}
+          </Text>
+        </View>
+      ))}
+    </View>
+  )
 }
 
 function Group({ title, children }: { title: string; children: ReactNode }) {

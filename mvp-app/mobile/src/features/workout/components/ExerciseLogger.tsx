@@ -3,7 +3,7 @@ import { Image, Pressable, Text, TextInput, View } from "react-native"
 import { Check, Shuffle } from "lucide-react-native"
 import type { ScheduledExerciseView } from "@/features/schedule/types"
 import { SKIP_REASONS, type SetLogResponse } from "@/features/workout/types"
-import { lastLoadKg } from "@/features/workout/utils/exerciseLogger"
+import { lastLoadKg, skipText } from "@/features/workout/utils/exerciseLogger"
 import { cn } from "@/lib/cn"
 import { exerciseImageUrl } from "@/lib/exerciseImage"
 import { formatKg } from "@/lib/format"
@@ -127,11 +127,22 @@ function SetSummaryRow({
   return (
     <View className="flex-row items-center gap-3 rounded-md bg-surface px-3.5 py-3">
       <Text className="w-11 text-xs text-text-muted">Set {setIndex}</Text>
-      <Text className={cn("flex-1 text-sm", done ? "text-text" : "text-text-muted")} style={NUM}>
-        {logged?.skipped
-          ? `bỏ set · ${SKIP_REASONS.find((r) => r.value === logged.skipReason)?.label ?? "khác"}`
-          : `${logged?.reps ?? targetReps} rep · ${formatKg(logged?.loadKg ?? targetLoadKg)}`}
-      </Text>
+      {logged?.skipped ? (
+        <Text className="flex-1 text-sm text-text">
+          {skipText(logged.skipReason).replace(/^b/, "B")}
+        </Text>
+      ) : (
+        <View className="flex-1 flex-row gap-3">
+          <Text className={cn("text-sm", done ? "text-text" : "text-text-muted")} style={NUM}>
+            {logged?.reps ?? targetReps} rep
+          </Text>
+          {(logged?.loadKg ?? targetLoadKg) != null && (
+            <Text className={cn("text-sm font-semibold", done ? "text-text" : "text-text-muted")} style={NUM}>
+              {formatKg(logged?.loadKg ?? targetLoadKg)}
+            </Text>
+          )}
+        </View>
+      )}
       {trained ? (
         <View className="flex-row items-center gap-1">
           {logged.rpe != null && (

@@ -2,7 +2,8 @@ import { useState, type ReactNode } from "react"
 import { Pressable, Text, View } from "react-native"
 import { useRouter, type Href } from "expo-router"
 import { CalendarOff, ChevronRight, CloudOff, LayoutTemplate, Pencil, PencilRuler } from "lucide-react-native"
-import { formatTarget, programDays, shortDayTitle, type ProgramDay } from "@/features/schedule/utils/programDays"
+import { programDays, shortDayTitle, type ProgramDay } from "@/features/schedule/utils/programDays"
+import { Target } from "~/features/schedule/components/Target"
 import type { ScheduledExerciseView } from "@/features/schedule/types"
 import { parseIso, toIso, WEEKDAY_LABELS, weekProgress } from "@/features/schedule/utils/weeks"
 import { cn } from "@/lib/cn"
@@ -88,15 +89,23 @@ export default function MyProgramScreen() {
     <Screen>
       <BackLink label="Lịch" fallback="/schedule" />
       <Text className="mt-3 text-[28px] font-extrabold leading-[34px] tracking-[-0.5px] text-text">{current.templateName}</Text>
-      <Text className="mt-2 text-[13px] text-text-muted" style={NUM}>
-        {progress.weekIndex !== null && `Tuần ${progress.weekIndex}/${progress.totalWeeks} · `}
-        từ <Text className="font-semibold text-text">{dayMonth(startDate)}</Text>
-        {lastDate && (
-          <>
-            {" "}đến <Text className="font-semibold text-text">{dayMonth(lastDate)}</Text>
-          </>
+      <View className="mt-2 flex-row flex-wrap items-center gap-2">
+        {progress.weekIndex !== null && (
+          <View className="rounded-full bg-surface-2 px-2 py-0.5">
+            <Text className="text-[11px] font-bold text-text" style={NUM}>
+              Tuần {progress.weekIndex}/{progress.totalWeeks}
+            </Text>
+          </View>
         )}
-      </Text>
+        <Text className="text-[13px] text-text-muted" style={NUM}>
+          Từ <Text className="font-semibold text-text">{dayMonth(startDate)}</Text>
+          {lastDate && (
+            <>
+              {" "}đến <Text className="font-semibold text-text">{dayMonth(lastDate)}</Text>
+            </>
+          )}
+        </Text>
+      </View>
 
       <SectionTitle
         action={
@@ -194,7 +203,7 @@ function ProgramDayCard({
         <View className="flex-1">
           <Text className="text-lg font-extrabold text-text">Buổi {day.label}</Text>
           <Text className="mt-0.5 text-xs text-text-muted" style={NUM}>
-            {day.next ? `Còn ${day.remaining} buổi · tiếp theo ${shortDayTitle(day.next.scheduledOn)}` : "Đã tập hết"}
+            {day.next ? `Còn ${day.remaining} buổi, tiếp theo ${shortDayTitle(day.next.scheduledOn)}` : "Đã tập hết"}
           </Text>
         </View>
         {day.next && (
@@ -219,9 +228,7 @@ function ProgramDayCard({
           >
             <ExerciseImage slug={ex.exerciseSlug} version={ex.imageVersion} alt="" variant="thumb" />
             <Text className="flex-1 text-sm text-text">{ex.exerciseName}</Text>
-            <Text className="text-[13px] text-text-muted" style={NUM}>
-              {formatTarget(ex)}
-            </Text>
+            <Target ex={ex} textClass="text-[13px]" />
             <ChevronRight size={16} color={colors["text-muted"]} />
           </Pressable>
         ))}

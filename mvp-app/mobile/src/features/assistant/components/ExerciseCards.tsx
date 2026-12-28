@@ -50,9 +50,15 @@ function ExerciseRows({ cards }: { cards: ExerciseCard[] }) {
                 <Text numberOfLines={1} className="text-sm font-bold text-text">
                   {c.nameEn}
                 </Text>
-                <Text numberOfLines={1} className="text-xs text-text-muted">
-                  {summary(c)}
-                </Text>
+                <View className="mt-0.5 flex-row gap-1 overflow-hidden">
+                  {summary(c).map((t) => (
+                    <View key={t} className="rounded-sm bg-surface-2 px-1.5">
+                      <Text numberOfLines={1} className="text-[11px] text-text-muted">
+                        {t}
+                      </Text>
+                    </View>
+                  ))}
+                </View>
               </View>
               <Chevron open={open} />
             </Pressable>
@@ -97,9 +103,9 @@ function bodyProps(c: ExerciseCard) {
   }
 }
 
-/** "Cơ chính · dụng cụ" của hàng gọn. Bài không cần dụng cụ ghi "Không cần" như trong thân thẻ. */
-function summary(c: ExerciseCard): string {
+/** Cơ chính và dụng cụ của hàng gọn, mỗi thứ một thẻ nhỏ. Bài không cần dụng cụ ghi "Không cần" như trong thân thẻ. */
+function summary(c: ExerciseCard): string[] {
   const main = c.muscleGroups[0]
   const equipment = c.equipment.length > 0 ? c.equipment.map((code) => EQUIPMENT_VI[code] ?? code).join(", ") : "Không cần"
-  return [main && (MUSCLE_VI[main] ?? main), equipment].filter(Boolean).join(" · ")
+  return [main && (MUSCLE_VI[main] ?? main), equipment].filter((t): t is string => Boolean(t))
 }
