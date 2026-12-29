@@ -63,8 +63,10 @@ function TargetForm({ settings, onDone }: { settings: NutritionSettings; onDone:
   const submit = () => k != null && p != null && f != null && save.mutate({ kcal: k, proteinG: p, fatG: f }, { onSuccess: onDone })
 
   return (
-    // Form để Enter trong ô là lưu, như bấm nút.
+    // Form để Enter trong ô là lưu, như bấm nút. noValidate: lỗi đã báo dưới ô bằng tiếng Việt, không để trình duyệt
+    // chặn bằng bong bóng theo ngôn ngữ của nó.
     <form
+      noValidate
       onSubmit={(e) => {
         e.preventDefault()
         if (valid && !busy) submit()
@@ -82,7 +84,8 @@ function TargetForm({ settings, onDone }: { settings: NutritionSettings; onDone:
       <Button type="submit" className="mt-4 w-full" disabled={!valid || busy}>
         Lưu
       </Button>
-      {target?.custom && (
+      {/* Chưa đủ hồ sơ thì không có gợi ý để về (spec §7.2). */}
+      {target?.custom && suggested && (
         <Button
           type="button"
           variant="ghost"

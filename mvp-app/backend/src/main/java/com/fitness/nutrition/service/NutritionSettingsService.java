@@ -117,8 +117,11 @@ public class NutritionSettingsService {
 		return response(userId, settings.save(s));
 	}
 
-	/** Bỏ khoảng trắng hai đầu, bỏ trùng không phân biệt hoa thường (giữ cách viết của lần đầu). */
-	private static String[] clean(List<String> items) {
+	/**
+	 * Bỏ khoảng trắng hai đầu, bỏ trùng không phân biệt hoa thường (giữ cách viết của lần đầu). Quá số mục thì dừng ngay
+	 * trong vòng lặp: mỗi mục so với các mục đã gom, để hết vòng mới đếm thì danh sách cả trăm nghìn mục giữ luồng hàng phút.
+	 */
+	static String[] clean(List<String> items) {
 		List<String> out = new ArrayList<>();
 		for (String raw : items) {
 			String item = raw == null ? "" : raw.strip();
@@ -127,10 +130,10 @@ public class NutritionSettingsService {
 			}
 			if (out.stream().noneMatch(x -> x.equalsIgnoreCase(item))) {
 				out.add(item);
+				if (out.size() > MAX_ITEMS) {
+					throw bad("Tối đa " + MAX_ITEMS + " mục");
+				}
 			}
-		}
-		if (out.size() > MAX_ITEMS) {
-			throw bad("Tối đa " + MAX_ITEMS + " mục");
 		}
 		return out.toArray(String[]::new);
 	}

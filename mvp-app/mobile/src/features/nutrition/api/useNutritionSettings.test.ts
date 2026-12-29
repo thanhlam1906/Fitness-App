@@ -42,3 +42,14 @@ it("về mức gợi ý và sửa bữa ăn gọi đúng endpoint", async () => 
   expect(del).toHaveBeenCalledWith("/nutrition/settings/target")
   expect(patch).toHaveBeenCalledWith("/nutrition/settings", { meals: ["LUNCH"] })
 })
+
+it("sửa bữa ăn, không ăn, dị ứng: không tải lại khung tổng vì /meals không dùng tới", async () => {
+  patch.mockResolvedValue(settings)
+  const client = newClient()
+  client.setQueryData(["meals", "2026-12-29"], { entries: [] })
+
+  await new MutationObserver(client, patchSettingsOptions(client)).mutate({ avoid: ["Thịt heo"] })
+
+  expect(client.getQueryData(["nutrition-settings"])).toBe(settings)
+  expect(client.getQueryState(["meals", "2026-12-29"])?.isInvalidated).toBe(false)
+})

@@ -82,7 +82,8 @@ export function TotalsPanel({ day }: { day: MealDay }) {
           </span>
         </p>
       )}
-      <TargetSheet open={editing} onClose={() => setEditing(false)} />
+      {/* Chỉ dựng khi mở: tấm gọi /nutrition/settings, mở Thực đơn mà không sửa mức thì khỏi tốn lượt gọi đó. */}
+      {editing && <TargetSheet open onClose={() => setEditing(false)} />}
     </section>
   )
 }

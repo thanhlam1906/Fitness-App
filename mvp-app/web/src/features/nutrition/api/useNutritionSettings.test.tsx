@@ -2,7 +2,7 @@ import type { ReactNode } from "react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { renderHook } from "@testing-library/react"
 import { expect, it, vi } from "vitest"
-import { useClearTarget, useSaveTarget } from "./useNutritionSettings"
+import { useClearTarget, usePatchNutritionSettings, useSaveTarget } from "./useNutritionSettings"
 
 const api = vi.hoisted(() => ({ get: vi.fn(), put: vi.fn(), del: vi.fn(), patch: vi.fn() }))
 vi.mock("@/api/client", async (importOriginal) => ({
@@ -42,4 +42,15 @@ it("về mức gợi ý: gọi xoá và tải lại khung tổng", async () => {
 
   expect(api.del).toHaveBeenCalledWith("/nutrition/settings/target")
   expect(client.getQueryState(["meals", "2026-12-29"])?.isInvalidated).toBe(true)
+})
+
+it("sửa bữa ăn, không ăn, dị ứng: không tải lại khung tổng vì /meals không dùng tới", async () => {
+  const { client, wrapper } = setup()
+  api.patch.mockResolvedValue(settings)
+  const { result } = renderHook(() => usePatchNutritionSettings(), { wrapper })
+
+  await result.current.mutateAsync({ avoid: ["Thịt heo"] })
+
+  expect(client.getQueryData(["nutrition-settings"])).toEqual(settings)
+  expect(client.getQueryState(["meals", "2026-12-29"])?.isInvalidated).toBe(false)
 })

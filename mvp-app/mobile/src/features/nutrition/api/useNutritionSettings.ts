@@ -22,28 +22,37 @@ export function useNutritionSettings() {
   return useQuery(nutritionSettingsQuery)
 }
 
-/** Máy chủ trả cài đặt sau khi sửa: ghi thẳng vào cache. Khung tổng mọi ngày so với mức ăn nên tải lại. */
-function settingsMutation<V>(client: QueryClient, fn: (v: V) => Promise<NutritionSettings>) {
+/**
+ * Máy chủ trả cài đặt sau khi sửa: ghi thẳng vào cache. Đổi mức ăn thì khung tổng mọi ngày tải lại; bữa ăn, không ăn,
+ * dị ứng không có trong /meals nên khỏi tải lại cả tuần mỗi lần thêm một mục (Hồ sơ nằm trên tab Thực đơn đang mở).
+ */
+function settingsMutation<V>(client: QueryClient, fn: (v: V) => Promise<NutritionSettings>, refreshMeals: boolean) {
   return mutationOptions({
     mutationFn: fn,
     onSuccess: (settings: NutritionSettings) => {
       client.setQueryData(settingsKey, settings)
-      void client.invalidateQueries({ queryKey: ["meals"] })
+      if (refreshMeals) void client.invalidateQueries({ queryKey: ["meals"] })
     },
   })
 }
 
 export const saveTargetOptions = (client: QueryClient) =>
-  settingsMutation(client, (t: { kcal: number; proteinG: number; fatG: number }) =>
-    api.put<NutritionSettings>("/nutrition/settings/target", t),
+  settingsMutation(
+    client,
+    (t: { kcal: number; proteinG: number; fatG: number }) =>
+      api.put<NutritionSettings>("/nutrition/settings/target", t),
+    true,
   )
 
 export const clearTargetOptions = (client: QueryClient) =>
-  settingsMutation(client, () => api.del<NutritionSettings>("/nutrition/settings/target"))
+  settingsMutation(client, () => api.del<NutritionSettings>("/nutrition/settings/target"), true)
 
 export const patchSettingsOptions = (client: QueryClient) =>
-  settingsMutation(client, (p: Partial<Pick<NutritionSettings, "meals" | "avoid" | "allergies">>) =>
-    api.patch<NutritionSettings>("/nutrition/settings", p),
+  settingsMutation(
+    client,
+    (p: Partial<Pick<NutritionSettings, "meals" | "avoid" | "allergies">>) =>
+      api.patch<NutritionSettings>("/nutrition/settings", p),
+    false,
   )
 
 export function useSaveTarget() {

@@ -29,8 +29,10 @@ export function MetricEditor({
     (max == null || parsed <= max)
 
   return (
-    // Form để Enter trong ô là lưu, như bấm nút.
+    // Form để Enter trong ô là lưu, như bấm nút. noValidate: trình duyệt chặn số lệch bước bằng bong bóng theo ngôn
+    // ngữ của nó (Chrome tiếng Anh); khoảng hợp lệ đã kiểm ở valid.
     <form
+      noValidate
       className="flex flex-col gap-4"
       onSubmit={(e) => {
         e.preventDefault()

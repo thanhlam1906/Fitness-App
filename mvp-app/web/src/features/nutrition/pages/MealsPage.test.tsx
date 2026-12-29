@@ -115,7 +115,10 @@ describe("MealsPage", () => {
     )
     renderPage()
 
-    fireEvent.click(await screen.findByRole("button", { name: "Sửa mức ăn" }))
+    const edit = await screen.findByRole("button", { name: "Sửa mức ăn" })
+    // Chưa mở tấm thì chưa cần cài đặt mức ăn: mỗi lần mở Thực đơn khỏi tốn thêm một lượt gọi.
+    expect(api.get).not.toHaveBeenCalledWith("/nutrition/settings")
+    fireEvent.click(edit)
 
     expect(await screen.findByRole("spinbutton", { name: "Calo" })).toHaveProperty("value", "2810")
   })

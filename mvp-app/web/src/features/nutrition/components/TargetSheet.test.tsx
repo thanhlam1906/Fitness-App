@@ -109,3 +109,8 @@ it("chưa có gợi ý thì không có dòng gợi ý, vẫn tự đặt đượ
     expect(api.put).toHaveBeenCalledWith("/nutrition/settings/target", { kcal: 2200, proteinG: 150, fatG: 60 }),
   )
 })
+
+it("tự đặt khi chưa đủ hồ sơ: không có gợi ý nên không có nút Về mức gợi ý", async () => {
+  await open(settings({ target: target({ suggested: null }) }))
+  expect(screen.queryByRole("button", { name: "Về mức gợi ý" })).toBeNull()
+})

@@ -16,7 +16,9 @@ const MACROS: { key: keyof Totals; label: string }[] = [
 /**
  * Bản mobile của TotalsPanel web: Dự kiến cả ngày và Đã ăn so với mức nên ăn. Như web: bỏ chữ "còn N", dòng
  * "Tính từ…" và nút "Góp ý này sai?" (người dùng góp ý UI 12-02, decisions 12-02). Bấm chỗ nào trên khung cũng mở tấm
- * sửa mức ăn (design-dinh-duong-v1 §7.2); lối "Điền hồ sơ" bên trong vẫn bấm riêng được.
+ * sửa mức ăn (design-dinh-duong-v1 §7.2); lối "Điền hồ sơ" bên trong vẫn bấm riêng được. Khác web: web phủ một nút lên
+ * khung; RN không cho chạm xuyên qua chữ xuống nút nằm dưới, nên khung là chỗ bấm nhưng tắt với trình đọc màn hình (để
+ * nó đọc từng số và tới được "Điền hồ sơ"), còn nút bút là nút "Sửa mức ăn" riêng cho trình đọc màn hình.
  */
 export function TotalsPanel({ day }: { day: MealDay }) {
   const colors = useColors()
@@ -28,14 +30,18 @@ export function TotalsPanel({ day }: { day: MealDay }) {
   return (
     <>
       <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Sửa mức ăn"
+        accessible={false}
         onPress={() => setEditing(true)}
         className="rounded-[14px] border border-border bg-surface p-3.5 active:opacity-80"
       >
-        <View className="absolute top-2.5 right-2.5 h-[34px] w-[34px] items-center justify-center rounded-full bg-surface-2">
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Sửa mức ăn"
+          onPress={() => setEditing(true)}
+          className="absolute top-2.5 right-2.5 z-10 h-[34px] w-[34px] items-center justify-center rounded-full bg-surface-2"
+        >
           <Pencil color={colors["text-muted"]} size={16} />
-        </View>
+        </Pressable>
         <Text className="text-[13px] text-text-muted">Dự kiến cả ngày</Text>
         <View className="mt-0.5 flex-row items-baseline gap-1.5">
           <Text className="text-[28px] font-extrabold text-text">{formatNumber(planned.kcal)}</Text>
@@ -75,8 +81,9 @@ export function TotalsPanel({ day }: { day: MealDay }) {
           </Pressable>
         )}
       </Pressable>
-      {/* Ngoài khung bấm: chạm vào chỗ trống trong tấm không được tính là bấm khung. */}
-      <TargetSheet open={editing} onClose={() => setEditing(false)} />
+      {/* Ngoài khung bấm: chạm vào chỗ trống trong tấm không được tính là bấm khung. Chỉ dựng khi mở: tấm gọi
+          /nutrition/settings, mở Thực đơn mà không sửa mức thì khỏi tốn lượt gọi đó. */}
+      {editing && <TargetSheet open onClose={() => setEditing(false)} />}
     </>
   )
 }

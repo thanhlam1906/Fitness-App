@@ -90,7 +90,8 @@ function TargetForm({ settings, onDone }: { settings: NutritionSettings; onDone:
       >
         Lưu
       </Button>
-      {target?.custom && (
+      {/* Chưa đủ hồ sơ thì không có gợi ý để về (spec §7.2). */}
+      {target?.custom && suggested && (
         <Button
           variant="ghost"
           className="mt-1"

@@ -70,3 +70,14 @@ it("Enter trong ô là lưu", async () => {
   await vi.waitFor(() => expect(onClose).toHaveBeenCalled())
   expect(api.post).toHaveBeenCalledWith("/me/body-metrics", { waistCm: 82 })
 })
+
+it("số lệch bước vẫn lưu được, không để trình duyệt chặn bằng câu báo tiếng Anh", async () => {
+  const onClose = vi.fn()
+  open("waist", "M", onClose)
+  api.post.mockResolvedValue(undefined)
+  fireEvent.change(screen.getByRole("spinbutton"), { target: { value: "82.3" } })
+  fireEvent.click(screen.getByRole("button", { name: "Lưu" }))
+
+  await vi.waitFor(() => expect(onClose).toHaveBeenCalled())
+  expect(api.post).toHaveBeenCalledWith("/me/body-metrics", { waistCm: 82.3 })
+})
