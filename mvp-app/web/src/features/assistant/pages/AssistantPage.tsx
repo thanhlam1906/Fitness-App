@@ -18,6 +18,7 @@ import { ExercisePickCard } from "@/features/assistant/components/ExercisePickCa
 import { FormCheckResultCard } from "@/features/assistant/components/FormCheckResultCard"
 import { FormCheckStartCard } from "@/features/assistant/components/FormCheckStartCard"
 import { MealImpactCard } from "@/features/assistant/components/MealImpactCard"
+import { MealPlanCard } from "@/features/assistant/components/MealPlanCard"
 import { PendingReviewCard } from "@/features/assistant/components/PendingReviewCard"
 import { ThreadList } from "@/features/assistant/components/ThreadList"
 import type { Card, Message } from "@/features/assistant/types"
@@ -286,6 +287,8 @@ function CardView({ card, threadId, messageId }: { card: Card; threadId: string;
   switch (card.kind) {
     case "MEAL_IMPACT":
       return card.mealImpact && <MealImpactCard impact={card.mealImpact} messageId={messageId} threadId={threadId} />
+    case "MEAL_PLAN":
+      return card.mealPlan && <MealPlanCard key={card.mealPlan.status} plan={card.mealPlan} messageId={messageId} threadId={threadId} />
     case "EXERCISE_GUIDE":
       return <ExerciseCards cards={card.exercises ?? []} />
     case "EXERCISE_PICK":

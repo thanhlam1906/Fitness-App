@@ -76,6 +76,16 @@ afterEach(() => {
 })
 
 describe("MealsPage", () => {
+  // "Xem thực đơn" trên thẻ trợ lý mở /meals?date=<ngày đầu của thẻ> (design-dinh-duong-v1 §7.3).
+  it("có ?date= thì mở đúng ngày đó", async () => {
+    api.get.mockImplementation((path: string) => Promise.resolve(path.startsWith("/meals") ? day({ date: "2026-12-20" }) : []))
+    window.history.pushState({}, "", "/meals?date=2026-12-20")
+    renderPage()
+
+    await waitFor(() => expect(api.get).toHaveBeenCalledWith("/meals?date=2026-12-20"))
+    window.history.pushState({}, "", "/")
+  })
+
   // Người dùng góp ý UI 12-02: khung tổng chỉ còn số / mức nên ăn, bỏ "còn N", dòng "Tính từ…" và nút báo sai.
   it("có mức nên ăn: hai tổng so với mức, không còn chữ còn N, dòng tính từ, nút báo sai", async () => {
     api.get.mockImplementation((path: string) => Promise.resolve(path.startsWith("/meals") ? day() : []))

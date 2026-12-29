@@ -45,10 +45,42 @@ export type MealImpact = {
   loggedItems?: MealImpactItem[] | null
 }
 
+/** Một món trên thẻ thực đơn: số của MỘT khẩu phần. entryId có với món đang có trong thực đơn (giữ hay bỏ). */
+export type MealPlanLine = Nutrients & {
+  entryId: string | null
+  foodId: string
+  meal: Meal
+  nameVi: string
+  portionLabel: string
+  servings: number
+}
+
+/** Một ngày của thẻ: món giữ, món thêm, món bỏ, tổng cả ngày sau khi áp dụng so với mức. */
+export type MealPlanDay = {
+  date: string
+  kept: MealPlanLine[]
+  added: MealPlanLine[]
+  removed: MealPlanLine[]
+  total: Totals
+  target: Totals
+}
+
+/**
+ * Thẻ thực đơn trợ lý đề xuất (MealPlanResponse, design-dinh-duong-v1 §7.3). SUPERSEDED: người dùng đã có thẻ mới hơn
+ * ở bất kỳ cuộc trò chuyện nào, thẻ này thôi bấm được.
+ */
+export type MealPlan = {
+  status: "PROPOSED" | "APPLIED" | "SUPERSEDED"
+  from: string
+  to: string
+  allergyNote: boolean
+  days: MealPlanDay[]
+}
+
 /**
  * Khớp CardResponse (backend): kind quyết trường nào có giá trị. GONE = bài hay lần chấm của thẻ không còn. VIDEOS =
  * tin của người tập gửi kèm video ở ô nhập, chỉ có số video. PHOTO = tin gửi ảnh món ăn (không lưu ảnh).
- * MEAL_IMPACT = thẻ "Nếu ăn thêm".
+ * MEAL_IMPACT = thẻ "Nếu ăn thêm". MEAL_PLAN = thẻ thực đơn trợ lý đề xuất.
  */
 export type Card = {
   kind:
@@ -60,12 +92,14 @@ export type Card = {
     | "VIDEOS"
     | "PHOTO"
     | "MEAL_IMPACT"
+    | "MEAL_PLAN"
   exercises: ExerciseCard[] | null
   picks: ExercisePick[] | null
   formCheck: FormCheckStart | null
   review: Review | null
   videoCount?: number | null
   mealImpact?: MealImpact | null
+  mealPlan?: MealPlan | null
 }
 
 // Khớp AssistantController.AskResponse (backend). Không SSE, trả một lần.

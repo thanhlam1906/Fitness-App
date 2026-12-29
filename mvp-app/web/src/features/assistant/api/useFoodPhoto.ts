@@ -50,3 +50,25 @@ export function useLogMeal(threadId: string, date: string) {
     },
   })
 }
+
+/**
+ * "Đồng ý, thêm vào thực đơn" trên thẻ thực đơn: server đọc đề xuất đã lưu trong tin, client chỉ gửi id tin
+ * (design-dinh-duong-v1 §7.3).
+ */
+export function useApplyMealPlan(threadId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (messageId: string) => api.post<Card>(`/assistant/messages/${messageId}/meal-plan`, undefined),
+    onSuccess: (card, messageId) => {
+      queryClient.setQueryData(
+        threadQuery(threadId).queryKey,
+        (t) => t && { ...t, messages: t.messages.map((m) => (m.id === messageId ? { ...m, card } : m)) },
+      )
+    },
+    // Cả khi lỗi: thẻ có thể đã thành "Đã có đề xuất mới" hay đã thêm ở tab khác, tải lại để thẻ hiện đúng.
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: threadKey(threadId) })
+      void queryClient.invalidateQueries({ queryKey: ["meals"] })
+    },
+  })
+}

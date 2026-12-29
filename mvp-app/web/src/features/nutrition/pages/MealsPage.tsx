@@ -1,5 +1,6 @@
 import { useState } from "react"
 import { Copy } from "lucide-react"
+import { useSearchParams } from "react-router"
 import { FoodPicker } from "@/components/FoodPicker"
 import { IconText } from "@/components/StatusViews"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -40,7 +41,12 @@ type Editing = { kind: "new"; food: Food; meal: Meal } | { kind: "edit"; entry: 
  * món từ danh sách admin quản lý; tổng do server cộng, web chỉ cộng tạm trong lúc chờ (useMeals.ts).
  */
 export function MealsPage() {
-  const [date, setDate] = useState(() => toIso(new Date()))
+  // "Xem thực đơn" trên thẻ trợ lý mở đúng ngày đầu của thẻ (design-dinh-duong-v1 §7.3).
+  const [params] = useSearchParams()
+  const [date, setDate] = useState(() => {
+    const asked = params.get("date")
+    return asked && /^\d{4}-\d{2}-\d{2}$/.test(asked) ? asked : toIso(new Date())
+  })
   const days = weekOf(date)
   const week = useWeekMeals(days)
   const day = useMealDay(date)
