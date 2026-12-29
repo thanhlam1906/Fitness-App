@@ -5,11 +5,15 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Function;
 
-public record BodyMetricResponse(BigDecimal heightCm, BigDecimal weightKg, LocalDate measuredOn) {
+public record BodyMetricResponse(
+		BigDecimal heightCm, BigDecimal weightKg, BigDecimal waistCm, BigDecimal neckCm, BigDecimal hipCm,
+		LocalDate measuredOn) {
 
 	public static BodyMetricResponse of(BodyMetric m) {
-		return new BodyMetricResponse(m.getHeightCm(), m.getWeightKg(), m.getMeasuredOn());
+		return new BodyMetricResponse(m.getHeightCm(), m.getWeightKg(), m.getWaistCm(), m.getNeckCm(), m.getHipCm(),
+				m.getMeasuredOn());
 	}
 
 	/**
@@ -21,9 +25,12 @@ public record BodyMetricResponse(BigDecimal heightCm, BigDecimal weightKg, Local
 		if (all.isEmpty()) {
 			return null;
 		}
-		return new BodyMetricResponse(
-				all.stream().map(BodyMetric::getHeightCm).filter(Objects::nonNull).findFirst().orElse(null),
-				all.stream().map(BodyMetric::getWeightKg).filter(Objects::nonNull).findFirst().orElse(null),
+		return new BodyMetricResponse(latest(all, BodyMetric::getHeightCm), latest(all, BodyMetric::getWeightKg),
+				latest(all, BodyMetric::getWaistCm), latest(all, BodyMetric::getNeckCm), latest(all, BodyMetric::getHipCm),
 				all.get(0).getMeasuredOn());
+	}
+
+	private static BigDecimal latest(List<BodyMetric> all, Function<BodyMetric, BigDecimal> metric) {
+		return all.stream().map(metric).filter(Objects::nonNull).findFirst().orElse(null);
 	}
 }

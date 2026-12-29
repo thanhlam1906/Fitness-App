@@ -2,6 +2,7 @@ package com.fitness.profile.dto;
 
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Size;
 import java.util.List;
 
 /**
@@ -17,5 +18,6 @@ public record ProfilePatchRequest(
 		Short birthYear,
 		String gender,
 		Boolean acceptDisclaimer,
-		String onboardingStep) {
+		String onboardingStep,
+		@Size(max = 100) String fullName) {
 }

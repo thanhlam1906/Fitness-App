@@ -112,6 +112,11 @@ public class Profile {
 	}
 
 	/** Ghi thông tin từ form đăng ký. Chỉ gọi lúc tạo tài khoản. */
+	public void rename(String fullName) {
+		this.fullName = fullName;
+		this.updatedAt = Instant.now();
+	}
+
 	public void applyRegistration(String fullName, String phone) {
 		this.fullName = fullName;
 		this.phone = phone;

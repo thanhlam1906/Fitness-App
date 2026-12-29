@@ -11,7 +11,9 @@ import com.fitness.profile.repository.ProfileRepository;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class ProfileService {
@@ -36,6 +38,14 @@ public class ProfileService {
 				request.goal(), request.experience(), request.sessionsPerWeek(),
 				request.equipment() == null ? null : request.equipment().toArray(new String[0]),
 				request.birthYear(), request.gender(), request.acceptDisclaimer(), request.onboardingStep());
+		if (request.fullName() != null) {
+			// Cùng khoảng với lúc đăng ký (2–100 ký tự), đo sau khi bỏ khoảng trắng hai đầu: "   " không thành tên.
+			String name = request.fullName().strip();
+			if (name.length() < 2) {
+				throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Họ tên từ 2 đến 100 ký tự");
+			}
+			profile.rename(name);
+		}
 		profiles.save(profile);
 		return ProfileResponse.of(profile, latestBodyMetric(userId));
 	}
@@ -45,7 +55,7 @@ public class ProfileService {
 		LocalDate measuredOn = request.measuredOn() == null ? LocalDate.now() : request.measuredOn();
 		BodyMetric metric = bodyMetrics.findByUserIdAndMeasuredOn(userId, measuredOn)
 				.orElseGet(() -> new BodyMetric(userId, measuredOn));
-		metric.apply(request.heightCm(), request.weightKg());
+		metric.apply(request.heightCm(), request.weightKg(), request.waistCm(), request.neckCm(), request.hipCm());
 		bodyMetrics.save(metric);
 	}
 

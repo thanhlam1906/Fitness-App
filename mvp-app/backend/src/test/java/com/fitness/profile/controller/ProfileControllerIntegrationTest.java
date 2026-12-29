@@ -13,6 +13,7 @@ import com.fitness.support.PostgresIntegrationTest;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.web.client.TestRestTemplate;
@@ -40,12 +41,12 @@ class ProfileControllerIntegrationTest extends PostgresIntegrationTest {
 		assertThat(initial.getBody().onboardingStep()).isEqualTo("DISCLAIMER");
 		assertThat(initial.getBody().disclaimerAt()).isNull();
 
-		patch(headers, new ProfilePatchRequest(null, null, null, null, null, null, true, "BODY"));
-		patch(headers, new ProfilePatchRequest(null, null, null, null, (short) 1995, "F", null, "GOAL"));
-		patch(headers, new ProfilePatchRequest("MUSCLE", null, null, null, null, null, null, "EQUIPMENT"));
+		patch(headers, new ProfilePatchRequest(null, null, null, null, null, null, true, "BODY", null));
+		patch(headers, new ProfilePatchRequest(null, null, null, null, (short) 1995, "F", null, "GOAL", null));
+		patch(headers, new ProfilePatchRequest("MUSCLE", null, null, null, null, null, null, "EQUIPMENT", null));
 		patch(headers, new ProfilePatchRequest(
-				null, null, null, List.of("BARBELL_RACK", "BENCH"), null, null, null, "EXPERIENCE"));
-		var last = patch(headers, new ProfilePatchRequest("MUSCLE", "LT_1Y", (short) 4, null, null, null, null, "DONE"));
+				null, null, null, List.of("BARBELL_RACK", "BENCH"), null, null, null, "EXPERIENCE", null));
+		var last = patch(headers, new ProfilePatchRequest("MUSCLE", "LT_1Y", (short) 4, null, null, null, null, "DONE", null));
 
 		// Bước sau không được xoá dữ liệu bước trước (null = giữ nguyên).
 		assertThat(last.getBody().goal()).isEqualTo("MUSCLE");
@@ -60,8 +61,8 @@ class ProfileControllerIntegrationTest extends PostgresIntegrationTest {
 	void bodyMetrics_sameDayOverwrites_andShowsAsLatest() {
 		HttpHeaders headers = newAuthedUser(Role.USER).headers();
 
-		post(headers, new BodyMetricRequest(new BigDecimal("172.0"), new BigDecimal("70.00"), null));
-		post(headers, new BodyMetricRequest(null, new BigDecimal("69.50"), null));
+		post(headers, new BodyMetricRequest(new BigDecimal("172.0"), new BigDecimal("70.00"), null, null, null, null));
+		post(headers, new BodyMetricRequest(null, new BigDecimal("69.50"), null, null, null, null));
 
 		var profile = get(headers).getBody();
 		assertThat(profile.latestBodyMetric().weightKg()).isEqualByComparingTo("69.50");
@@ -74,8 +75,8 @@ class ProfileControllerIntegrationTest extends PostgresIntegrationTest {
 		// Màn Lịch sử cân nặng chỉ gửi cân nặng. Cập nhật vào ngày mới không được làm mất chiều
 		// cao đã khai (code-reviewer 09-29 #3).
 		HttpHeaders me = newAuthedUser(Role.USER).headers();
-		post(me, new BodyMetricRequest(new BigDecimal("172.0"), new BigDecimal("74.20"), LocalDate.of(2026, 8, 4)));
-		post(me, new BodyMetricRequest(null, new BigDecimal("72.50"), LocalDate.of(2026, 9, 25)));
+		post(me, new BodyMetricRequest(new BigDecimal("172.0"), new BigDecimal("74.20"), null, null, null, LocalDate.of(2026, 8, 4)));
+		post(me, new BodyMetricRequest(null, new BigDecimal("72.50"), null, null, null, LocalDate.of(2026, 9, 25)));
 
 		var latest = get(me).getBody().latestBodyMetric();
 		assertThat(latest.weightKg()).isEqualByComparingTo("72.50");
@@ -87,16 +88,16 @@ class ProfileControllerIntegrationTest extends PostgresIntegrationTest {
 	void bodyMetric_outOfRange_rejected() {
 		HttpHeaders me = newAuthedUser(Role.USER).headers();
 		var resp = rest.exchange("/api/v1/me/body-metrics", HttpMethod.POST,
-				new HttpEntity<>(new BodyMetricRequest(null, new BigDecimal("-72"), null), me), String.class);
+				new HttpEntity<>(new BodyMetricRequest(null, new BigDecimal("-72"), null, null, null, null), me), String.class);
 		assertThat(resp.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
 	}
 
 	@Test
 	void bodyMetricHistory_newestFirst_onlyCallersRows() {
 		HttpHeaders me = newAuthedUser(Role.USER).headers();
-		post(me, new BodyMetricRequest(null, new BigDecimal("74.20"), LocalDate.of(2026, 8, 4)));
-		post(me, new BodyMetricRequest(null, new BigDecimal("72.50"), LocalDate.of(2026, 9, 25)));
-		post(newAuthedUser(Role.USER).headers(), new BodyMetricRequest(null, new BigDecimal("99.00"), null));
+		post(me, new BodyMetricRequest(null, new BigDecimal("74.20"), null, null, null, LocalDate.of(2026, 8, 4)));
+		post(me, new BodyMetricRequest(null, new BigDecimal("72.50"), null, null, null, LocalDate.of(2026, 9, 25)));
+		post(newAuthedUser(Role.USER).headers(), new BodyMetricRequest(null, new BigDecimal("99.00"), null, null, null, null));
 
 		var resp = rest.exchange("/api/v1/me/body-metrics", HttpMethod.GET, new HttpEntity<>(me),
 				BodyMetricResponse[].class);
@@ -120,9 +121,57 @@ class ProfileControllerIntegrationTest extends PostgresIntegrationTest {
 	void sessionsPerWeek_outOfRange_rejected() {
 		HttpHeaders headers = newAuthedUser(Role.USER).headers();
 		var resp = rest.exchange("/api/v1/me/profile", HttpMethod.PATCH,
-				new HttpEntity<>(new ProfilePatchRequest(null, null, (short) 9, null, null, null, null, null), headers),
+				new HttpEntity<>(new ProfilePatchRequest(null, null, (short) 9, null, null, null, null, null, null), headers),
 				String.class);
 		assertThat(resp.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+	}
+
+	@Test
+	void soDoVong_luuVaTraSoMoiNhatTungChiSo() {
+		HttpHeaders me = newAuthedUser(Role.USER).headers();
+		postRaw(me, Map.of("waistCm", 82, "neckCm", 38));
+		postRaw(me, Map.of("weightKg", 68));
+
+		var latest = get(me).getBody().latestBodyMetric();
+		assertThat(latest.waistCm()).isEqualByComparingTo("82");
+		assertThat(latest.neckCm()).isEqualByComparingTo("38");
+		assertThat(latest.weightKg()).isEqualByComparingTo("68");
+		assertThat(latest.hipCm()).isNull();
+	}
+
+	@Test
+	void soDoVong_ngoaiKhoang_400() {
+		HttpHeaders me = newAuthedUser(Role.USER).headers();
+		for (Map<String, Object> body : List.<Map<String, Object>>of(
+				Map.of("waistCm", 39), Map.of("neckCm", 71), Map.of("hipCm", 201))) {
+			var resp = rest.exchange("/api/v1/me/body-metrics", HttpMethod.POST, new HttpEntity<>(body, me),
+					String.class);
+			assertThat(resp.getStatusCode()).as(body.toString()).isEqualTo(HttpStatus.BAD_REQUEST);
+		}
+	}
+
+	@Test
+	void doiHoTen_trimVaLuu() {
+		HttpHeaders me = newAuthedUser(Role.USER).headers();
+		var resp = rest.exchange("/api/v1/me/profile", HttpMethod.PATCH,
+				new HttpEntity<>(Map.of("fullName", "  Minh Anh "), me), ProfileResponse.class);
+		assertThat(resp.getStatusCode()).isEqualTo(HttpStatus.OK);
+		assertThat(resp.getBody().fullName()).isEqualTo("Minh Anh");
+	}
+
+	@Test
+	void doiHoTen_trang_400() {
+		HttpHeaders me = newAuthedUser(Role.USER).headers();
+		var resp = rest.exchange("/api/v1/me/profile", HttpMethod.PATCH,
+				new HttpEntity<>(Map.of("fullName", "   "), me), String.class);
+		assertThat(resp.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+		assertThat(resp.getBody()).contains("Họ tên từ 2 đến 100 ký tự");
+	}
+
+	private void postRaw(HttpHeaders headers, Map<String, Object> body) {
+		var resp = rest.exchange("/api/v1/me/body-metrics", HttpMethod.POST,
+				new HttpEntity<>(body, headers), Void.class);
+		assertThat(resp.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
 	}
 
 	private org.springframework.http.ResponseEntity<ProfileResponse> get(HttpHeaders headers) {
