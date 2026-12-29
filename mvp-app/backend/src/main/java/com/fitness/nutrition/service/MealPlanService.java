@@ -1,0 +1,254 @@
+package com.fitness.nutrition.service;
+
+import com.fitness.nutrition.dto.MealAddRequest;
+import com.fitness.nutrition.dto.MealPlanContextResponse;
+import com.fitness.nutrition.dto.MealPlanContextResponse.DayLine;
+import com.fitness.nutrition.dto.MealPlanContextResponse.EntryLine;
+import com.fitness.nutrition.dto.MealPlanContextResponse.FoodLine;
+import com.fitness.nutrition.dto.MealPlanDraft;
+import com.fitness.nutrition.dto.MealPlanResponse;
+import com.fitness.nutrition.dto.MealPlanResponse.DayResponse;
+import com.fitness.nutrition.dto.MealPlanResponse.LineResponse;
+import com.fitness.nutrition.dto.MealTotalsResponse;
+import com.fitness.nutrition.dto.NutritionSettingsResponse;
+import com.fitness.nutrition.dto.NutritionTargetResponse;
+import com.fitness.nutrition.entity.Food;
+import com.fitness.nutrition.entity.MealEntry;
+import com.fitness.nutrition.repository.FoodRepository;
+import com.fitness.nutrition.repository.MealEntryRepository;
+import com.fitness.nutrition.service.MealPlanPortions.NewFood;
+import com.fitness.nutrition.service.MealPlanPortions.Nutrients;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.stream.Stream;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+/**
+ * Trợ lý lên thực đơn (design-dinh-duong-v1 §7.3): bối cảnh cho mô hình, kiểm và dựng đề xuất, áp dụng khi người dùng
+ * đồng ý. Mô hình chỉ chọn id món; khẩu phần, tổng, mức do code tính.
+ */
+@Service
+public class MealPlanService {
+
+	static final int MAX_DAYS = 7;
+	/** Builder chọn: đủ cho một bữa thật, chặn mô hình nhồi cả danh sách món vào một bữa. */
+	static final int MAX_NEW_PER_MEAL = 6;
+	static final String TOO_LONG = "Mỗi lần tối đa 7 ngày";
+	static final String CHANGED = "Thực đơn đã thay đổi, nhờ trợ lý lên lại giúp bạn";
+
+	private final MealEntryRepository entries;
+	private final FoodRepository foods;
+	private final MealService meals;
+	private final NutritionSettingsService settings;
+
+	public MealPlanService(MealEntryRepository entries, FoodRepository foods, MealService meals,
+			NutritionSettingsService settings) {
+		this.entries = entries;
+		this.foods = foods;
+		this.meals = meals;
+		this.settings = settings;
+	}
+
+	/** Khoảng ngày từ hôm nay trở đi, tối đa 7 ngày; quá thì cắt và ghi note để trợ lý nói lại. */
+	public MealPlanContextResponse context(UUID userId, LocalDate from, LocalDate to, LocalDate today) {
+		LocalDate f = from == null || from.isBefore(today) ? today : from;
+		LocalDate t = to == null || to.isBefore(f) ? f : to;
+		String note = null;
+		if (t.isAfter(f.plusDays(MAX_DAYS - 1))) {
+			t = f.plusDays(MAX_DAYS - 1);
+			note = TOO_LONG;
+		}
+		NutritionSettingsResponse s = settings.get(userId);
+		List<String> blocked = blocked(s);
+		List<FoodLine> list = foods.findByActiveTrueOrderByNameVi().stream()
+				.filter(food -> !FoodTerms.blocksAny(blocked, food.getNameVi()))
+				.map(food -> new FoodLine(food.getId(), food.getNameVi(), food.getPortionLabel(), round(food.getKcal()),
+						round(food.getProteinG()), round(food.getCarbG()), round(food.getFatG())))
+				.toList();
+		List<DayLine> days = f.datesUntil(t.plusDays(1))
+				.map(d -> new DayLine(d, entries.findByUserIdAndEatDateOrderByCreatedAt(userId, d).stream()
+						.map(e -> new EntryLine(e.getId(), e.getMeal(), e.getFoodName(), e.getServings(), e.isEaten()))
+						.toList()))
+				.toList();
+		return new MealPlanContextResponse(f, t, note, totals(s.target()), s.meals(), s.avoid(), s.allergies(), list,
+				days);
+	}
+
+	/** Kiểm theo spec §7.3 bước 3; sai thì MealPlanInvalidException với câu cho mô hình sửa, không có thẻ. */
+	public MealPlanResponse propose(UUID userId, MealPlanDraft draft, LocalDate today) {
+		NutritionSettingsResponse s = settings.get(userId);
+		if (s.target() == null) {
+			throw invalid("Chưa có mức ăn: mời người dùng điền Hồ sơ hoặc tự đặt mức ăn");
+		}
+		if (draft.days() == null || draft.days().isEmpty()) {
+			throw invalid("Đề xuất chưa có ngày nào");
+		}
+		List<String> blocked = blocked(s);
+		LocalDate last = today.plusDays(MAX_DAYS - 1);
+		Set<LocalDate> seen = new HashSet<>();
+		List<DayResponse> days = new ArrayList<>();
+		List<MealPlanDraft.Day> sorted = draft.days().stream()
+				.sorted(Comparator.comparing(MealPlanDraft.Day::date, Comparator.nullsFirst(Comparator.naturalOrder())))
+				.toList();
+		for (MealPlanDraft.Day day : sorted) {
+			LocalDate date = day.date();
+			if (date == null || date.isBefore(today) || date.isAfter(last)) {
+				throw invalid("Ngày " + date + " ngoài khoảng: chỉ từ " + today + " tới " + last);
+			}
+			if (!seen.add(date)) {
+				throw invalid("Ngày " + date + " có hai lần, gộp lại một");
+			}
+			days.add(day(userId, day, s, blocked));
+		}
+		return new MealPlanResponse("PROPOSED", days.get(0).date(), days.get(days.size() - 1).date(),
+				!s.allergies().isEmpty(), days);
+	}
+
+	/**
+	 * Bỏ dòng đề xuất bỏ nếu vẫn còn và chưa ăn (đã xoá hay đã tích ăn thì bỏ qua), thêm món mới chưa ăn. Món đã tắt hay
+	 * ngày đã đủ 100 món thì cả lần thất bại: lỗi của MealService.add đánh dấu giao dịch phải quay lui, không ghi gì.
+	 */
+	@Transactional
+	public void apply(UUID userId, MealPlanResponse plan) {
+		for (DayResponse d : plan.days()) {
+			for (LineResponse line : d.removed()) {
+				entries.findById(line.entryId())
+						.filter(e -> e.getUserId().equals(userId) && e.getEatDate().equals(d.date()) && !e.isEaten())
+						.ifPresent(entries::delete);
+			}
+			if (d.added().isEmpty()) {
+				continue;
+			}
+			try {
+				meals.add(userId, d.date(), d.added().stream()
+						.map(l -> new MealAddRequest.ItemRequest(l.meal(), l.foodId(), l.servings(), false)).toList());
+			} catch (ResponseStatusException e) {
+				throw new ResponseStatusException(HttpStatus.CONFLICT, CHANGED);
+			}
+		}
+	}
+
+	private DayResponse day(UUID userId, MealPlanDraft.Day day, NutritionSettingsResponse s, List<String> blocked) {
+		LocalDate date = day.date();
+		List<MealEntry> existing = entries.findByUserIdAndEatDateOrderByCreatedAt(userId, date);
+		Map<UUID, MealEntry> byId = new HashMap<>();
+		existing.forEach(e -> byId.put(e.getId(), e));
+		Set<UUID> remove = new LinkedHashSet<>(day.removeEntryIds() == null ? List.of() : day.removeEntryIds());
+		List<MealEntry> removed = new ArrayList<>();
+		for (UUID id : remove) {
+			// Dòng của người khác cũng là "không có": không nói là có tồn tại.
+			MealEntry e = byId.get(id);
+			if (e == null) {
+				throw invalid("Dòng " + id + " không có trong thực đơn ngày " + date);
+			}
+			if (e.isEaten()) {
+				throw invalid("Món " + e.getFoodName() + " ngày " + date + " đã ăn, không bỏ được");
+			}
+			removed.add(e);
+		}
+		List<MealEntry> kept = existing.stream().filter(e -> !remove.contains(e.getId())).toList();
+
+		List<Food> picked = new ArrayList<>();
+		List<NewFood> newFoods = new ArrayList<>();
+		Map<String, Integer> perMeal = new HashMap<>();
+		for (MealPlanDraft.Meal m : day.meals() == null ? List.<MealPlanDraft.Meal>of() : day.meals()) {
+			if (!s.meals().contains(m.meal())) {
+				throw invalid("Bữa " + m.meal() + " chưa bật trong Hồ sơ, chỉ dùng " + s.meals());
+			}
+			List<MealPlanDraft.Food> list = m.foods() == null ? List.of() : m.foods();
+			if (perMeal.merge(m.meal(), list.size(), Integer::sum) > MAX_NEW_PER_MEAL) {
+				throw invalid("Mỗi bữa tối đa " + MAX_NEW_PER_MEAL + " món mới");
+			}
+			for (MealPlanDraft.Food f : list) {
+				Food food = f.foodId() == null ? null : foods.findById(f.foodId()).filter(Food::isActive).orElse(null);
+				if (food == null) {
+					throw invalid("Món " + f.foodId() + " không có trong danh sách món");
+				}
+				blocked.stream().filter(t -> FoodTerms.blocks(t, food.getNameVi())).findFirst().ifPresent(t -> {
+					throw invalid("Món " + food.getNameVi() + " dính mục " + t + " của người dùng, chọn món khác");
+				});
+				if (f.fixedServings() != null) {
+					try {
+						MealService.checkServings(f.fixedServings());
+					} catch (ResponseStatusException e) {
+						throw invalid("Khẩu phần từ 0,5 đến 10, bước 0,5");
+					}
+				}
+				picked.add(food);
+				newFoods.add(new NewFood(m.meal(), nutrients(food), f.fixedServings()));
+			}
+		}
+		if (kept.size() + newFoods.size() > MealService.MAX_PER_DAY) {
+			throw invalid("Ngày " + date + " đã đủ " + MealService.MAX_PER_DAY + " món, không thêm được");
+		}
+
+		NutritionTargetResponse t = s.target();
+		Map<String, Nutrients> keptByMeal = new HashMap<>();
+		kept.forEach(e -> keptByMeal.merge(e.getMeal(), times(e), MealPlanService::plus));
+		List<BigDecimal> servings = MealPlanPortions.portions(
+				new Nutrients(t.kcal(), t.proteinG(), t.carbG(), t.fatG()), Set.copyOf(s.meals()), keptByMeal, newFoods);
+
+		NutrientSum total = new NutrientSum();
+		kept.forEach(e -> total.add(e.getServings(), e.getKcal(), e.getProteinG(), e.getCarbG(), e.getFatG()));
+		List<LineResponse> added = new ArrayList<>();
+		for (int i = 0; i < picked.size(); i++) {
+			Food food = picked.get(i);
+			BigDecimal n = servings.get(i);
+			total.add(n, food.getKcal(), food.getProteinG(), food.getCarbG(), food.getFatG());
+			added.add(new LineResponse(null, food.getId(), newFoods.get(i).meal(), food.getNameVi(),
+					food.getPortionLabel(), n, food.getKcal(), food.getProteinG(), food.getCarbG(), food.getFatG()));
+		}
+		return new DayResponse(date, kept.stream().map(MealPlanService::line).toList(), added,
+				removed.stream().map(MealPlanService::line).toList(), total.total(), totals(t));
+	}
+
+	private static List<String> blocked(NutritionSettingsResponse s) {
+		return Stream.concat(s.avoid().stream(), s.allergies().stream()).toList();
+	}
+
+	private static MealTotalsResponse totals(NutritionTargetResponse t) {
+		return t == null ? null : new MealTotalsResponse(t.kcal(), t.proteinG(), t.carbG(), t.fatG());
+	}
+
+	private static LineResponse line(MealEntry e) {
+		return new LineResponse(e.getId(), e.getFoodId(), e.getMeal(), e.getFoodName(), e.getPortionLabel(),
+				e.getServings(), e.getKcal(), e.getProteinG(), e.getCarbG(), e.getFatG());
+	}
+
+	private static Nutrients nutrients(Food f) {
+		return new Nutrients(f.getKcal().doubleValue(), f.getProteinG().doubleValue(), f.getCarbG().doubleValue(),
+				f.getFatG().doubleValue());
+	}
+
+	private static Nutrients times(MealEntry e) {
+		double n = e.getServings().doubleValue();
+		return new Nutrients(e.getKcal().doubleValue() * n, e.getProteinG().doubleValue() * n,
+				e.getCarbG().doubleValue() * n, e.getFatG().doubleValue() * n);
+	}
+
+	private static Nutrients plus(Nutrients a, Nutrients b) {
+		return new Nutrients(a.kcal() + b.kcal(), a.proteinG() + b.proteinG(), a.carbG() + b.carbG(),
+				a.fatG() + b.fatG());
+	}
+
+	private static int round(BigDecimal x) {
+		return x.setScale(0, RoundingMode.HALF_UP).intValue();
+	}
+
+	private static MealPlanInvalidException invalid(String message) {
+		return new MealPlanInvalidException(message);
+	}
+}
