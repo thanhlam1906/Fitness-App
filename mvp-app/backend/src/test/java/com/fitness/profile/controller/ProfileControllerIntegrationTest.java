@@ -168,6 +168,18 @@ class ProfileControllerIntegrationTest extends PostgresIntegrationTest {
 		assertThat(resp.getBody()).contains("Họ tên từ 2 đến 100 ký tự");
 	}
 
+	@Test
+	void hoSo_coBodyFat() {
+		HttpHeaders me = newAuthedUser(Role.USER).headers();
+		rest.exchange("/api/v1/me/profile", HttpMethod.PATCH, new HttpEntity<>(Map.of("gender", "M"), me),
+				ProfileResponse.class);
+		postRaw(me, Map.of("heightCm", 172, "waistCm", 82, "neckCm", 38));
+
+		var bodyFat = get(me).getBody().bodyFat();
+		assertThat(bodyFat.pct()).isEqualTo(15);
+		assertThat(bodyFat.status()).isEqualTo("OK");
+	}
+
 	private void postRaw(HttpHeaders headers, Map<String, Object> body) {
 		var resp = rest.exchange("/api/v1/me/body-metrics", HttpMethod.POST,
 				new HttpEntity<>(body, headers), Void.class);
