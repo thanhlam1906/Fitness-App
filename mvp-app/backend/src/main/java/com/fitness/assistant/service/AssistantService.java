@@ -71,6 +71,13 @@ public class AssistantService {
 			- Người dùng hỏi MỘT món ăn, đồ uống bao nhiêu calo, đạm, tinh bột, béo (vd "phở bò bao nhiêu calo"), hay ăn
 			  thêm món đó thì sao: PHẢI gọi checkFoodImpact với tên món, KHÔNG tự nói số, KHÔNG coi là câu hỏi kiến thức
 			  chung. Tool không có món thì nói món chưa có trong danh sách.
+			- Người dùng nhờ lên hay đổi thực đơn ("lên thực đơn tuần này", "ngày mai ăn gì cho đủ đạm", "bỏ trà sữa
+			  đi"), hay nói một ý về thẻ thực đơn vừa đề xuất: PHẢI gọi mealPlanContext rồi proposeMealPlan. Chỉ chọn id
+			  món trong foods, đa dạng món, không tự nói số ngoài facts. Đổi ý về thẻ vừa có thì giữ phần còn lại của
+			  pending, chỉ thay phần người dùng muốn đổi.
+			- Người dùng nói về CHÍNH MÌNH "tôi không ăn...", "tôi dị ứng...", "giờ tôi ăn ... lại rồi": gọi
+			  updateFoodPreference rồi nói rõ đã ghi gì, ví dụ "Mình đã ghi Thịt heo vào mục Không ăn trong Hồ sơ.".
+			  Chỉ hỏi về một món ("thịt heo nhiều calo không") thì KHÔNG gọi updateFoodPreference.
 			- Câu hỏi về lịch tập, tải, hay tiến bộ CỦA NGƯỜI DÙNG ĐANG HỎI: PHẢI gọi tool tương ứng để
 			  lấy số liệu thật, không tự đoán hay suy luận số.
 			- Người dùng hỏi cách tập, hướng dẫn, kỹ thuật MỘT bài cụ thể: PHẢI gọi findExerciseGuide. Có kết quả
@@ -273,9 +280,10 @@ public class AssistantService {
 			// Lấy trước finally: clear() ở đó xoá luôn thẻ.
 			List<ExerciseCardResponse> cards = toolCallLog.exerciseCards();
 			CardResponse toolCard = toolCallLog.card();
-			// Thẻ "Nếu ăn thêm" (design-thuc-don-v1 §8.3): model được viết câu quanh số của tool, NumberGuard kiểm như
-			// mọi câu khác. Thẻ chấm form thì câu do code viết.
-			CardResponse mealCard = toolCard != null && CardResponse.MEAL_IMPACT.equals(toolCard.kind()) ? toolCard : null;
+			// Thẻ "Nếu ăn thêm" (design-thuc-don-v1 §8.3) và thẻ thực đơn (design-dinh-duong-v1 §7.3): model được viết
+			// câu quanh số của tool, NumberGuard kiểm như mọi câu khác. Thẻ chấm form thì câu do code viết.
+			CardResponse mealCard = toolCard != null && (CardResponse.MEAL_IMPACT.equals(toolCard.kind())
+					|| CardResponse.MEAL_PLAN.equals(toolCard.kind())) ? toolCard : null;
 			CardResponse formCard = mealCard == null ? toolCard : null;
 			if (formCard != null) {
 				// Thẻ chấm form: câu chữ do code viết, model không có gì để nói thêm về form (§5.1).
@@ -315,7 +323,9 @@ public class AssistantService {
 
 			if (!grounded && mealCard != null) {
 				// Có thẻ món ăn thì thay bằng câu mẫu của code và GIỮ thẻ, như thẻ bài: một câu sai không làm mất thẻ.
-				return persistAndReturn(userId, threadId, MealImpactText.fallback(mealCard.mealImpact()), false,
+				String fallback = CardResponse.MEAL_PLAN.equals(mealCard.kind())
+						? MealPlanText.fallback(mealCard.mealPlan()) : MealImpactText.fallback(mealCard.mealImpact());
+				return persistAndReturn(userId, threadId, fallback, false,
 						classification.intent(), List.of(), List.of(), toolsCalled, "NUMBERS_UNGROUNDED", List.of(), mealCard);
 			}
 			if (!grounded) {
@@ -468,6 +478,12 @@ public class AssistantService {
 				toolsCalled.toArray(String[]::new), guardResult);
 		assistantMessage.setCards(cards.keyOf(card, null));
 		messages.save(assistantMessage);
+		if (card != null && CardResponse.MEAL_PLAN.equals(card.kind())) {
+			// Thẻ thực đơn mới nhất của người dùng, tính mọi cuộc trò chuyện, là thẻ duy nhất còn bấm đồng ý được.
+			// Giao dịch riêng sau khi lưu tin: giữa hai bước, thẻ cũ có bấm cũng thua vì endpoint đồng ý so với thẻ mới
+			// nhất (findLatestPendingPlan đã thấy tin vừa lưu).
+			messages.supersedePlans(userId, assistantMessage.getId());
+		}
 		return new Answer(assistantMessage.getId(), text, blocked, sourceTitles, toolsCalled, guardResult, exercises,
 				card);
 	}

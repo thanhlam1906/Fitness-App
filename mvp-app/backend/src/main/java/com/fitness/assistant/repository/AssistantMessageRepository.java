@@ -8,7 +8,9 @@ import java.util.UUID;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.transaction.annotation.Transactional;
 
 public interface AssistantMessageRepository extends JpaRepository<AssistantMessage, UUID> {
 
@@ -19,6 +21,26 @@ public interface AssistantMessageRepository extends JpaRepository<AssistantMessa
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	@Query("select m from AssistantMessage m where m.id = :id")
 	Optional<AssistantMessage> findByIdForUpdate(UUID id);
+
+	/**
+	 * Thẻ thực đơn đang chờ đồng ý mới nhất của người dùng, tính mọi cuộc trò chuyện (design-dinh-duong-v1 §7.3): bối
+	 * cảnh cho lần đổi ý "giữ phần còn lại", và mốc để thẻ cũ hơn không áp dụng được.
+	 * ponytail: lọc jsonb theo từng tin của người dùng, không index trên cards; thêm index biểu thức khi chậm.
+	 */
+	@Query(value = """
+			select * from assistant_messages
+			where user_id = :userId and cards->>'kind' = 'MEAL_PLAN' and cards->'mealPlan'->>'status' = 'PROPOSED'
+			order by created_at desc limit 1""", nativeQuery = true)
+	Optional<AssistantMessage> findLatestPendingPlan(UUID userId);
+
+	/** Có thẻ thực đơn mới thì các thẻ đang chờ khác của người dùng thôi bấm được, hiện "Đã có đề xuất mới". */
+	@Transactional
+	@Modifying
+	@Query(value = """
+			update assistant_messages set cards = jsonb_set(cards, '{mealPlan,status}', '"SUPERSEDED"')
+			where user_id = :userId and id <> :keepId and cards->>'kind' = 'MEAL_PLAN'
+			  and cards->'mealPlan'->>'status' = 'PROPOSED'""", nativeQuery = true)
+	int supersedePlans(UUID userId, UUID keepId);
 
 	/** Bộ nhớ hội thoại — N lượt gần nhất cùng thread, §6. */
 	List<AssistantMessage> findByUserIdAndThreadIdOrderByCreatedAtAsc(UUID userId, UUID threadId);

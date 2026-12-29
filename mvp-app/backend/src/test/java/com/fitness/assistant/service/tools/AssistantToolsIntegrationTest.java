@@ -373,6 +373,104 @@ class AssistantToolsIntegrationTest extends PostgresIntegrationTest {
 	private FoodRepository foods;
 
 	/** "Ăn thêm món X thì sao" (design-thuc-don-v1 §8.3): code tính, tool trả số đã định dạng cho model dùng. */
+	@Autowired
+	private com.fitness.nutrition.service.NutritionSettingsService nutritionSettings;
+
+	// ── Lên thực đơn (design-dinh-duong-v1 §7.3) ──
+
+	/** Người dùng có mức ăn tự đặt 2.400 calo. */
+	private UUID planUser() {
+		UUID userId = newAuthedUser(Role.USER).userId();
+		asUser(userId);
+		nutritionSettings.setTarget(userId, new com.fitness.nutrition.dto.NutritionTargetRequest(2400, 150, 67));
+		toolCallLog.clear();
+		return userId;
+	}
+
+	private Food planFood() {
+		return foods.save(new Food("Cơm gà thử " + UUID.randomUUID(), "1 đĩa", new BigDecimal("600"),
+				new BigDecimal("35"), new BigDecimal("75"), new BigDecimal("18"), "https://nguon.test"));
+	}
+
+	private static List<AssistantTools.PlanDay> today(String foodId, Boolean named, Double servings) {
+		return List.of(new AssistantTools.PlanDay(LocalDate.now().toString(), List.of(new AssistantTools.PlanMeal(
+				"LUNCH", List.of(new AssistantTools.PlanFood(foodId, named, servings)))), null));
+	}
+
+	@Test
+	void proposeMealPlan_hopLe_ghiThe() {
+		planUser();
+		AssistantTools.MealPlanResult r = tools.proposeMealPlan(today(planFood().getId().toString(), null, null));
+
+		assertThat(r.error()).isNull();
+		assertThat(r.facts()).contains("2.400");
+		assertThat(toolCallLog.card().kind()).isEqualTo(CardResponse.MEAL_PLAN);
+		assertThat(toolCallLog.contextText()).contains("2.400");
+		toolCallLog.clear();
+	}
+
+	@Test
+	void proposeMealPlan_loi_khongThe() {
+		planUser();
+		AssistantTools.MealPlanResult r = tools.proposeMealPlan(today(UUID.randomUUID().toString(), null, null));
+
+		assertThat(r.error()).isNotBlank();
+		assertThat(toolCallLog.card()).isNull();
+		toolCallLog.clear();
+	}
+
+	@Test
+	void proposeMealPlan_goiTenKhongSo_1Phan() {
+		planUser();
+		tools.proposeMealPlan(today(planFood().getId().toString(), true, null));
+
+		assertThat(toolCallLog.card().mealPlan().days().get(0).added()).singleElement()
+				.satisfies(l -> assertThat(l.servings()).isEqualByComparingTo("1"));
+		toolCallLog.clear();
+	}
+
+	/** Review Focus: xin 10 ngày thì cắt còn 7 và ghi note để câu "tối đa 7 ngày" qua được NumberGuard. */
+	@Test
+	void mealPlanContext_qua7Ngay_ghiNote() {
+		planUser();
+		AssistantTools.MealPlanContextResult r = tools.mealPlanContext(LocalDate.now().toString(),
+				LocalDate.now().plusDays(9).toString());
+
+		assertThat(r.context().days()).hasSize(7);
+		assertThat(toolCallLog.contextText()).contains("tối đa 7 ngày");
+		toolCallLog.clear();
+	}
+
+	@Test
+	void mealPlanContext_khongCoMuc_moiDienHoSo() {
+		asUser(newAuthedUser(Role.USER).userId());
+		AssistantTools.MealPlanContextResult r = tools.mealPlanContext(null, null);
+
+		assertThat(r.context()).isNull();
+		assertThat(r.instruction()).contains("Hồ sơ");
+		toolCallLog.clear();
+	}
+
+	@Test
+	void updateFoodPreference_ghiKhongAn() {
+		UUID userId = planUser();
+		AssistantTools.PreferenceResult r = tools.updateFoodPreference("Thịt heo", "AVOID", null);
+
+		assertThat(r.avoid()).containsExactly("Thịt heo");
+		assertThat(nutritionSettings.get(userId).avoid()).containsExactly("Thịt heo");
+		toolCallLog.clear();
+	}
+
+	@Test
+	void updateFoodPreference_bo() {
+		UUID userId = planUser();
+		tools.updateFoodPreference("Tôm", "ALLERGY", null);
+		tools.updateFoodPreference("tôm", "ALLERGY", true);
+
+		assertThat(nutritionSettings.get(userId).allergies()).isEmpty();
+		toolCallLog.clear();
+	}
+
 	@Test
 	void checkFoodImpact_traTheVaGhiLog() {
 		asUser(newAuthedUser(Role.USER).userId());

@@ -85,6 +85,8 @@ class AssistantServiceIntegrationTest extends PostgresIntegrationTest {
 	private ExerciseRepository exercises;
 	@Autowired
 	private LoadDecisionRepository loadDecisions;
+	@Autowired
+	private com.fitness.nutrition.service.NutritionSettingsService nutritionSettings;
 
 	// Bậc 2 (§5.2): HybridRetriever gọi VectorRetriever gọi embeddingModel.embed()
 	// cho mọi câu KHÔNG bị SafetyGate chặn. Test không cần đúng nghĩa embedding,
@@ -571,6 +573,76 @@ class AssistantServiceIntegrationTest extends PostgresIntegrationTest {
 		verify(chatModel, org.mockito.Mockito.atLeastOnce()).call(prompt.capture());
 		String system = prompt.getValue().getSystemMessage().getText();
 		assertThat(system).contains("bao nhiêu calo").contains("checkFoodImpact");
+	}
+
+	/** Người dùng có mức ăn tự đặt 2.400 calo và một món để lên thực đơn hôm nay. */
+	private UUID planUser() {
+		UUID userId = newAuthedUser(Role.USER).userId();
+		asUser(userId);
+		nutritionSettings.setTarget(userId, new com.fitness.nutrition.dto.NutritionTargetRequest(2400, 150, 67));
+		return userId;
+	}
+
+	private List<AssistantTools.PlanDay> planToday() {
+		String name = "Cơm gà thử " + UUID.randomUUID();
+		jdbc.update("INSERT INTO foods (name_vi, portion_label, kcal, protein_g, carb_g, fat_g, source) "
+				+ "VALUES (?, '1 đĩa', 600, 35, 75, 18, 'https://nguon.test')", name);
+		UUID id = jdbc.queryForObject("SELECT id FROM foods WHERE name_vi = ?", UUID.class, name);
+		return List.of(new AssistantTools.PlanDay(LocalDate.now().toString(), List.of(new AssistantTools.PlanMeal(
+				"LUNCH", List.of(new AssistantTools.PlanFood(id.toString(), null, null)))), null));
+	}
+
+	/** Review Focus phần 2: thẻ thực đơn không phải thẻ chấm form, câu của model giữ nguyên khi số khớp. */
+	@Test
+	void theThucDon_khongBiCoiLaTheChamForm() {
+		UUID userId = planUser();
+		List<AssistantTools.PlanDay> days = planToday();
+		when(chatModel.call(any(org.springframework.ai.chat.prompt.Prompt.class))).thenAnswer(inv -> {
+			assistantTools.proposeMealPlan(days);
+			return reply("Mình đã lên thực đơn hôm nay, bạn xem thẻ rồi bấm đồng ý nhé.");
+		});
+
+		AssistantService.Answer answer = assistantService.ask(userId, UUID.randomUUID(), "lên thực đơn hôm nay");
+
+		assertThat(answer.guardResult()).isEqualTo("OK");
+		assertThat(answer.text()).isEqualTo("Mình đã lên thực đơn hôm nay, bạn xem thẻ rồi bấm đồng ý nhé.");
+		assertThat(answer.card().kind()).isEqualTo(CardResponse.MEAL_PLAN);
+		assertThat(answer.card().mealPlan().status()).isEqualTo("PROPOSED");
+	}
+
+	@Test
+	void theThucDon_soBia_thayCauMauGiuThe() {
+		UUID userId = planUser();
+		List<AssistantTools.PlanDay> days = planToday();
+		when(chatModel.call(any(org.springframework.ai.chat.prompt.Prompt.class))).thenAnswer(inv -> {
+			assistantTools.proposeMealPlan(days);
+			return reply("Thực đơn này có 9999 calo.");
+		});
+
+		AssistantService.Answer answer = assistantService.ask(userId, UUID.randomUUID(), "lên thực đơn hôm nay");
+
+		assertThat(answer.guardResult()).isEqualTo("NUMBERS_UNGROUNDED");
+		assertThat(answer.text()).isEqualTo(MealPlanText.FALLBACK);
+		assertThat(answer.card().kind()).isEqualTo(CardResponse.MEAL_PLAN);
+	}
+
+	/** Thẻ mới ở cuộc trò chuyện khác làm thẻ cũ thôi bấm được; bối cảnh lần sau thấy thẻ mới là thẻ đang chờ. */
+	@Test
+	void theThucDonMoi_danhDauTheCuSuperseded() {
+		UUID userId = planUser();
+		List<AssistantTools.PlanDay> days = planToday();
+		when(chatModel.call(any(org.springframework.ai.chat.prompt.Prompt.class))).thenAnswer(inv -> {
+			assistantTools.proposeMealPlan(days);
+			return reply("Mình đã lên thực đơn hôm nay.");
+		});
+
+		UUID first = assistantService.ask(userId, UUID.randomUUID(), "lên thực đơn hôm nay").messageId();
+		UUID second = assistantService.ask(userId, UUID.randomUUID(), "lên lại giúp mình").messageId();
+
+		assertThat(messages.findById(first).orElseThrow().getCards()).contains("SUPERSEDED");
+		assertThat(messages.findById(second).orElseThrow().getCards()).contains("PROPOSED");
+		asUser(userId);
+		assertThat(assistantTools.mealPlanContext(null, null).pending().status()).isEqualTo("PROPOSED");
 	}
 
 	private static ChatResponse reply(String text) {

@@ -2,16 +2,25 @@ package com.fitness.assistant.service.tools;
 
 import com.fitness.assistant.dto.CardResponse;
 import com.fitness.assistant.dto.ExerciseCardResponse;
+import com.fitness.assistant.repository.AssistantMessageRepository;
 import com.fitness.assistant.service.CardService;
 import com.fitness.assistant.service.FormCheckFacts;
 import com.fitness.assistant.service.MealImpactText;
+import com.fitness.assistant.service.MealPlanText;
 import com.fitness.common.CurrentUser;
 import com.fitness.content.entity.Exercise;
 import com.fitness.content.repository.ExerciseRepository;
 import com.fitness.nutrition.dto.MealImpactResponse;
+import com.fitness.nutrition.dto.MealPlanContextResponse;
+import com.fitness.nutrition.dto.MealPlanDraft;
+import com.fitness.nutrition.dto.MealPlanResponse;
+import com.fitness.nutrition.dto.NutritionSettingsResponse;
 import com.fitness.nutrition.entity.Food;
 import com.fitness.nutrition.service.FoodService;
 import com.fitness.nutrition.service.MealImpactService;
+import com.fitness.nutrition.service.MealPlanInvalidException;
+import com.fitness.nutrition.service.MealPlanService;
+import com.fitness.nutrition.service.NutritionSettingsService;
 import com.fitness.program.entity.LoadDecision;
 import com.fitness.program.entity.Program;
 import com.fitness.program.entity.ScheduledExercise;
@@ -29,6 +38,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -41,6 +51,7 @@ import java.util.stream.Stream;
 import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.ai.tool.annotation.ToolParam;
 import org.springframework.stereotype.Component;
+import org.springframework.web.server.ResponseStatusException;
 
 /**
  * Nhóm B — concept-chatbot-v1.md §9: LLM GỌI hàm, không TÍNH. Mọi số trả về
@@ -68,13 +79,17 @@ public class AssistantTools {
 	private final VideoReviewRequestRepository reviewRequests;
 	private final FoodService foods;
 	private final MealImpactService impacts;
+	private final MealPlanService mealPlans;
+	private final NutritionSettingsService nutritionSettings;
+	private final AssistantMessageRepository messages;
 
 	public AssistantTools(
 			CurrentUser currentUser, ProgramRepository programs, ScheduledWorkoutRepository scheduledWorkouts,
 			ScheduledExerciseRepository scheduledExercises, ExerciseRepository exercises,
 			LoadDecisionRepository loadDecisions, ProgressService progressService, ToolCallLog toolCallLog,
 			CardService cards, FormCheckFacts formCheckFacts, ReviewService reviews,
-			VideoReviewRequestRepository reviewRequests, FoodService foods, MealImpactService impacts) {
+			VideoReviewRequestRepository reviewRequests, FoodService foods, MealImpactService impacts,
+			MealPlanService mealPlans, NutritionSettingsService nutritionSettings, AssistantMessageRepository messages) {
 		this.currentUser = currentUser;
 		this.programs = programs;
 		this.scheduledWorkouts = scheduledWorkouts;
@@ -89,6 +104,9 @@ public class AssistantTools {
 		this.reviewRequests = reviewRequests;
 		this.foods = foods;
 		this.impacts = impacts;
+		this.mealPlans = mealPlans;
+		this.nutritionSettings = nutritionSettings;
+		this.messages = messages;
 	}
 
 	// ── B2: "Tháng 10 có mấy buổi?", "Ngày mai tập gì?", "Tuần trước bỏ lỡ mấy buổi?" ──
@@ -487,6 +505,155 @@ public class AssistantTools {
 		toolCallLog.record("checkFoodImpact", facts + " " + impact + " " + all);
 		toolCallLog.recordCard(CardResponse.mealImpact(all));
 		return new FoodImpactResult(INSTRUCTION_FOOD, facts, impact);
+	}
+
+	// ── Lên thực đơn (design-dinh-duong-v1 §7.3): "lên thực đơn tuần này", "tôi không ăn thịt heo" ──
+
+	/** context null khi chưa có mức ăn; pending là thẻ thực đơn đang chờ đồng ý mới nhất, null khi không có. */
+	public record MealPlanContextResult(String instruction, MealPlanContextResponse context, MealPlanResponse pending) {
+	}
+
+	public record PlanDay(
+			@ToolParam(description = "ngày yyyy-MM-dd") String date,
+			@ToolParam(required = false, description = "các bữa có món muốn thêm") List<PlanMeal> meals,
+			@ToolParam(required = false, description = "id các dòng dự kiến muốn bỏ (eaten false)")
+			List<String> removeEntryIds) {
+	}
+
+	public record PlanMeal(
+			@ToolParam(description = "BREAKFAST, LUNCH, DINNER hay SNACK") String meal,
+			@ToolParam(description = "các món muốn thêm vào bữa này") List<PlanFood> foods) {
+	}
+
+	public record PlanFood(
+			@ToolParam(description = "id món lấy trong foods của mealPlanContext") String foodId,
+			@ToolParam(required = false, description = "true khi người dùng gọi đích danh món này") Boolean named,
+			@ToolParam(required = false, description = "số khẩu phần người dùng NÓI RÕ, chỉ khi named true")
+			Double servings) {
+	}
+
+	/** error khác null: đề xuất sai luật, không có thẻ; model sửa theo error rồi gọi lại. */
+	public record MealPlanResult(String instruction, String error, String facts) {
+	}
+
+	public record PreferenceResult(String instruction, List<String> avoid, List<String> allergies) {
+	}
+
+	static final String INSTRUCTION_PLAN_CONTEXT = "Chọn món CHỈ trong foods, dùng đúng id; đa dạng món giữa các bữa "
+			+ "và các ngày, hợp mức ăn. Chỉ dùng các bữa trong meals. Món đang có trong days giữ thì không cần gửi; muốn "
+			+ "bỏ món chưa ăn (eaten false) thì đưa id dòng vào removeEntryIds, không bỏ món đã ăn. pending là thẻ thực đơn "
+			+ "gần nhất chưa đồng ý: người dùng đổi ý về thẻ đó thì gửi lại đủ các món của pending, chỉ thay phần họ muốn "
+			+ "đổi. Rồi gọi proposeMealPlan cho cả khoảng ngày. Không tự tính calo hay khẩu phần, app tính. note khác "
+			+ "null thì nói lại note cho người dùng.";
+	static final String INSTRUCTION_PLAN_NO_TARGET = "Chưa có mức ăn mỗi ngày nên chưa lên được thực đơn. Mời người "
+			+ "dùng điền cân nặng, chiều cao, năm sinh ở Hồ sơ, hoặc tự đặt mức ăn ở tab Thực đơn. KHÔNG nói số nào.";
+	static final String INSTRUCTION_PLAN = "App đã hiện thẻ thực đơn với đủ số dưới câu trả lời. Trả lời 1-2 câu văn "
+			+ "bản thuần: đã lên thực đơn cho ngày nào, mời xem thẻ và bấm đồng ý. Không kể lại từng món hay khẩu phần. "
+			+ "Số nào nói ra phải có trong facts, viết y như facts.";
+	static final String INSTRUCTION_PREF = "Đã ghi vào Hồ sơ. Nói rõ đã ghi gì, ví dụ \"Mình đã ghi Thịt heo vào mục "
+			+ "Không ăn trong Hồ sơ.\"; bỏ thì \"Mình đã bỏ Thịt heo khỏi mục Không ăn.\" Người dùng còn nhờ đổi thực "
+			+ "đơn thì gọi tiếp mealPlanContext rồi proposeMealPlan.";
+
+	@Tool(description = "Lấy bối cảnh để lên hay đổi thực đơn cho người dùng: mức ăn, các bữa đã bật, Không ăn, Dị "
+			+ "ứng, danh sách món được chọn (id, tên, calo, đạm, tinh bột, béo một khẩu phần), các món đang có từng ngày "
+			+ "và thẻ thực đơn đang chờ đồng ý (pending). Dùng khi người dùng nhờ 'lên thực đơn tuần này', 'ngày mai ăn "
+			+ "gì cho đủ đạm', 'đổi bữa tối thứ Ba', 'bỏ trà sữa đi', hay nói một ý về thẻ thực đơn vừa đề xuất. Gọi "
+			+ "xong thì gọi proposeMealPlan.")
+	public MealPlanContextResult mealPlanContext(
+			@ToolParam(required = false, description = "ngày bắt đầu yyyy-MM-dd; không nói thì bỏ trống (hôm nay)")
+			String from,
+			@ToolParam(required = false, description = "ngày cuối yyyy-MM-dd; một ngày thì bỏ trống") String to) {
+		UUID userId = currentUser.id();
+		MealPlanContextResponse c = mealPlans.context(userId, dateOrNull(from), dateOrNull(to), LocalDate.now());
+		if (c.target() == null) {
+			toolCallLog.record("mealPlanContext", "chưa có mức ăn");
+			return new MealPlanContextResult(INSTRUCTION_PLAN_NO_TARGET, null, null);
+		}
+		MealPlanResponse pending = messages.findLatestPendingPlan(userId).map(m -> cards.build(m.getCards(), userId))
+				.map(CardResponse::mealPlan).orElse(null);
+		// Chỉ ghi note: số của danh sách món mà vào căn cứ NumberGuard thì mọi số trùng calo một món đều lọt.
+		toolCallLog.record("mealPlanContext", c.note() == null ? "" : c.note());
+		return new MealPlanContextResult(INSTRUCTION_PLAN_CONTEXT, c, pending);
+	}
+
+	@Tool(description = "Gửi đề xuất thực đơn để app dựng thẻ cho người dùng bấm đồng ý. Mỗi ngày: các bữa (chỉ bữa "
+			+ "đã bật) với id món lấy trong foods của mealPlanContext, và id các dòng dự kiến muốn bỏ. KHÔNG gửi khẩu "
+			+ "phần: app tự tính cho đủ mức ăn. Món người dùng gọi đích danh thì named true, servings là số khẩu phần họ "
+			+ "nói rõ ('2 trứng' → 2), không nói thì bỏ trống. Có error thì sửa theo error rồi gọi lại.")
+	public MealPlanResult proposeMealPlan(@ToolParam(description = "các ngày của thực đơn") List<PlanDay> days) {
+		try {
+			MealPlanResponse plan = mealPlans.propose(currentUser.id(), draftOf(days), LocalDate.now());
+			String facts = MealPlanText.facts(plan);
+			toolCallLog.recordCard(CardResponse.mealPlan(plan));
+			// Ghi cả facts (số kiểu Việt) lẫn khối số gốc làm căn cứ NumberGuard, như checkFoodImpact.
+			toolCallLog.record("proposeMealPlan", facts + " " + plan);
+			return new MealPlanResult(INSTRUCTION_PLAN, null, facts);
+		} catch (MealPlanInvalidException | IllegalArgumentException e) {
+			toolCallLog.record("proposeMealPlan", "lỗi");
+			return new MealPlanResult(null, e.getMessage(), null);
+		}
+	}
+
+	@Tool(description = "Thêm hay bỏ một mục ở Không ăn (list AVOID) hay Dị ứng (list ALLERGY) trong Hồ sơ. CHỈ gọi "
+			+ "khi người dùng nói về CHÍNH MÌNH: 'tôi không ăn thịt heo', 'tôi dị ứng tôm', 'giờ tôi ăn heo lại rồi' "
+			+ "(remove true). KHÔNG gọi khi người dùng chỉ hỏi về một món, như 'thịt heo nhiều calo không'.")
+	public PreferenceResult updateFoodPreference(
+			@ToolParam(description = "tên ngắn như người dùng nói, ví dụ 'Thịt heo', 'Tôm'") String term,
+			@ToolParam(description = "AVOID hay ALLERGY") String list,
+			@ToolParam(required = false, description = "true khi bỏ mục khỏi danh sách") Boolean remove) {
+		UUID userId = currentUser.id();
+		boolean allergy = "ALLERGY".equalsIgnoreCase(list);
+		boolean drop = Boolean.TRUE.equals(remove);
+		try {
+			NutritionSettingsResponse s = drop ? nutritionSettings.removeTerm(userId, term, allergy)
+					: nutritionSettings.addTerm(userId, term, allergy);
+			toolCallLog.record("updateFoodPreference", (drop ? "bỏ " : "ghi ") + term);
+			return new PreferenceResult(INSTRUCTION_PREF, s.avoid(), s.allergies());
+		} catch (ResponseStatusException e) {
+			// Câu lỗi do code viết ("Tối đa 20 mục"): vào căn cứ để model nói lại được.
+			toolCallLog.record("updateFoodPreference", e.getReason());
+			return new PreferenceResult("Không ghi được: " + e.getReason() + ". Nói lại cho người dùng, không nói là đã "
+					+ "ghi.", null, null);
+		}
+	}
+
+	/** Đổi đầu vào của model sang kiểu của nutrition; id hay ngày sai dạng thì câu tiếng Việt cho model sửa. */
+	private static MealPlanDraft draftOf(List<PlanDay> days) {
+		if (days == null) {
+			return new MealPlanDraft(List.of());
+		}
+		return new MealPlanDraft(days.stream().map(d -> new MealPlanDraft.Day(planDate(d.date()),
+				d.meals() == null ? List.of() : d.meals().stream().map(m -> new MealPlanDraft.Meal(m.meal(),
+						m.foods() == null ? List.of() : m.foods().stream().map(f -> new MealPlanDraft.Food(
+								id(f.foodId(), "món"), Boolean.TRUE.equals(f.named()) ? servingsOf(f.servings()) : null))
+								.toList()))
+						.toList(),
+				d.removeEntryIds() == null ? List.of() : d.removeEntryIds().stream().map(x -> id(x, "dòng")).toList()))
+				.toList());
+	}
+
+	private static LocalDate planDate(String s) {
+		try {
+			return s == null ? null : LocalDate.parse(s.strip());
+		} catch (DateTimeParseException e) {
+			throw new IllegalArgumentException("Ngày " + s + " sai dạng, dùng yyyy-MM-dd");
+		}
+	}
+
+	private static LocalDate dateOrNull(String s) {
+		try {
+			return s == null || s.isBlank() ? null : LocalDate.parse(s.strip());
+		} catch (DateTimeParseException e) {
+			return null;
+		}
+	}
+
+	private static UUID id(String s, String what) {
+		try {
+			return UUID.fromString(s.strip());
+		} catch (RuntimeException e) {
+			throw new IllegalArgumentException("Id " + what + " " + s + " không đúng, lấy id trong mealPlanContext");
+		}
 	}
 
 	/**

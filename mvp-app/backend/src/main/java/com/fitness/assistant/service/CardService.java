@@ -12,6 +12,7 @@ import com.fitness.content.entity.FormCheck;
 import com.fitness.content.repository.ExerciseRepository;
 import com.fitness.content.repository.FormCheckRepository;
 import com.fitness.nutrition.dto.MealImpactResponse;
+import com.fitness.nutrition.dto.MealPlanResponse;
 import com.fitness.review.service.ReviewService;
 import java.util.ArrayList;
 import java.util.List;
@@ -73,6 +74,9 @@ public class CardService {
 			// Ngoại lệ có chủ đích so với "chỉ lưu khoá": thẻ ảnh hưởng là dẫn chứng của câu trả lời lúc hỏi, dựng lại từ
 			// thực đơn hiện tại sẽ cộng trùng món đã ghi và đổi số người tập đã thấy (design-thuc-don-v1 §8.2).
 			case CardResponse.MEAL_IMPACT -> key.set("mealImpact", json.valueToTree(card.mealImpact()));
+			// Cùng lý do: thẻ thực đơn là đề xuất lúc đó (món, khẩu phần, tổng), kèm trạng thái đã áp dụng hay đã có
+			// đề xuất mới (design-dinh-duong-v1 §7.5).
+			case CardResponse.MEAL_PLAN -> key.set("mealPlan", json.valueToTree(card.mealPlan()));
 			case CardResponse.PHOTO -> {
 				// Tin gửi ảnh: chỉ đánh dấu loại, không có gì khác để lưu.
 			}
@@ -108,6 +112,8 @@ public class CardService {
 				case CardResponse.VIDEOS -> CardResponse.videos(k.path("count").asInt());
 				case CardResponse.MEAL_IMPACT -> CardResponse.mealImpact(
 						json.treeToValue(k.get("mealImpact"), MealImpactResponse.class));
+				case CardResponse.MEAL_PLAN -> CardResponse.mealPlan(
+						json.treeToValue(k.get("mealPlan"), MealPlanResponse.class));
 				case CardResponse.PHOTO -> CardResponse.photo();
 				default -> null;
 			};
