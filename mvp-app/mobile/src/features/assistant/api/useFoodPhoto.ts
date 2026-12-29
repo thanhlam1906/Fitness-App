@@ -1,4 +1,4 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query"
+import { type MutationOptions, type QueryClient, useMutation, useQueryClient } from "@tanstack/react-query"
 import type { AskResponse, Card } from "@/features/assistant/types"
 import type { Meal } from "@/features/nutrition/types"
 import { api } from "~/api/client"
@@ -47,4 +47,26 @@ export function useLogMeal(threadId: string, date: string) {
       void queryClient.invalidateQueries({ queryKey: ["meals", date] })
     },
   })
+}
+
+/** Bản mobile của useApplyMealPlan web: "Đồng ý, thêm vào thực đơn" trên thẻ thực đơn (design-dinh-duong-v1 §7.3). */
+export const applyMealPlanOptions = (queryClient: QueryClient, threadId: string) =>
+  ({
+    mutationFn: (messageId: string) => api.post<Card>(`/assistant/messages/${messageId}/meal-plan`, undefined),
+    onSuccess: (card: Card, messageId: string) => {
+      queryClient.setQueryData(
+        threadQuery(threadId).queryKey,
+        (t) => t && { ...t, messages: t.messages.map((m) => (m.id === messageId ? { ...m, card } : m)) },
+      )
+    },
+    // Cả khi lỗi: thẻ có thể đã thành "Đã có đề xuất mới" hay đã thêm ở máy khác, tải lại để thẻ hiện đúng.
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: threadKey(threadId) })
+      void queryClient.invalidateQueries({ queryKey: ["meals"] })
+    },
+  }) satisfies MutationOptions<Card, Error, string>
+
+export function useApplyMealPlan(threadId: string) {
+  const queryClient = useQueryClient()
+  return useMutation(applyMealPlanOptions(queryClient, threadId))
 }

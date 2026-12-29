@@ -1,5 +1,6 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { Pressable, Text, View } from "react-native"
+import { useLocalSearchParams } from "expo-router"
 import { Copy } from "lucide-react-native"
 import { MEALS, type Food, type Meal, type MealEntry } from "@/features/nutrition/types"
 import { parseIso, toIso } from "@/features/schedule/utils/weeks"
@@ -40,6 +41,12 @@ type Editing = { kind: "new"; food: Food; meal: Meal } | { kind: "edit"; entry: 
 export default function MealsScreen() {
   const colors = useColors()
   const [date, setDate] = useState(() => toIso(new Date()))
+  // "Xem thực đơn" trên thẻ trợ lý mở đúng ngày đầu của thẻ (design-dinh-duong-v1 §7.3). Khác web: tab giữ màn đã mở,
+  // nên theo dõi tham số thay vì chỉ đọc lúc dựng màn.
+  const { date: asked } = useLocalSearchParams<{ date?: string }>()
+  useEffect(() => {
+    if (asked && /^\d{4}-\d{2}-\d{2}$/.test(asked)) setDate(asked)
+  }, [asked])
   const days = weekOf(date)
   const week = useWeekMeals(days)
   const day = useMealDay(date)
