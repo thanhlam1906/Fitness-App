@@ -1,7 +1,7 @@
 import { keepPreviousData, queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { api } from "@/api/client"
 import { toIso } from "@/features/schedule/utils/weeks"
-import type { BodyMetric, Profile, ProfilePatch, Progress } from "@/features/profile/types"
+import type { BodyMetric, BodyMetricSave, Profile, ProfilePatch, Progress } from "@/features/profile/types"
 
 export const profileKey = ["profile"] as const
 
@@ -25,14 +25,14 @@ export function usePatchProfile() {
     mutationFn: (patch: ProfilePatch) => api.patch<Profile>("/me/profile", patch),
     onSuccess: (profile) => {
       queryClient.setQueryData(profileKey, profile)
-      // Chương trình gợi ý lọc theo thiết bị và số buổi mỗi tuần trong hồ sơ; mức nên ăn ở Thực đơn cũng tính từ hồ sơ.
+      // Chương trình gợi ý lọc theo thiết bị và số buổi mỗi tuần trong hồ sơ; mức nên ăn ở Thực đơn và Hồ sơ cũng
+      // tính từ hồ sơ.
       queryClient.invalidateQueries({ queryKey: ["program-candidates"] })
       queryClient.invalidateQueries({ queryKey: ["meals"] })
+      queryClient.invalidateQueries({ queryKey: ["nutrition-settings"] })
     },
   })
 }
-
-export type BodyMetricSave = Partial<Record<"heightCm" | "weightKg" | "waistCm" | "neckCm" | "hipCm", number | null>>
 
 /**
  * refreshProfile: màn Hồ sơ cần % mỡ do máy chủ tính lại sau khi đổi chiều cao hay vòng. Onboarding để false: nó gửi
@@ -62,8 +62,9 @@ export function useSaveBodyMetric(refreshProfile = false) {
       )
       queryClient.invalidateQueries({ queryKey: profileKey, refetchType: refreshProfile ? "active" : "none" })
       queryClient.invalidateQueries({ queryKey: bodyMetricsQuery.queryKey })
-      // Mức nên ăn ở Thực đơn tính từ cân nặng, chiều cao.
+      // Mức nên ăn ở Thực đơn và Hồ sơ tính từ cân nặng, chiều cao, số đo vòng.
       queryClient.invalidateQueries({ queryKey: ["meals"] })
+      queryClient.invalidateQueries({ queryKey: ["nutrition-settings"] })
     },
   })
 }

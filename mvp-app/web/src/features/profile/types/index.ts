@@ -41,6 +41,9 @@ export type BodyMetric = {
   measuredOn: string
 }
 
+/** Thân POST /me/body-metrics: chỉ số không gửi thì máy chủ giữ số cũ. */
+export type BodyMetricSave = Partial<Record<"heightCm" | "weightKg" | "waistCm" | "neckCm" | "hipCm", number | null>>
+
 /** % mỡ ước tính từ số đo vòng. pct chỉ có khi status là OK. */
 export type BodyFat = {
   pct: number | null

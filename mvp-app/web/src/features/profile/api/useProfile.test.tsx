@@ -2,9 +2,9 @@ import type { ReactNode } from "react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { renderHook } from "@testing-library/react"
 import { afterEach, expect, it, vi } from "vitest"
-import { useProfile, useSaveBodyMetric } from "./useProfile"
+import { usePatchProfile, useProfile, useSaveBodyMetric } from "./useProfile"
 
-const api = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }))
+const api = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), patch: vi.fn() }))
 vi.mock("@/api/client", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/api/client")>()),
   api,
@@ -60,4 +60,24 @@ it("lưu vòng eo ở Hồ sơ: ghép vào số đo, tải lại hồ sơ để 
 
   expect(api.post).toHaveBeenCalledWith("/me/body-metrics", { waistCm: 82.5 })
   await vi.waitFor(() => expect(api.get).toHaveBeenCalledWith("/me/profile"))
+})
+
+it("đổi hồ sơ hay số đo thì mức ăn gợi ý ở Hồ sơ tải lại", async () => {
+  const client = new QueryClient()
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  )
+  const stale = () => client.getQueryState(["nutrition-settings"])?.isInvalidated
+  api.post.mockResolvedValue(undefined)
+  api.patch.mockResolvedValue({ gender: "F" })
+
+  client.setQueryData(["nutrition-settings"], { target: { kcal: 2400 } })
+  const metric = renderHook(() => useSaveBodyMetric(), { wrapper })
+  await metric.result.current.mutateAsync({ weightKg: 60 })
+  expect(stale()).toBe(true)
+
+  client.setQueryData(["nutrition-settings"], { target: { kcal: 2400 } })
+  const profile = renderHook(() => usePatchProfile(), { wrapper })
+  await profile.result.current.mutateAsync({ gender: "F" })
+  expect(stale()).toBe(true)
 })

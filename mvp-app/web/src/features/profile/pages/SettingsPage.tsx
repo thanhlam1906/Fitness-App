@@ -63,7 +63,7 @@ export function SettingsPage() {
       </div>
 
       <Group title="Tập luyện">
-        <Row to="/settings/profile" Icon={User} accent title="Hồ sơ" sub="Cân nặng, mục tiêu, thiết bị…" />
+        <Row to="/settings/profile" Icon={User} accent title="Hồ sơ" sub="Cơ thể, cá nhân, dinh dưỡng, tập luyện" />
         <Row
           to={program.data ? "/my-program" : "/program"}
           Icon={ListChecks}
@@ -151,7 +151,8 @@ function ThemePicker() {
   )
 }
 
-function Group({ title, children }: { title: string; children: ReactNode }) {
+/** Nhóm dòng có tiêu đề. Màn Hồ sơ dùng chung để hai màn cùng một kiểu. */
+export function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="mt-6">
       <h2 className="section-title">{title}</h2>

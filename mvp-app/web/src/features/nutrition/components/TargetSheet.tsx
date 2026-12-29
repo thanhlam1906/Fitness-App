@@ -23,7 +23,7 @@ export function TargetSheet({ open, onClose }: { open: boolean; onClose: () => v
   return (
     <Sheet open={open} onClose={onClose} label="Mức ăn mỗi ngày">
       <div className="overflow-y-auto px-5 pb-6">
-        <h2 className="text-title font-extrabold">Mức ăn mỗi ngày</h2>
+        <h2 className="text-lg font-extrabold">Mức ăn mỗi ngày</h2>
         {settings.data ? (
           <TargetForm settings={settings.data} onDone={onClose} />
         ) : (
@@ -60,8 +60,16 @@ function TargetForm({ settings, onDone }: { settings: NutritionSettings; onDone:
   const busy = save.isPending || clear.isPending
   const failed = save.error ?? clear.error
 
+  const submit = () => k != null && p != null && f != null && save.mutate({ kcal: k, proteinG: p, fatG: f }, { onSuccess: onDone })
+
   return (
-    <>
+    // Form để Enter trong ô là lưu, như bấm nút.
+    <form
+      onSubmit={(e) => {
+        e.preventDefault()
+        if (valid && !busy) submit()
+      }}
+    >
       <Field label="Calo" unit="calo" value={kcal} onChange={setKcal} hint={suggested?.kcal} error={kcalError} />
       <Field label="Đạm" unit="g" value={protein} onChange={setProtein} hint={suggested?.proteinG} error={gramError(p)} />
       <Field label="Béo" unit="g" value={fat} onChange={setFat} hint={suggested?.fatG} error={gramError(f)} />
@@ -71,19 +79,21 @@ function TargetForm({ settings, onDone }: { settings: NutritionSettings; onDone:
       </div>
       {over && <p className="mt-1 text-xs font-semibold text-[var(--color-danger)]">Đạm và béo đã vượt số calo</p>}
       {failed && <IconText className="mt-3">Lưu thất bại: {failed.message}</IconText>}
-      <Button
-        className="mt-4 w-full"
-        disabled={!valid || busy}
-        onClick={() => k != null && p != null && f != null && save.mutate({ kcal: k, proteinG: p, fatG: f }, { onSuccess: onDone })}
-      >
+      <Button type="submit" className="mt-4 w-full" disabled={!valid || busy}>
         Lưu
       </Button>
       {target?.custom && (
-        <Button variant="ghost" className="mt-1 w-full" disabled={busy} onClick={() => clear.mutate(undefined, { onSuccess: onDone })}>
+        <Button
+          type="button"
+          variant="ghost"
+          className="mt-1 w-full"
+          disabled={busy}
+          onClick={() => clear.mutate(undefined, { onSuccess: onDone })}
+        >
           Về mức gợi ý
         </Button>
       )}
-    </>
+    </form>
   )
 }
 
