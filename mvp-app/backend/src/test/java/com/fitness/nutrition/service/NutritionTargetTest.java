@@ -13,7 +13,7 @@ class NutritionTargetTest {
 			String goal) {
 		return new NutritionTarget.Inputs(kg == null ? null : new BigDecimal(kg), cm == null ? null : new BigDecimal(cm),
 				birthYear == null ? null : birthYear.shortValue(), gender, sessions == null ? null : sessions.shortValue(),
-				goal);
+				goal, null);
 	}
 
 	private static NutritionTargetResponse compute(NutritionTarget.Inputs inputs) {
@@ -31,6 +31,39 @@ class NutritionTargetTest {
 		assertThat(t.basis().activityFactor()).isEqualByComparingTo("1.55");
 		assertThat(t.basis().goalFactor()).isEqualByComparingTo("1.10");
 		assertThat(t.basis().age()).isEqualTo(30);
+		assertThat(t.basis().formula()).isEqualTo("MIFFLIN");
+		assertThat(t.custom()).isFalse();
+		assertThat(t.suggested()).isEqualTo(new NutritionTargetResponse.SuggestedResponse(2810, 126, 401, 78));
+	}
+
+	@Test
+	void coMo15_dungKatch() {
+		// Khối nạc 70 × 0,85 = 59,5; 370 + 21,6 × 59,5 = 1655,2; ×1,55 ×1,10 = 2822,1 → 2820
+		NutritionTargetResponse t = NutritionTarget.compute(new NutritionTarget.Inputs(new BigDecimal("70"),
+				new BigDecimal("175"), (short) 1996, "M", (short) 4, "MUSCLE", 15.0), 2026).orElseThrow();
+		assertThat(t.kcal()).isEqualTo(2820);
+		assertThat(t.proteinG()).isEqualTo(126);
+		assertThat(t.fatG()).isEqualTo(78);
+		assertThat(t.carbG()).isEqualTo(404);
+		assertThat(t.basis().formula()).isEqualTo("KATCH");
+		assertThat(t.basis().bodyFatPct()).isEqualTo(15);
+	}
+
+	@Test
+	void carbOf_2200_150_60_ra265() {
+		assertThat(NutritionTarget.carbOf(2200, 150, 60)).isEqualTo(265);
+	}
+
+	@Test
+	void carbOf_tinhBotAm() {
+		assertThat(NutritionTarget.carbOf(1500, 300, 100)).isNegative();
+	}
+
+	@Test
+	void floor_namLa1500_conLaiLa1200() {
+		assertThat(NutritionTarget.floor("M")).isEqualTo(1500);
+		assertThat(NutritionTarget.floor("F")).isEqualTo(1200);
+		assertThat(NutritionTarget.floor(null)).isEqualTo(1200);
 	}
 
 	@Test

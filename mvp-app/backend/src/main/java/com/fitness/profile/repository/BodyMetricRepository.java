@@ -17,4 +17,10 @@ public interface BodyMetricRepository extends JpaRepository<BodyMetric, UUID> {
 	Optional<BodyMetric> findFirstByUserIdAndWeightKgNotNullOrderByMeasuredOnDesc(UUID userId);
 
 	Optional<BodyMetric> findFirstByUserIdAndHeightCmNotNullOrderByMeasuredOnDesc(UUID userId);
+
+	Optional<BodyMetric> findFirstByUserIdAndWaistCmNotNullOrderByMeasuredOnDesc(UUID userId);
+
+	Optional<BodyMetric> findFirstByUserIdAndNeckCmNotNullOrderByMeasuredOnDesc(UUID userId);
+
+	Optional<BodyMetric> findFirstByUserIdAndHipCmNotNullOrderByMeasuredOnDesc(UUID userId);
 }

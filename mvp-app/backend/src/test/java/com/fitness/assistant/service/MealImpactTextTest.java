@@ -17,7 +17,7 @@ class MealImpactTextTest {
 	private static MealImpactResponse phoVaTraSua(int after) {
 		return new MealImpactResponse(LocalDate.of(2026, 12, 25), List.of(item("Phở bò"), item("Trà sữa")),
 				new MealTotalsResponse(0, 0, 0, 0), new MealTotalsResponse(after, 0, 0, 0),
-				new NutritionTargetResponse(2450, 78, 382, 68, null), null, List.of(), null);
+				new NutritionTargetResponse(2450, 78, 382, 68, false, null, null), null, List.of(), null);
 	}
 
 	private static MealImpactResponse.ItemResponse item(String name) {

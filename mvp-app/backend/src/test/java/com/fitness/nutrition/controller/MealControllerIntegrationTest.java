@@ -224,6 +224,63 @@ class MealControllerIntegrationTest extends PostgresIntegrationTest {
 		assertThat(target.basis().heightCm()).isEqualByComparingTo("175");
 	}
 
+	private void fullProfile(UUID userId) {
+		jdbc.update("INSERT INTO profiles (user_id, goal, sessions_per_week, birth_year, gender) VALUES (?, 'MUSCLE', 4, 1996, 'M')",
+				userId);
+		jdbc.update("INSERT INTO body_metrics (user_id, height_cm, weight_kg, measured_on) VALUES (?, 175, 70, ?)",
+				userId, DAY.minusDays(1));
+	}
+
+	private void customTarget(UUID userId, Integer kcal, Integer protein, Integer fat) {
+		jdbc.update("""
+				INSERT INTO nutrition_settings (user_id, target_kcal, target_protein_g, target_fat_g) VALUES (?, ?, ?, ?)
+				ON CONFLICT (user_id) DO UPDATE SET target_kcal = EXCLUDED.target_kcal,
+				    target_protein_g = EXCLUDED.target_protein_g, target_fat_g = EXCLUDED.target_fat_g""",
+				userId, kcal, protein, fat);
+	}
+
+	@Test
+	void ngay_coMucTuDat_traKemGoiY() {
+		AuthedUser me = newAuthedUser(Role.USER);
+		fullProfile(me.userId());
+		customTarget(me.userId(), 2200, 150, 60);
+
+		var target = day(me.headers(), DAY).target();
+
+		assertThat(target.kcal()).isEqualTo(2200);
+		assertThat(target.proteinG()).isEqualTo(150);
+		assertThat(target.fatG()).isEqualTo(60);
+		assertThat(target.carbG()).isEqualTo(265);
+		assertThat(target.custom()).isTrue();
+		assertThat(target.suggested().kcal()).isEqualTo(2810);
+	}
+
+	@Test
+	void ngay_thieuHoSo_vanCoMucTuDat() {
+		AuthedUser me = newAuthedUser(Role.USER);
+		customTarget(me.userId(), 2200, 150, 60);
+
+		var target = day(me.headers(), DAY).target();
+		assertThat(target.kcal()).isEqualTo(2200);
+		assertThat(target.suggested()).isNull();
+
+		customTarget(me.userId(), null, null, null);
+		assertThat(day(me.headers(), DAY).target()).isNull();
+	}
+
+	@Test
+	void ngay_coSoDoVong_dungKatch() {
+		AuthedUser me = newAuthedUser(Role.USER);
+		fullProfile(me.userId());
+		// Cao 175, eo 80, cổ 38: 495 / (1,0324 − 0,19077 × log10(42) + 0,15456 × log10(175)) − 450 ≈ 12,9%
+		jdbc.update("INSERT INTO body_metrics (user_id, waist_cm, neck_cm, measured_on) VALUES (?, 80, 38, ?)",
+				me.userId(), DAY);
+
+		var target = day(me.headers(), DAY).target();
+		assertThat(target.basis().formula()).isEqualTo("KATCH");
+		assertThat(target.basis().bodyFatPct()).isEqualTo(13);
+	}
+
 	private void fill(UUID userId, LocalDate date, int count) {
 		UUID foodId = food("Món đầy", "100");
 		jdbc.update("""
