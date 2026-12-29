@@ -12,7 +12,7 @@ import com.fitness.content.entity.Exercise;
 import com.fitness.content.repository.ExerciseRepository;
 import com.fitness.nutrition.dto.MealImpactResponse;
 import com.fitness.nutrition.dto.MealPlanContextResponse;
-import com.fitness.nutrition.dto.MealPlanDraft;
+import com.fitness.nutrition.dto.MealPlanRequest;
 import com.fitness.nutrition.dto.MealPlanResponse;
 import com.fitness.nutrition.dto.NutritionSettingsResponse;
 import com.fitness.nutrition.entity.Food;
@@ -618,13 +618,13 @@ public class AssistantTools {
 	}
 
 	/** Đổi đầu vào của model sang kiểu của nutrition; id hay ngày sai dạng thì câu tiếng Việt cho model sửa. */
-	private static MealPlanDraft draftOf(List<PlanDay> days) {
+	private static MealPlanRequest draftOf(List<PlanDay> days) {
 		if (days == null) {
-			return new MealPlanDraft(List.of());
+			return new MealPlanRequest(List.of());
 		}
-		return new MealPlanDraft(days.stream().map(d -> new MealPlanDraft.Day(planDate(d.date()),
-				d.meals() == null ? List.of() : d.meals().stream().map(m -> new MealPlanDraft.Meal(m.meal(),
-						m.foods() == null ? List.of() : m.foods().stream().map(f -> new MealPlanDraft.Food(
+		return new MealPlanRequest(days.stream().map(d -> new MealPlanRequest.DayRequest(planDate(d.date()),
+				d.meals() == null ? List.of() : d.meals().stream().map(m -> new MealPlanRequest.MealRequest(m.meal(),
+						m.foods() == null ? List.of() : m.foods().stream().map(f -> new MealPlanRequest.ItemRequest(
 								id(f.foodId(), "món"), Boolean.TRUE.equals(f.named()) ? servingsOf(f.servings()) : null))
 								.toList()))
 						.toList(),

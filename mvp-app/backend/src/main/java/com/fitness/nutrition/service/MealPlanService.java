@@ -2,10 +2,10 @@ package com.fitness.nutrition.service;
 
 import com.fitness.nutrition.dto.MealAddRequest;
 import com.fitness.nutrition.dto.MealPlanContextResponse;
-import com.fitness.nutrition.dto.MealPlanContextResponse.DayLine;
-import com.fitness.nutrition.dto.MealPlanContextResponse.EntryLine;
-import com.fitness.nutrition.dto.MealPlanContextResponse.FoodLine;
-import com.fitness.nutrition.dto.MealPlanDraft;
+import com.fitness.nutrition.dto.MealPlanContextResponse.DayLineResponse;
+import com.fitness.nutrition.dto.MealPlanContextResponse.EntryLineResponse;
+import com.fitness.nutrition.dto.MealPlanContextResponse.FoodLineResponse;
+import com.fitness.nutrition.dto.MealPlanRequest;
 import com.fitness.nutrition.dto.MealPlanResponse;
 import com.fitness.nutrition.dto.MealPlanResponse.DayResponse;
 import com.fitness.nutrition.dto.MealPlanResponse.LineResponse;
@@ -73,14 +73,14 @@ public class MealPlanService {
 		}
 		NutritionSettingsResponse s = settings.get(userId);
 		List<String> blocked = blocked(s);
-		List<FoodLine> list = foods.findByActiveTrueOrderByNameVi().stream()
+		List<FoodLineResponse> list = foods.findByActiveTrueOrderByNameVi().stream()
 				.filter(food -> !FoodTerms.blocksAny(blocked, food.getNameVi()))
-				.map(food -> new FoodLine(food.getId(), food.getNameVi(), food.getPortionLabel(), round(food.getKcal()),
+				.map(food -> new FoodLineResponse(food.getId(), food.getNameVi(), food.getPortionLabel(), round(food.getKcal()),
 						round(food.getProteinG()), round(food.getCarbG()), round(food.getFatG())))
 				.toList();
-		List<DayLine> days = f.datesUntil(t.plusDays(1))
-				.map(d -> new DayLine(d, entries.findByUserIdAndEatDateOrderByCreatedAt(userId, d).stream()
-						.map(e -> new EntryLine(e.getId(), e.getMeal(), e.getFoodName(), e.getServings(), e.isEaten()))
+		List<DayLineResponse> days = f.datesUntil(t.plusDays(1))
+				.map(d -> new DayLineResponse(d, entries.findByUserIdAndEatDateOrderByCreatedAt(userId, d).stream()
+						.map(e -> new EntryLineResponse(e.getId(), e.getMeal(), e.getFoodName(), e.getServings(), e.isEaten()))
 						.toList()))
 				.toList();
 		return new MealPlanContextResponse(f, t, note, totals(s.target()), s.meals(), s.avoid(), s.allergies(), list,
@@ -88,7 +88,7 @@ public class MealPlanService {
 	}
 
 	/** Kiểm theo spec §7.3 bước 3; sai thì MealPlanInvalidException với câu cho mô hình sửa, không có thẻ. */
-	public MealPlanResponse propose(UUID userId, MealPlanDraft draft, LocalDate today) {
+	public MealPlanResponse propose(UUID userId, MealPlanRequest draft, LocalDate today) {
 		NutritionSettingsResponse s = settings.get(userId);
 		if (s.target() == null) {
 			throw invalid("Chưa có mức ăn: mời người dùng điền Hồ sơ hoặc tự đặt mức ăn");
@@ -100,10 +100,10 @@ public class MealPlanService {
 		LocalDate last = today.plusDays(MAX_DAYS - 1);
 		Set<LocalDate> seen = new HashSet<>();
 		List<DayResponse> days = new ArrayList<>();
-		List<MealPlanDraft.Day> sorted = draft.days().stream()
-				.sorted(Comparator.comparing(MealPlanDraft.Day::date, Comparator.nullsFirst(Comparator.naturalOrder())))
+		List<MealPlanRequest.DayRequest> sorted = draft.days().stream()
+				.sorted(Comparator.comparing(MealPlanRequest.DayRequest::date, Comparator.nullsFirst(Comparator.naturalOrder())))
 				.toList();
-		for (MealPlanDraft.Day day : sorted) {
+		for (MealPlanRequest.DayRequest day : sorted) {
 			LocalDate date = day.date();
 			if (date == null || date.isBefore(today) || date.isAfter(last)) {
 				throw invalid("Ngày " + date + " ngoài khoảng: chỉ từ " + today + " tới " + last);
@@ -141,7 +141,7 @@ public class MealPlanService {
 		}
 	}
 
-	private DayResponse day(UUID userId, MealPlanDraft.Day day, NutritionSettingsResponse s, List<String> blocked) {
+	private DayResponse day(UUID userId, MealPlanRequest.DayRequest day, NutritionSettingsResponse s, List<String> blocked) {
 		LocalDate date = day.date();
 		List<MealEntry> existing = entries.findByUserIdAndEatDateOrderByCreatedAt(userId, date);
 		Map<UUID, MealEntry> byId = new HashMap<>();
@@ -164,15 +164,15 @@ public class MealPlanService {
 		List<Food> picked = new ArrayList<>();
 		List<NewFood> newFoods = new ArrayList<>();
 		Map<String, Integer> perMeal = new HashMap<>();
-		for (MealPlanDraft.Meal m : day.meals() == null ? List.<MealPlanDraft.Meal>of() : day.meals()) {
+		for (MealPlanRequest.MealRequest m : day.meals() == null ? List.<MealPlanRequest.MealRequest>of() : day.meals()) {
 			if (!s.meals().contains(m.meal())) {
 				throw invalid("Bữa " + m.meal() + " chưa bật trong Hồ sơ, chỉ dùng " + s.meals());
 			}
-			List<MealPlanDraft.Food> list = m.foods() == null ? List.of() : m.foods();
+			List<MealPlanRequest.ItemRequest> list = m.foods() == null ? List.of() : m.foods();
 			if (perMeal.merge(m.meal(), list.size(), Integer::sum) > MAX_NEW_PER_MEAL) {
 				throw invalid("Mỗi bữa tối đa " + MAX_NEW_PER_MEAL + " món mới");
 			}
-			for (MealPlanDraft.Food f : list) {
+			for (MealPlanRequest.ItemRequest f : list) {
 				Food food = f.foodId() == null ? null : foods.findById(f.foodId()).filter(Food::isActive).orElse(null);
 				if (food == null) {
 					throw invalid("Món " + f.foodId() + " không có trong danh sách món");

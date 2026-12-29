@@ -7,7 +7,7 @@ import com.fitness.auth.entity.Role;
 import com.fitness.nutrition.dto.MealAddRequest;
 import com.fitness.nutrition.dto.MealEntryResponse;
 import com.fitness.nutrition.dto.MealPlanContextResponse;
-import com.fitness.nutrition.dto.MealPlanDraft;
+import com.fitness.nutrition.dto.MealPlanRequest;
 import com.fitness.nutrition.dto.MealPlanResponse;
 import com.fitness.nutrition.dto.NutritionPrefsRequest;
 import com.fitness.nutrition.dto.NutritionTargetRequest;
@@ -58,9 +58,9 @@ class MealPlanServiceIntegrationTest extends PostgresIntegrationTest {
 				.get(0);
 	}
 
-	private static MealPlanDraft draft(LocalDate date, String meal, List<UUID> add, List<UUID> remove) {
-		return new MealPlanDraft(List.of(new MealPlanDraft.Day(date,
-				List.of(new MealPlanDraft.Meal(meal, add.stream().map(id -> new MealPlanDraft.Food(id, null)).toList())),
+	private static MealPlanRequest draft(LocalDate date, String meal, List<UUID> add, List<UUID> remove) {
+		return new MealPlanRequest(List.of(new MealPlanRequest.DayRequest(date,
+				List.of(new MealPlanRequest.MealRequest(meal, add.stream().map(id -> new MealPlanRequest.ItemRequest(id, null)).toList())),
 				remove)));
 	}
 
@@ -72,7 +72,7 @@ class MealPlanServiceIntegrationTest extends PostgresIntegrationTest {
 
 		MealPlanContextResponse c = plans.context(user, TODAY, TODAY, TODAY);
 
-		assertThat(c.foods()).extracting(MealPlanContextResponse.FoodLine::id).contains(chicken.getId())
+		assertThat(c.foods()).extracting(MealPlanContextResponse.FoodLineResponse::id).contains(chicken.getId())
 				.doesNotContain(pork.getId());
 		assertThat(c.target().kcal()).isEqualTo(2400);
 		assertThat(c.avoid()).containsExactly("Thịt heo");

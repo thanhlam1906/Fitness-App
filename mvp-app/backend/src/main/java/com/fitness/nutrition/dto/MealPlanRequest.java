@@ -6,15 +6,15 @@ import java.util.List;
 import java.util.UUID;
 
 /** Đề xuất thực đơn mô hình gửi qua tool: chỉ id món, bữa, dòng muốn bỏ. Khẩu phần do code tính (MealPlanPortions). */
-public record MealPlanDraft(List<Day> days) {
+public record MealPlanRequest(List<DayRequest> days) {
 
-	public record Day(LocalDate date, List<Meal> meals, List<UUID> removeEntryIds) {
+	public record DayRequest(LocalDate date, List<MealRequest> meals, List<UUID> removeEntryIds) {
 	}
 
-	public record Meal(String meal, List<Food> foods) {
+	public record MealRequest(String meal, List<ItemRequest> foods) {
 	}
 
 	/** fixedServings null: code chọn khẩu phần; khác null: món người dùng gọi đích danh, giữ nguyên số. */
-	public record Food(UUID foodId, BigDecimal fixedServings) {
+	public record ItemRequest(UUID foodId, BigDecimal fixedServings) {
 	}
 }

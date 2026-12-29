@@ -10,14 +10,14 @@ import java.util.UUID;
  * đó) và món đang có từng ngày. `target` null khi chưa có mức ăn; `note` báo khi khoảng ngày bị cắt.
  */
 public record MealPlanContextResponse(LocalDate from, LocalDate to, String note, MealTotalsResponse target,
-		List<String> meals, List<String> avoid, List<String> allergies, List<FoodLine> foods, List<DayLine> days) {
+		List<String> meals, List<String> avoid, List<String> allergies, List<FoodLineResponse> foods, List<DayLineResponse> days) {
 
-	public record FoodLine(UUID id, String nameVi, String portionLabel, int kcal, int proteinG, int carbG, int fatG) {
+	public record FoodLineResponse(UUID id, String nameVi, String portionLabel, int kcal, int proteinG, int carbG, int fatG) {
 	}
 
-	public record DayLine(LocalDate date, List<EntryLine> entries) {
+	public record DayLineResponse(LocalDate date, List<EntryLineResponse> entries) {
 	}
 
-	public record EntryLine(UUID id, String meal, String nameVi, BigDecimal servings, boolean eaten) {
+	public record EntryLineResponse(UUID id, String meal, String nameVi, BigDecimal servings, boolean eaten) {
 	}
 }
