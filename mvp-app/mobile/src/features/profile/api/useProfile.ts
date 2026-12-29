@@ -8,7 +8,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query"
 import { toIso } from "@/features/schedule/utils/weeks"
-import type { BodyMetric, Profile, ProfilePatch, Progress } from "@/features/profile/types"
+import type { BodyMetric, BodyMetricSave, Profile, ProfilePatch, Progress } from "@/features/profile/types"
 import { api } from "~/api/client"
 
 export const profileQuery = queryOptions({
@@ -44,13 +44,15 @@ export function usePatchProfile() {
  */
 export function saveBodyMetricOptions(client: QueryClient) {
   return mutationOptions({
-    mutationFn: (body: { heightCm?: number | null; weightKg?: number | null }) =>
-      api.post<void>("/me/body-metrics", body),
+    mutationFn: (body: BodyMetricSave) => api.post<void>("/me/body-metrics", body),
     onSuccess: (_, body) => {
       const measuredOn = toIso(new Date())
       const merge = (old: BodyMetric | null | undefined): BodyMetric => ({
         heightCm: body.heightCm ?? old?.heightCm ?? null,
         weightKg: body.weightKg ?? old?.weightKg ?? null,
+        waistCm: body.waistCm ?? old?.waistCm ?? null,
+        neckCm: body.neckCm ?? old?.neckCm ?? null,
+        hipCm: body.hipCm ?? old?.hipCm ?? null,
         measuredOn,
       })
       client.setQueryData(profileQuery.queryKey, (p) => p && { ...p, latestBodyMetric: merge(p.latestBodyMetric) })

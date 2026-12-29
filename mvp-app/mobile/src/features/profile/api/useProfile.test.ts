@@ -22,7 +22,7 @@ it("lưu cân nặng: hồ sơ và lịch sử có số mới ngay, giữ chiề
     latestBodyMetric: { heightCm: 170, weightKg: 71.5, measuredOn: "2026-12-24" },
   })
   expect(client.getQueryData(["body-metrics"])).toEqual([
-    { heightCm: null, weightKg: 71.5, measuredOn: "2026-12-24" },
+    { heightCm: null, weightKg: 71.5, waistCm: null, neckCm: null, hipCm: null, measuredOn: "2026-12-24" },
     before,
   ])
 })
