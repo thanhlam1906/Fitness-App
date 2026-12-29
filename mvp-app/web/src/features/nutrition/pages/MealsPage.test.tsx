@@ -25,7 +25,9 @@ const target = {
   proteinG: 126,
   carbG: 401,
   fatG: 78,
-  basis: { weightKg: 70, heightCm: 175, age: 30, gender: "MALE", sessionsPerWeek: 4, goal: "MUSCLE", activityFactor: 1.55, goalFactor: 1.1 },
+  custom: false,
+  suggested: null,
+  basis: { weightKg: 70, heightCm: 175, age: 30, gender: "MALE", sessionsPerWeek: 4, goal: "MUSCLE", activityFactor: 1.55, goalFactor: 1.1, formula: "MIFFLIN" as const, bodyFatPct: null },
 }
 const entry = {
   id: "e1",

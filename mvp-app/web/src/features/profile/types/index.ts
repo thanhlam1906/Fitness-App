@@ -35,7 +35,16 @@ export const GENDERS = [
 export type BodyMetric = {
   heightCm: number | null
   weightKg: number | null
+  waistCm: number | null
+  neckCm: number | null
+  hipCm: number | null
   measuredOn: string
+}
+
+/** % mỡ ước tính từ số đo vòng. pct chỉ có khi status là OK. */
+export type BodyFat = {
+  pct: number | null
+  status: "OK" | "MISSING" | "NEED_GENDER" | "OUT_OF_RANGE"
 }
 
 export type Profile = {
@@ -49,6 +58,7 @@ export type Profile = {
   disclaimerAt: string | null
   onboardingStep: string
   latestBodyMetric: BodyMetric | null
+  bodyFat: BodyFat
 }
 
 // Khớp ProgressService.Progress (backend). from là instant: web tự đổi sang ngày theo giờ máy.
@@ -70,6 +80,7 @@ export type ProfilePatch = Partial<{
   gender: string
   acceptDisclaimer: boolean
   onboardingStep: string
+  fullName: string
 }>
 
 export function labelOf(options: readonly { value: string; label: string }[], value: string | null) {

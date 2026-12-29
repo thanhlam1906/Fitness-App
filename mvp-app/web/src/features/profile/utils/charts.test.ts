@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 import { barHeights, weightSeries } from "./charts"
 import type { BodyMetric } from "@/features/profile/types"
 
-const m = (measuredOn: string, weightKg: number | null): BodyMetric => ({ measuredOn, weightKg, heightCm: 172 })
+const m = (measuredOn: string, weightKg: number | null): BodyMetric => ({ measuredOn, weightKg, heightCm: 172, waistCm: null, neckCm: null, hipCm: null })
 
 describe("weightSeries", () => {
   it("cũ trước mới sau, bỏ lần đo không có cân nặng, chênh = mới nhất − lần đầu", () => {

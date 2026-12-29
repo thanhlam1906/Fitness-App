@@ -32,11 +32,16 @@ export function usePatchProfile() {
   })
 }
 
-export function useSaveBodyMetric() {
+export type BodyMetricSave = Partial<Record<"heightCm" | "weightKg" | "waistCm" | "neckCm" | "hipCm", number | null>>
+
+/**
+ * refreshProfile: màn Hồ sơ cần % mỡ do máy chủ tính lại sau khi đổi chiều cao hay vòng. Onboarding để false: nó gửi
+ * tiếp PATCH ngay sau, bản tải lại giữa chừng sẽ đè bước vừa lưu.
+ */
+export function useSaveBodyMetric(refreshProfile = false) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (body: { heightCm?: number | null; weightKg?: number | null }) =>
-      api.post<void>("/me/body-metrics", body),
+    mutationFn: (body: BodyMetricSave) => api.post<void>("/me/body-metrics", body),
     // Server chỉ trả "đã lưu", mà số vừa nhập chính là số mới nhất: ghép luôn vào hồ sơ và lịch sử cân nặng đang giữ,
     // khỏi chờ tải lại. Cùng luật backend: đo lại trong ngày là ghi đè, chỉ số không gửi thì giữ số cũ.
     onSuccess: (_, body) => {
@@ -44,6 +49,9 @@ export function useSaveBodyMetric() {
       const merge = (old: BodyMetric | null | undefined): BodyMetric => ({
         heightCm: body.heightCm ?? old?.heightCm ?? null,
         weightKg: body.weightKg ?? old?.weightKg ?? null,
+        waistCm: body.waistCm ?? old?.waistCm ?? null,
+        neckCm: body.neckCm ?? old?.neckCm ?? null,
+        hipCm: body.hipCm ?? old?.hipCm ?? null,
         measuredOn,
       })
       queryClient.setQueryData<Profile>(profileKey, (p) => p && { ...p, latestBodyMetric: merge(p.latestBodyMetric) })
@@ -52,8 +60,7 @@ export function useSaveBodyMetric() {
         (all) =>
           all && [merge(all.find((m) => m.measuredOn === measuredOn)), ...all.filter((m) => m.measuredOn !== measuredOn)],
       )
-      // Hồ sơ chỉ đánh dấu cũ: onboarding gửi tiếp PATCH ngay sau đây, bản tải lại giữa chừng sẽ đè bước vừa lưu.
-      queryClient.invalidateQueries({ queryKey: profileKey, refetchType: "none" })
+      queryClient.invalidateQueries({ queryKey: profileKey, refetchType: refreshProfile ? "active" : "none" })
       queryClient.invalidateQueries({ queryKey: bodyMetricsQuery.queryKey })
       // Mức nên ăn ở Thực đơn tính từ cân nặng, chiều cao.
       queryClient.invalidateQueries({ queryKey: ["meals"] })

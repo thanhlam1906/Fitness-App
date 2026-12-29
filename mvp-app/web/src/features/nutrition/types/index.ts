@@ -33,7 +33,11 @@ export type MealEntry = Nutrients & {
 /** Tổng đã làm tròn tới số nguyên. */
 export type Totals = Nutrients
 
+/** Mức ăn đang dùng. custom: người dùng tự đặt; suggested: số gợi ý từ hồ sơ, null khi hồ sơ thiếu. */
 export type NutritionTarget = Totals & {
+  custom: boolean
+  suggested: Totals | null
+  /** Đầu vào của số gợi ý; null khi chỉ có số tự đặt. */
   basis: {
     weightKg: number
     heightCm: number
@@ -43,7 +47,18 @@ export type NutritionTarget = Totals & {
     goal: string | null
     activityFactor: number
     goalFactor: number
-  }
+    formula: "MIFFLIN" | "KATCH"
+    bodyFatPct: number | null
+  } | null
+}
+
+/** Mục Dinh dưỡng trong Hồ sơ. minKcal: sàn calo theo giới tính. */
+export type NutritionSettings = {
+  meals: Meal[]
+  avoid: string[]
+  allergies: string[]
+  minKcal: number
+  target: NutritionTarget | null
 }
 
 export type MealDay = {
