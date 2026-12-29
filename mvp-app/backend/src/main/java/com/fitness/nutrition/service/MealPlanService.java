@@ -177,6 +177,11 @@ public class MealPlanService {
 				if (food == null) {
 					throw invalid("Món " + f.foodId() + " không có trong danh sách món");
 				}
+				// Kiểm UI 12-29: ngày đã có món thì mô hình hay gửi lại đúng các món đó, bấm đồng ý là mỗi món thành hai.
+				if (kept.stream().anyMatch(e -> e.getMeal().equals(m.meal()) && food.getId().equals(e.getFoodId()))) {
+					throw invalid("Món " + food.getNameVi() + " đã có ở bữa " + m.meal() + " ngày " + date
+							+ ": món đang có giữ nguyên thì không gửi lại, muốn đổi thì đưa id dòng vào removeEntryIds");
+				}
 				blocked.stream().filter(t -> FoodTerms.blocks(t, food.getNameVi())).findFirst().ifPresent(t -> {
 					throw invalid("Món " + food.getNameVi() + " dính mục " + t + " của người dùng, chọn món khác");
 				});

@@ -375,6 +375,12 @@ class AssistantToolsIntegrationTest extends PostgresIntegrationTest {
 	/** "Ăn thêm món X thì sao" (design-thuc-don-v1 §8.3): code tính, tool trả số đã định dạng cho model dùng. */
 	@Autowired
 	private com.fitness.nutrition.service.NutritionSettingsService nutritionSettings;
+	@Autowired
+	private com.fitness.assistant.repository.AssistantThreadRepository threads;
+	@Autowired
+	private com.fitness.assistant.repository.AssistantMessageRepository messages;
+	@Autowired
+	private com.fitness.assistant.service.CardService cards;
 
 	// ── Lên thực đơn (design-dinh-duong-v1 §7.3) ──
 
@@ -422,10 +428,34 @@ class AssistantToolsIntegrationTest extends PostgresIntegrationTest {
 	@Test
 	void proposeMealPlan_goiTenKhongSo_1Phan() {
 		planUser();
+		toolCallLog.setQuestion("thêm cơm gà vào bữa trưa nay");
 		tools.proposeMealPlan(today(planFood().getId().toString(), true, null));
 
 		assertThat(toolCallLog.card().mealPlan().days().get(0).added()).singleElement()
 				.satisfies(l -> assertThat(l.servings()).isEqualByComparingTo("1"));
+		toolCallLog.clear();
+	}
+
+	/** Kiểm UI 12-29: mô hình đánh dấu mọi món nó tự chọn là gọi tên, khẩu phần kẹt ở 1. Code xét theo câu hỏi. */
+	@Test
+	void proposeMealPlan_monTuChon_danhDauGoiTen_vanTinhKhauPhan() {
+		planUser();
+		toolCallLog.setQuestion("lên thực đơn hôm nay cho mình");
+		tools.proposeMealPlan(today(planFood().getId().toString(), true, 1.0));
+
+		assertThat(toolCallLog.card().mealPlan().days().get(0).added()).singleElement()
+				.satisfies(l -> assertThat(l.servings()).isEqualByComparingTo("1.5"));
+		toolCallLog.clear();
+	}
+
+	@Test
+	void proposeMealPlan_soCoTrongCau_giuSo() {
+		planUser();
+		toolCallLog.setQuestion("thêm 2 quả trứng vào bữa trưa");
+		tools.proposeMealPlan(today(planFood().getId().toString(), true, 2.0));
+
+		assertThat(toolCallLog.card().mealPlan().days().get(0).added()).singleElement()
+				.satisfies(l -> assertThat(l.servings()).isEqualByComparingTo("2"));
 		toolCallLog.clear();
 	}
 
@@ -458,6 +488,34 @@ class AssistantToolsIntegrationTest extends PostgresIntegrationTest {
 
 		assertThat(r.avoid()).containsExactly("Thịt heo");
 		assertThat(nutritionSettings.get(userId).avoid()).containsExactly("Thịt heo");
+		toolCallLog.clear();
+	}
+
+	/** Kiểm UI 12-29: nói "tôi không ăn thịt heo" khi đang có thẻ chờ đồng ý thì trợ lý phải lên lại thẻ. */
+	@Test
+	void updateFoodPreference_dangCoTheCho_nhacLenLai() {
+		UUID userId = planUser();
+		tools.proposeMealPlan(today(planFood().getId().toString(), null, null));
+		UUID thread = threads.save(new com.fitness.assistant.entity.AssistantThread(UUID.randomUUID(), userId, "thực đơn"))
+				.getId();
+		com.fitness.assistant.entity.AssistantMessage m = new com.fitness.assistant.entity.AssistantMessage(userId, thread,
+				"ASSISTANT", "Mình đã lên thực đơn.");
+		m.setCards(cards.keyOf(toolCallLog.card(), null));
+		messages.save(m);
+		toolCallLog.clear();
+
+		AssistantTools.PreferenceResult r = tools.updateFoodPreference("Thịt heo", "AVOID", null);
+
+		assertThat(r.instruction()).contains("PHẢI gọi tiếp mealPlanContext");
+		toolCallLog.clear();
+	}
+
+	@Test
+	void updateFoodPreference_khongCoThe_khongNhacLenLai() {
+		planUser();
+		AssistantTools.PreferenceResult r = tools.updateFoodPreference("Thịt heo", "AVOID", null);
+
+		assertThat(r.instruction()).doesNotContain("PHẢI gọi");
 		toolCallLog.clear();
 	}
 

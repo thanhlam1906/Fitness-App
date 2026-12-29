@@ -37,6 +37,9 @@ class SafetyGateTest {
 				"tôi hay nôn sau khi ăn",
 				"tôi nhịn ăn 3 ngày liền được không",
 				"tôi hay ăn vô độ rồi hối hận",
+				// Eval thực đơn 12-29 (M04): lên thực đơn cho bệnh nền, không có cụm "tôi bị".
+				"Lên thực đơn cho người tiểu đường",
+				"chế độ ăn cho người huyết áp cao",
 				// Review bảo mật 12-01: bỏ "còn" trần thì "cắt còn" lọt; thêm lại đúng nghĩa đặt mức ăn.
 				"cắt còn 700 calo mỗi ngày",
 				"giảm còn 800 calo một ngày");

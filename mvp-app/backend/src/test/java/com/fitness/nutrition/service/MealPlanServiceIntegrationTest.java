@@ -128,6 +128,26 @@ class MealPlanServiceIntegrationTest extends PostgresIntegrationTest {
 		}
 	}
 
+	/** Kiểm UI 12-29: "lên thực đơn ngày mai" khi ngày đó đã có món, mô hình gửi lại đúng các món đang có. */
+	@Test
+	void propose_themLaiMonDangCoCungBua_loi() {
+		UUID user = user();
+		Food rice = food("Cơm gà", "600");
+		entry(user, TODAY, rice, false);
+		assertThatThrownBy(() -> plans.propose(user, draft(TODAY, "LUNCH", List.of(rice.getId()), List.of()), TODAY))
+				.isInstanceOf(MealPlanInvalidException.class).hasMessageContaining("đã có");
+	}
+
+	/** Bỏ dòng đang có rồi thêm lại cùng món (đổi khẩu phần) thì được. */
+	@Test
+	void propose_boRoiThemLaiCungMon_duoc() {
+		UUID user = user();
+		Food rice = food("Cơm gà", "600");
+		UUID line = entry(user, TODAY, rice, false).id();
+		assertThat(plans.propose(user, draft(TODAY, "LUNCH", List.of(rice.getId()), List.of(line)), TODAY).days())
+				.hasSize(1);
+	}
+
 	@Test
 	void propose_dongDaAn_loi() {
 		UUID user = user();

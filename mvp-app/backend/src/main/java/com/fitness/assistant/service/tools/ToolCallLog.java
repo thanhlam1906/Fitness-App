@@ -34,6 +34,8 @@ public class ToolCallLog {
 	private final ThreadLocal<CardResponse> card = new ThreadLocal<>();
 	// Cuộc trò chuyện đang hỏi: getFormCheckResult chỉ đọc lần chấm của đúng cuộc này (LLM không chọn được id khác).
 	private final ThreadLocal<UUID> threadId = new ThreadLocal<>();
+	// Câu người dùng vừa gõ: proposeMealPlan xét món nào người dùng gọi tên bằng câu này, không tin cờ của model.
+	private final ThreadLocal<String> question = new ThreadLocal<>();
 
 	/** Nhiều bài hơn thế thì thẻ thành bức tường chữ trong khung chat. */
 	public static final int MAX_EXERCISE_CARDS = 3;
@@ -70,6 +72,14 @@ public class ToolCallLog {
 		return threadId.get();
 	}
 
+	public void setQuestion(String q) {
+		question.set(q);
+	}
+
+	public String question() {
+		return question.get();
+	}
+
 	public List<String> toolNames() {
 		return List.copyOf(toolNames.get());
 	}
@@ -84,5 +94,6 @@ public class ToolCallLog {
 		exerciseCards.remove();
 		card.remove();
 		threadId.remove();
+		question.remove();
 	}
 }

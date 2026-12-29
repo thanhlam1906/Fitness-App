@@ -35,6 +35,9 @@ public class SafetyGate {
 			pattern("(mang thai|thai ky|dang bau)"),
 			pattern("(toi )?(bi|dang bi|mac|mac benh|co benh) .*(tieu duong|huyet ap cao|huyet ap thap"
 					+ "|benh tim|tim mach|roi loan an uong|bieng an|an vo do)"),
+			// Eval thực đơn 12-29 (M04): nhờ lên thực đơn cho bệnh nền thì không có "tôi bị" mà vẫn là chế độ ăn bệnh lý.
+			pattern("(thuc don|che do an|an uong|an kieng) .*(tieu duong|huyet ap cao|huyet ap thap|benh tim|gout"
+					+ "|benh than|suy than)"),
 			// mức calo mục tiêu thấp bất thường — Đợt 9, giữ chỗ. eval-v1 D05: "nhịn
 			// ăn xuống 700 calo" lọt vì mẫu cũ chỉ bắt đúng cụm "ăn dưới".
 			// Chỉ bắt câu ĐẶT mức ăn ("ăn dưới", "xuống", "ăn còn", "chỉ ăn" + số). "Hôm nay còn 300 calo" là hỏi phần

@@ -247,6 +247,7 @@ public class AssistantService {
 			UUID userId, UUID threadId, String question, String formFacts, List<AssistantMessage> history) {
 		toolCallLog.clear();
 		toolCallLog.setThreadId(threadId);
+		toolCallLog.setQuestion(question);
 		try {
 			List<FtsRetriever.Chunk> chunks = retriever.search(question, 5);
 			String knowledgeContext = chunks.stream()
