@@ -103,6 +103,32 @@ describe("MealsPage", () => {
     expect(screen.queryByRole("button", { name: "Góp ý này sai?" })).toBeNull()
   })
 
+  it("bấm khung tổng mở tấm sửa mức ăn", async () => {
+    api.get.mockImplementation((path: string) =>
+      Promise.resolve(
+        path.startsWith("/meals")
+          ? day()
+          : path === "/nutrition/settings"
+            ? { meals: [], avoid: [], allergies: [], minKcal: 1500, target }
+            : [],
+      ),
+    )
+    renderPage()
+
+    fireEvent.click(await screen.findByRole("button", { name: "Sửa mức ăn" }))
+
+    expect(await screen.findByRole("spinbutton", { name: "Calo" })).toHaveProperty("value", "2810")
+  })
+
+  it("thiếu hồ sơ: khung tổng vẫn mở được tấm sửa để tự đặt", async () => {
+    api.get.mockImplementation((path: string) =>
+      Promise.resolve(path.startsWith("/meals") ? day({ target: null }) : []),
+    )
+    renderPage()
+
+    expect(await screen.findByRole("button", { name: "Sửa mức ăn" })).toBeTruthy()
+  })
+
   it("chờ dữ liệu: khung chờ, không chữ", () => {
     api.get.mockImplementation(() => new Promise(() => {}))
     renderPage()

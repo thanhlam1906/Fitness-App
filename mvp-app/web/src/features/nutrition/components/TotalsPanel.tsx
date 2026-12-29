@@ -1,6 +1,10 @@
-import { Info } from "lucide-react"
+import { useState } from "react"
+import { Info, Pencil } from "lucide-react"
 import { Link } from "react-router"
+import { SHEET_FOCUS } from "@/components/ui/sheet"
+import { cn } from "@/lib/cn"
 import { formatNumber } from "@/lib/format"
+import { TargetSheet } from "@/features/nutrition/components/TargetSheet"
 import type { MealDay, Totals } from "@/features/nutrition/types"
 
 const MACROS: { key: keyof Totals; label: string }[] = [
@@ -13,13 +17,29 @@ const MACROS: { key: keyof Totals; label: string }[] = [
  * Hai tổng của ngày (mockup khung 1, 1b): Dự kiến cả ngày (mọi món) và Đã ăn (món đã tích), so với mức nên ăn.
  * Vượt mức thì thanh đầy, không đổi màu (spec §2: không phán xét). Người dùng góp ý UI 12-02: bỏ chữ "còn N", dòng
  * "Tính từ…" và nút "Góp ý này sai?" của mức nên ăn (ngoại lệ có chủ đích của luật nút báo sai, decisions 12-02).
+ * Bấm chỗ nào trên khung cũng mở tấm sửa mức ăn (design-dinh-duong-v1 §7.2): nút phủ cả khung nằm dưới, lối "Hồ sơ"
+ * nằm trên nó để vẫn bấm được riêng.
  */
 export function TotalsPanel({ day }: { day: MealDay }) {
   const { planned, eaten, target } = day
   const pct = (v: number) => (target ? Math.min(100, (v / target.kcal) * 100) : 0)
+  const [editing, setEditing] = useState(false)
 
   return (
-    <section aria-label="Tổng cả ngày" className="rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface)] p-3.5">
+    <section aria-label="Tổng cả ngày" className="relative rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface)] p-3.5">
+      <button
+        type="button"
+        aria-label="Sửa mức ăn"
+        onClick={() => setEditing(true)}
+        className={cn("absolute inset-0 rounded-[var(--radius-lg)]", SHEET_FOCUS)}
+      >
+        <span
+          aria-hidden
+          className="absolute top-2.5 right-2.5 grid size-[34px] place-items-center rounded-full bg-[var(--color-surface-2)] text-[var(--color-text-muted)]"
+        >
+          <Pencil className="size-4" />
+        </span>
+      </button>
       <p className="text-meta text-[var(--color-text-muted)]">Dự kiến cả ngày</p>
       <p className="mt-0.5 flex items-baseline gap-1.5">
         <b className="num text-page leading-none font-extrabold tracking-[-0.02em]">{formatNumber(planned.kcal)}</b>
@@ -55,13 +75,14 @@ export function TotalsPanel({ day }: { day: MealDay }) {
           <Info aria-hidden className="mt-[0.15em] size-[1.2em] shrink-0 text-[var(--color-accent)]" />
           <span>
             Điền chiều cao, cân nặng và năm sinh ở{" "}
-            <Link to="/settings/profile" className="text-[var(--color-accent)] underline-offset-2 hover:underline">
+            <Link to="/settings/profile" className="relative text-[var(--color-accent)] underline-offset-2 hover:underline">
               Hồ sơ
             </Link>{" "}
             để biết mức nên ăn.
           </span>
         </p>
       )}
+      <TargetSheet open={editing} onClose={() => setEditing(false)} />
     </section>
   )
 }
