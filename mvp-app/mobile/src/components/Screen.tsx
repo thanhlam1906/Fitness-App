@@ -7,21 +7,24 @@ import { cn } from "@/lib/cn"
  * Khung một màn: nền tối, chừa tai thỏ/thanh trạng thái, lề 20px như cột 430px của web.
  * Nội dung giãn hết chiều cao (flexGrow) để màn luồng đẩy nút hành động xuống đáy bằng `mt-auto`,
  * như FlowScreen của web. `background` vẽ sau nội dung (ảnh đầu màn). `scroll=false` cho màn tự
- * lo cuộn (danh sách dài, chat).
+ * lo cuộn (danh sách dài, chat). `footer` ghim dưới đáy, ngoài vùng cuộn: như StickyAction web, màn dài cỡ
+ * nào nút chính vẫn trong tầm tay.
  */
 export function Screen({
   children,
   scroll = true,
   background,
+  footer,
   className,
 }: {
   children: ReactNode
   scroll?: boolean
   background?: ReactNode
+  footer?: ReactNode
   className?: string
 }) {
   const insets = useSafeAreaInsets()
-  const padding = { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 24 }
+  const padding = { paddingTop: insets.top + 16, paddingBottom: footer ? 16 : insets.bottom + 24 }
   return (
     <KeyboardAvoidingView behavior="padding" className="flex-1 bg-bg">
       {background}
@@ -39,6 +42,11 @@ export function Screen({
       ) : (
         <View className={cn("flex-1 px-5", className)} style={padding}>
           {children}
+        </View>
+      )}
+      {footer && (
+        <View className="border-t border-border bg-bg px-5 pt-3" style={{ paddingBottom: insets.bottom + 16 }}>
+          {footer}
         </View>
       )}
     </KeyboardAvoidingView>

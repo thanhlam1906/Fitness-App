@@ -1,4 +1,4 @@
-import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query"
+import { queryOptions, useQueries, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useRouter } from "expo-router"
 import { api, ApiError } from "~/api/client"
 import type { SessionResponse } from "@/features/workout/types"
@@ -19,7 +19,16 @@ export function useSchedule() {
  * để đổi nút thành "Tiếp tục". 404 nghĩa là ngày đó chưa tập — không phải lỗi.
  */
 export function useSessionOfDay(scheduledWorkoutId: string | null) {
-  return useQuery({
+  return useQuery(sessionOfDayQuery(scheduledWorkoutId))
+}
+
+/** Nhiều ngày một lúc, chung bộ nhớ đệm với useSessionOfDay: khối ngày nghỉ đếm set 7 ngày qua. */
+export function useSessionsOfDays(scheduledWorkoutIds: string[]) {
+  return useQueries({ queries: scheduledWorkoutIds.map((id) => sessionOfDayQuery(id)) })
+}
+
+function sessionOfDayQuery(scheduledWorkoutId: string | null) {
+  return queryOptions({
     queryKey: ["session-of-day", scheduledWorkoutId],
     queryFn: async () => {
       try {

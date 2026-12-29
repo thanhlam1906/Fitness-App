@@ -11,7 +11,7 @@ import { Skeleton } from "~/components/ui/Skeleton"
 import { MetricEditor } from "~/features/profile/components/MetricEditor"
 import { LoadState, SettingsSubLayout } from "~/features/profile/components/SettingsSubLayout"
 import { useBodyMetrics, useSaveBodyMetric } from "~/features/profile/api/useProfile"
-import { colors } from "~/theme"
+import { useColors } from "~/lib/theme"
 import { IconText, StatusBlock } from "~/components/StatusViews"
 
 const NUM = { fontVariant: ["tabular-nums" as const] }
@@ -25,6 +25,7 @@ const PAD = 14
  * tiêu (tăng cơ khác giảm mỡ), app không phán.
  */
 export default function WeightHistoryScreen() {
+  const colors = useColors()
   const metrics = useBodyMetrics()
   const save = useSaveBodyMetric()
   const [editing, setEditing] = useState(false)

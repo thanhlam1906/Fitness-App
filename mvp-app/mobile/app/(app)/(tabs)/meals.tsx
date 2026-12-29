@@ -21,7 +21,7 @@ import { DayStrip } from "~/features/nutrition/components/DayStrip"
 import { MealSection } from "~/features/nutrition/components/MealSection"
 import { ServingsSheet } from "~/features/nutrition/components/ServingsSheet"
 import { TotalsPanel } from "~/features/nutrition/components/TotalsPanel"
-import { colors } from "~/theme"
+import { useColors } from "~/lib/theme"
 
 function weekOf(iso: string): string[] {
   const d = parseIso(iso)
@@ -38,6 +38,7 @@ type Editing = { kind: "new"; food: Food; meal: Meal } | { kind: "edit"; entry: 
 
 /** Bản mobile của MealsPage web (doc/design-thuc-don-v1.md §7, mockup doc/mockup-thuc-don đã duyệt 12-01). */
 export default function MealsScreen() {
+  const colors = useColors()
   const [date, setDate] = useState(() => toIso(new Date()))
   const days = weekOf(date)
   const week = useWeekMeals(days)

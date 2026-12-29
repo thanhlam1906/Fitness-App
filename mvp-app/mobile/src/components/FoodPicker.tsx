@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { FlatList, Pressable, Text, View } from "react-native"
 import { ChevronRight, Search } from "lucide-react-native"
 import { formatNumber } from "@/lib/format"
@@ -6,7 +6,7 @@ import { filterFoods } from "@/lib/food"
 import { Input } from "~/components/ui/Input"
 import { Sheet, SheetHeader } from "~/components/ui/Sheet"
 import { Skeleton } from "~/components/ui/Skeleton"
-import { colors } from "~/theme"
+import { useColors } from "~/lib/theme"
 
 type PickableFood = { id: string; nameVi: string; portionLabel: string; kcal: number }
 
@@ -27,7 +27,11 @@ export function FoodPicker<T extends PickableFood>({
   onClose: () => void
   onPick: (food: T) => void
 }) {
+  const colors = useColors()
   const [query, setQuery] = useState("")
+  const listRef = useRef<FlatList<T>>(null)
+  // Gõ tìm thì về đầu danh sách. Không dựng lại cả danh sách bằng key như trước: mỗi phím gõ là dựng lại từ đầu.
+  useEffect(() => listRef.current?.scrollToOffset({ offset: 0, animated: false }), [query])
 
   return (
     <Sheet open={open} onClose={onClose} label={title} className="h-[80%]">
@@ -53,9 +57,12 @@ export function FoodPicker<T extends PickableFood>({
         </View>
       ) : (
         <FlatList
-          // Gõ tìm thì dựng lại để về đầu danh sách: FlatList giữ nguyên chỗ đang cuộn.
-          key={query}
+          ref={listRef}
           className="mt-2 flex-1"
+          // Mặc định FlatList dựng tiếp khoảng 10 màn phía dưới ngay khi mở, chạm vào món phải chờ. Dòng món không có ảnh
+          // nên giữ ít màn hơn ExercisePicker (7).
+          initialNumToRender={12}
+          windowSize={5}
           contentContainerClassName="px-4 pb-6"
           keyboardShouldPersistTaps="handled"
           data={filterFoods(foods, query)}

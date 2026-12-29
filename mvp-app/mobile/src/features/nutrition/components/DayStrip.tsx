@@ -2,7 +2,7 @@ import { Pressable, Text, View } from "react-native"
 import { ChevronLeft, ChevronRight } from "lucide-react-native"
 import { parseIso } from "@/features/schedule/utils/weeks"
 import { cn } from "@/lib/cn"
-import { colors } from "~/theme"
+import { useColors } from "~/lib/theme"
 
 const WEEKDAY = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"]
 
@@ -20,6 +20,7 @@ export function DayStrip({
   onSelect: (iso: string) => void
   onShiftWeek?: (dir: 1 | -1) => void
 }) {
+  const colors = useColors()
   return (
     <View className="flex-row items-center gap-1">
       {onShiftWeek && (

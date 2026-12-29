@@ -1,7 +1,7 @@
 import { forwardRef, useState } from "react"
 import { TextInput, type TextInputProps } from "react-native"
 import { cn } from "@/lib/cn"
-import { colors } from "~/theme"
+import { useColors } from "~/lib/theme"
 
 export type InputProps = TextInputProps & { className?: string; invalid?: boolean }
 
@@ -9,6 +9,7 @@ export type InputProps = TextInputProps & { className?: string; invalid?: boolea
 // py-0: ô nhập Android có sẵn lề trên dưới, ô thấp (h-9) là chữ bị cắt mất nửa trên.
 export const Input = forwardRef<TextInput, InputProps>(
   ({ className, invalid, onFocus, onBlur, ...props }, ref) => {
+    const colors = useColors()
     const [focused, setFocused] = useState(false)
     return (
       <TextInput

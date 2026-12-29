@@ -4,7 +4,7 @@ import { useReducedMotion } from "react-native-reanimated"
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg"
 import { cn } from "@/lib/cn"
 import { useLoop } from "~/lib/useLoop"
-import { colors } from "~/theme"
+import { useColors } from "~/lib/theme"
 
 /**
  * Khối xám có vệt sáng lướt, giữ chỗ cho nội dung đang tải — bản mobile của
@@ -12,6 +12,7 @@ import { colors } from "~/theme"
  * Vệt sáng là một dải gradient SVG chạy ngang: NativeWind không có background-position để làm như web.
  */
 export function Skeleton({ className }: { className?: string }) {
+  const colors = useColors()
   const [width, setWidth] = useState(0)
   const x = useLoop(1500)
   const reduced = useReducedMotion()

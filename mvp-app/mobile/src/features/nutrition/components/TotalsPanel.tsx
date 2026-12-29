@@ -3,7 +3,7 @@ import { useRouter } from "expo-router"
 import { ChevronRight } from "lucide-react-native"
 import type { MealDay, Totals } from "@/features/nutrition/types"
 import { formatNumber } from "@/lib/format"
-import { colors } from "~/theme"
+import { useColors } from "~/lib/theme"
 
 const MACROS: { key: keyof Totals; label: string }[] = [
   { key: "proteinG", label: "Đạm" },
@@ -16,6 +16,7 @@ const MACROS: { key: keyof Totals; label: string }[] = [
  * "Tính từ…" và nút "Góp ý này sai?" (người dùng góp ý UI 12-02, decisions 12-02).
  */
 export function TotalsPanel({ day }: { day: MealDay }) {
+  const colors = useColors()
   const router = useRouter()
   const { planned, eaten, target } = day
   const pct = (v: number) => (target ? Math.min(100, (v / target.kcal) * 100) : 0)

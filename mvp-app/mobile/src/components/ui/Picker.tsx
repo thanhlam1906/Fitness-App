@@ -4,7 +4,7 @@ import { ChevronDown } from "lucide-react-native"
 import { indexAtScroll, nearestIndex } from "@/lib/wheel"
 import { cn } from "@/lib/cn"
 import { Sheet, SheetHeader } from "~/components/ui/Sheet"
-import { colors } from "~/theme"
+import { useColors } from "~/lib/theme"
 
 // Chiều cao một ô trong cột. Cột cao 220 = 5 ô, dải chọn nằm ở ô giữa (88px) — như web. Ô và dải chọn phải lấy chiều
 // cao từ hằng này, không dùng h-11: trên app h-11 là 38,5 chứ không phải 44, cột trôi lệch, hiện 70 mà lưu 65.
@@ -42,6 +42,7 @@ export function PickerField({
   formatValue?: (v: number) => string
   onChange: (value: number[]) => void
 }) {
+  const colors = useColors()
   const [open, setOpen] = useState(false)
   const [draft, setDraft] = useState<number[]>(start)
 

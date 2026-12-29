@@ -20,7 +20,7 @@ import { ExerciseGuideSheet } from "~/features/schedule/components/ExerciseGuide
 import { TrainingDaysSheet } from "~/features/schedule/components/TrainingDaysSheet"
 import { useSchedule } from "~/features/schedule/api/useSchedule"
 import { ProgramDayEditSheet } from "~/features/schedule/components/WorkoutEditor"
-import { colors } from "~/theme"
+import { useColors } from "~/lib/theme"
 
 const NUM = { fontVariant: ["tabular-nums" as const] }
 
@@ -40,6 +40,7 @@ const dayMonth = (iso: string) => {
  * Khác web: chỉ có tên và số, không có câu giải thích (người dùng chốt 12-25).
  */
 export default function MyProgramScreen() {
+  const colors = useColors()
   const router = useRouter()
   const schedule = useSchedule()
   const program = useCurrentProgram()
@@ -197,6 +198,7 @@ function ProgramDayCard({
   onEdit: () => void
   onGuide: (exercise: ScheduledExerciseView) => void
 }) {
+  const colors = useColors()
   return (
     <View className="mt-2.5 rounded-lg border border-border bg-surface p-3.5">
       <View className="flex-row items-start justify-between gap-2.5">

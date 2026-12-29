@@ -5,7 +5,7 @@ import { Check } from "lucide-react-native"
 import { BODY_AREAS } from "@/features/workout/types"
 import { BODY_VIEWS } from "@/features/workout/utils/bodyMap"
 import { cn } from "@/lib/cn"
-import { colors } from "~/theme"
+import { useColors } from "~/lib/theme"
 
 /**
  * Đường viền vô hình quanh mỗi vùng, đơn vị viewBox (khung rộng 727) — cùng số với web: gối hay hông
@@ -20,6 +20,7 @@ const HIT_STROKE = 60
  * (11-18). Chỉ báo "vừa bấm vùng nào", việc bật tắt do màn gọi quyết định.
  */
 export function BodyMap({ value, onChange }: { value: readonly string[]; onChange: (value: string) => void }) {
+  const colors = useColors()
   const selected = BODY_AREAS.filter((area) => value.includes(area.value))
   const onMap = new Set(BODY_VIEWS.flatMap((view) => view.areas.map((a) => a.area.value as string)))
   const ink = colors.text

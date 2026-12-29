@@ -5,7 +5,7 @@ import type { ExerciseRow } from "@/features/exercise/types"
 import { filterExercises } from "@/lib/exerciseFilter"
 import { ExerciseImage } from "~/components/ExerciseImage"
 import { ExerciseSearch, NoMatch } from "~/components/ExerciseSearch"
-import { colors } from "~/theme"
+import { useColors } from "~/lib/theme"
 
 /**
  * Chọn một bài trong khung trượt (sửa buổi, tự thiết kế lịch) — bản mobile của ExercisePicker web: ô tìm
@@ -24,6 +24,7 @@ export function ExercisePicker({
   /** Mở thành trang con trong khung: đưa focus vào ô tìm. */
   autoFocus?: boolean
 }) {
+  const colors = useColors()
   const [query, setQuery] = useState("")
   const [muscle, setMuscle] = useState<string | null>(null)
   const searchRef = useRef<TextInput>(null)

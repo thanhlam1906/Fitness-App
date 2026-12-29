@@ -24,7 +24,7 @@ import { MealImpactCard } from "~/features/assistant/components/MealImpactCard"
 import { PendingReviewCard } from "~/features/assistant/components/PendingReviewCard"
 import { ThreadList } from "~/features/assistant/components/ThreadList"
 import { useLoop } from "~/lib/useLoop"
-import { colors } from "~/theme"
+import { useColors } from "~/lib/theme"
 
 /** Ba câu mẫu phủ ba loại trợ lý trả lời được: lịch, tiến bộ (tool), kiến thức (tài liệu). */
 const SUGGESTIONS = [
@@ -41,6 +41,7 @@ const SUGGESTIONS = [
  * Không dùng Screen chung: ô nhập phải dính ngay trên bàn phím và thanh tab, danh sách tin tự cuộn.
  */
 export default function AssistantScreen() {
+  const colors = useColors()
   const insets = useSafeAreaInsets()
   const currentId = useSyncExternalStore(subscribe, getCurrentThread)
   const thread = useThread(currentId)
@@ -196,6 +197,7 @@ export default function AssistantScreen() {
 }
 
 function UserBubble({ text, videoCount, photo }: { text: string; videoCount?: number | null; photo?: boolean }) {
+  const colors = useColors()
   return (
     <View className="max-w-[80%] self-end rounded-[18px] rounded-br-md bg-surface-2 px-3.5 py-2.5">
       {!!videoCount && (
@@ -252,6 +254,7 @@ function MessageRow({
   onPickVideos: () => void
   mergeInto: string | undefined
 }) {
+  const colors = useColors()
   if (message.role === "USER")
     return <UserBubble text={message.text} videoCount={message.card?.videoCount} photo={message.card?.kind === "PHOTO"} />
   const card = message.card
@@ -330,6 +333,7 @@ function TypingDots() {
 }
 
 function Dot({ delay }: { delay: number }) {
+  const colors = useColors()
   const translateY = useLoop(600, delay).interpolate({ inputRange: [0, 0.5, 1], outputRange: [0, -4, 0] })
   // Style thường thay vì className: NativeWind không gắn class cho Animated.View.
   return (

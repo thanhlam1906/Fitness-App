@@ -13,7 +13,8 @@ const VARIANT = {
 
 const SIZE = {
   // CTA đáy màn điện thoại — design để 50–52px, đủ to để bấm khi đang cầm tạ.
-  md: { box: "min-h-[50px] rounded-md px-5", text: "text-base" },
+  // Bo theo giao diện như web: Đen trắng là viên thuốc, Tối giữ góc 10px như cũ.
+  md: { box: "min-h-[50px] rounded-btn px-5", text: "text-base" },
   sm: { box: "h-[38px] rounded-sm px-4", text: "text-sm" },
 }
 

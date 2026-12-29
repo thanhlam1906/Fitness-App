@@ -2,7 +2,8 @@ import type { ReactNode } from "react"
 import { Text, View } from "react-native"
 import { CircleAlert, type LucideIcon } from "lucide-react-native"
 import { cn } from "@/lib/cn"
-import { colors } from "~/theme"
+import { useColors } from "~/lib/theme"
+import type { Colors } from "~/theme"
 
 /*
  * Bản mobile của web/src/components/StatusViews.tsx: trạng thái vẽ bằng biểu tượng thay vì chỉ một
@@ -11,12 +12,12 @@ import { colors } from "~/theme"
  * cả class nền lẫn mã màu.
  */
 const TONE = {
-  muted: { box: "bg-surface-2", color: colors["text-muted"] },
-  accent: { box: "bg-accent-tint", color: colors.accent },
-  success: { box: "bg-success-tint", color: colors.success },
-  warn: { box: "bg-warn-tint", color: colors.warn },
-  danger: { box: "bg-danger-tint", color: colors.danger },
-}
+  muted: { box: "bg-surface-2", color: "text-muted" },
+  accent: { box: "bg-accent-tint", color: "accent" },
+  success: { box: "bg-success-tint", color: "success" },
+  warn: { box: "bg-warn-tint", color: "warn" },
+  danger: { box: "bg-danger-tint", color: "danger" },
+} satisfies Record<string, { box: string; color: keyof Colors }>
 const TEXT = { muted: "text-text-muted", warn: "text-warn", danger: "text-danger" }
 export type Tone = keyof typeof TONE
 
@@ -36,13 +37,14 @@ export function IconCircle({
   className?: string
   children?: ReactNode
 }) {
+  const colors = useColors()
   return (
     <View
       className={cn("items-center justify-center overflow-hidden rounded-full", TONE[tone].box, className)}
       style={{ width: size, height: size }}
     >
       {children}
-      <Icon size={iconSize} color={TONE[tone].color} strokeWidth={1.8} />
+      <Icon size={iconSize} color={colors[TONE[tone].color]} strokeWidth={1.8} />
     </View>
   )
 }
@@ -91,6 +93,7 @@ export function IconText({
   className?: string
   children: ReactNode
 }) {
+  const colors = useColors()
   const color = tone === "muted" ? colors["text-muted"] : colors[tone]
   return (
     <View
@@ -119,12 +122,13 @@ export function Notice({
   textClassName?: string
   children: ReactNode
 }) {
+  const colors = useColors()
   return (
     <View
       accessibilityRole={alert ? "alert" : undefined}
       className={cn("flex-row items-start gap-2.5 rounded-md px-3 py-2.5", TONE[tone].box, className)}
     >
-      <Icon size={16} color={TONE[tone].color} style={{ marginTop: 2 }} />
+      <Icon size={16} color={colors[TONE[tone].color]} style={{ marginTop: 2 }} />
       <Text className={cn("min-w-0 shrink text-[13px]", TEXT[tone], textClassName)}>{children}</Text>
     </View>
   )

@@ -14,7 +14,7 @@ import { Button } from "~/components/ui/Button"
 import { useSendPhoto } from "~/features/assistant/api/useFoodPhoto"
 import { useSubmitClips, type Clip } from "~/features/assistant/api/useSubmitClips"
 import { getCurrentThread, setCurrentThread } from "~/features/assistant/utils/currentThread"
-import { colors } from "~/theme"
+import { useColors } from "~/lib/theme"
 
 const MAX_CLIPS = 3
 const MAX_SECONDS = 30
@@ -58,6 +58,7 @@ export function Composer({
   /** Nút "Gửi thêm video" trên thẻ kết quả gọi hàm này để mở đúng lựa chọn quay hay chọn video. */
   pickRef: MutableRefObject<(() => void) | null>
 }) {
+  const colors = useColors()
   const submit = useSubmitClips()
   const sendPhoto = useSendPhoto()
   const [photo, setPhoto] = useState<PickedPhoto | null>(null)

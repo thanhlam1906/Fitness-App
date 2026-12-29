@@ -25,7 +25,7 @@ import { cleanDecimal } from "~/lib/number"
 import { useCreateCustomProgram } from "~/features/schedule/api/useCustomProgram"
 import { scheduleQuery } from "~/features/schedule/api/useSchedule"
 import { useExercises } from "~/features/exercise/api/useExercises"
-import { colors } from "~/theme"
+import { useColors } from "~/lib/theme"
 import { IconText, Notice } from "~/components/StatusViews"
 
 const WEEKS = range(1, 12)
@@ -36,6 +36,7 @@ const WEEKS = range(1, 12)
  * progression tự động: người dùng đã tự quyết con số.
  */
 export function ScheduleBuilder({ onCreated }: { onCreated: () => void }) {
+  const colors = useColors()
   const exercises = useExercises()
   const createProgram = useCreateCustomProgram()
   const queryClient = useQueryClient()

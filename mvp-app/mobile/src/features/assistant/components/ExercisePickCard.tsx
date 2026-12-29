@@ -4,10 +4,11 @@ import type { ExercisePick } from "@/features/assistant/types"
 import { cn } from "@/lib/cn"
 import { IconText } from "~/components/StatusViews"
 import { usePick } from "~/features/assistant/api/useThreads"
-import { colors } from "~/theme"
+import { useColors } from "~/lib/theme"
 
 /** Thẻ chọn bài muốn chấm, bản mobile của ExercisePickCard web: bấm là mở thẻ chấm form, không qua LLM. */
 export function ExercisePickCard({ threadId, picks }: { threadId: string; picks: ExercisePick[] }) {
+  const colors = useColors()
   const pick = usePick(threadId)
   return (
     <View className="mt-2.5 gap-2">

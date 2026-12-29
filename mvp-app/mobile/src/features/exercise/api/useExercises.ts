@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query"
-import type { ExerciseRow } from "@/features/exercise/types"
+import type { Exercise, ExerciseRow } from "@/features/exercise/types"
 import { api } from "~/api/client"
 
 /**
@@ -15,6 +15,15 @@ export function useExercises() {
     queryFn: async () => sortByName(await api.get<ExerciseRow[]>("/exercises?guide=false")),
     // Admin ít khi đổi danh sách: mở lại khung sửa buổi trong 5 phút thì khỏi tải lại.
     staleTime: 5 * 60_000,
+  })
+}
+
+/** Một bài kèm hướng dẫn: màn chi tiết chương trình mở bài nào thì tải bài đó, danh sách gợi ý không kèm hướng dẫn. */
+export function useExercise(id: string) {
+  return useQuery({
+    queryKey: ["exercises", id],
+    queryFn: () => api.get<Exercise>(`/exercises/${id}`),
+    enabled: !!id,
   })
 }
 

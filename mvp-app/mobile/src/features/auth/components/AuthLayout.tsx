@@ -13,7 +13,7 @@ import { Input, type InputProps } from "~/components/ui/Input"
 import { Label } from "~/components/ui/Label"
 import { useAuth } from "~/features/auth/components/AuthContext"
 import { getSocialToken } from "~/features/auth/utils/socialSdk"
-import { colors } from "~/theme"
+import { useColors } from "~/lib/theme"
 
 /**
  * Khung chung màn đăng nhập, đăng ký (hướng B, doc/design-ui-m1-v1.md §2). Ảnh chỉ phủ phần đầu
@@ -61,6 +61,7 @@ const PROVIDERS = [
  * isAuthenticated đổi; người mới bị cổng onboarding của (app) đưa về /onboarding.
  */
 export function SocialButtons() {
+  const colors = useColors()
   const { socialLogin } = useAuth()
   const [busy, setBusy] = useState<SocialProvider | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -119,6 +120,7 @@ export function OrDivider({ label }: { label: string }) {
 }
 
 export function PasswordInput({ className, ...props }: InputProps) {
+  const colors = useColors()
   const [shown, setShown] = useState(false)
   return (
     <View className="relative justify-center">

@@ -6,10 +6,11 @@ import { SectionTitle } from "~/components/SectionTitle"
 import { Logo } from "~/components/Logo"
 import { SettingsSubLayout } from "~/features/profile/components/SettingsSubLayout"
 import { useProfile } from "~/features/profile/api/useProfile"
-import { colors } from "~/theme"
+import { useColors } from "~/lib/theme"
 
 /** Cài đặt › Giới thiệu & điều khoản. Nội dung cam kết là đúng bản người dùng đã đồng ý ở onboarding. */
 export default function AboutScreen() {
+  const colors = useColors()
   const profile = useProfile()
   const acceptedAt = profile.data?.disclaimerAt
 

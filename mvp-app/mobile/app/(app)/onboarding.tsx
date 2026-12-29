@@ -35,7 +35,7 @@ import { Skeleton } from "~/components/ui/Skeleton"
 import { IconText, StatusBlock } from "~/components/StatusViews"
 import { BarbellRackIcon, BenchIcon, KettlebellIcon } from "~/features/onboarding/components/icons"
 import { usePatchProfile, useProfile, useSaveBodyMetric } from "~/features/profile/api/useProfile"
-import { colors } from "~/theme"
+import { useColors } from "~/lib/theme"
 
 /**
  * Màn 2 concept-frontend-v1.md — bản mobile của OnboardingPage web. Lưu sau MỖI bước
@@ -84,6 +84,7 @@ const EXPERIENCE_ICONS: Record<string, Icon> = {
 type Nav = { onBack?: () => void; error: string | null }
 
 export default function OnboardingScreen() {
+  const colors = useColors()
   const router = useRouter()
   const params = useLocalSearchParams<{ step?: string }>()
   const profile = useProfile()
@@ -210,6 +211,7 @@ function StepFooter({
   disabled?: boolean
   onPress: () => void
 }) {
+  const colors = useColors()
   return (
     <View className="mt-auto pt-6">
       {nav.error && <IconText className="mb-3">Lưu thất bại: {nav.error}</IconText>}
@@ -244,6 +246,7 @@ function OptionRow({
   checked: boolean
   onPress: () => void
 }) {
+  const colors = useColors()
   return (
     <Pressable
       accessibilityRole={role}

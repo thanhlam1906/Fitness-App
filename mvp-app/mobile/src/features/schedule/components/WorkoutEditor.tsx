@@ -15,7 +15,7 @@ import {
   type ExerciseTarget,
 } from "~/features/schedule/api/useEditSchedule"
 import { useExercises } from "~/features/exercise/api/useExercises"
-import { colors } from "~/theme"
+import { useColors } from "~/lib/theme"
 import { IconText } from "~/components/StatusViews"
 import { Skeleton } from "~/components/ui/Skeleton"
 
@@ -188,6 +188,7 @@ function EditBody({
   picking: boolean
   setPicking: (picking: boolean) => void
 }) {
+  const colors = useColors()
   const exercises = useExercises()
   const [rows, setRows] = useState<DraftRow[]>(() => toDraft(original))
   const [error, setError] = useState<string | null>(null)

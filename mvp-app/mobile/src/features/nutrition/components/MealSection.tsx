@@ -4,7 +4,7 @@ import type { MealEntry } from "@/features/nutrition/types"
 import { cn } from "@/lib/cn"
 import { formatNumber } from "@/lib/format"
 import { lineKcal, servingsLabel } from "@/lib/food"
-import { colors } from "~/theme"
+import { useColors } from "~/lib/theme"
 
 /** Bản mobile của MealSection web: ô vuông tích đã ăn, bấm tên món để sửa, "Thêm món" ở cuối. */
 export function MealSection({
@@ -20,6 +20,7 @@ export function MealSection({
   onEdit: (entry: MealEntry) => void
   onAdd: () => void
 }) {
+  const colors = useColors()
   const total = entries.reduce((sum, e) => sum + lineKcal(e), 0)
   return (
     <View accessibilityLabel={label} className="mt-4.5">

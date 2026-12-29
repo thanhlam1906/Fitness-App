@@ -4,7 +4,7 @@ import { Search } from "lucide-react-native"
 import { cn } from "@/lib/cn"
 import { muscleChips } from "@/lib/exerciseFilter"
 import { Input } from "~/components/ui/Input"
-import { colors } from "~/theme"
+import { useColors } from "~/lib/theme"
 
 /**
  * Ô tìm bài (gõ không dấu vẫn ra) và hàng chip nhóm cơ chọn một, cho danh sách bài dài — bản mobile
@@ -30,6 +30,7 @@ export function ExerciseSearch({
   className?: string
   autoFocus?: boolean
 }) {
+  const colors = useColors()
   const chips: { value: string | null; label: string }[] = [{ value: null, label: "Tất cả" }, ...muscleChips(exercises)]
   return (
     <View className={className}>

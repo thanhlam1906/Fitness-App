@@ -14,7 +14,7 @@ import { ApiError } from "~/api/client"
 import { useAuth } from "~/features/auth/components/AuthContext"
 import { AuthField, AuthLayout, OrDivider, SocialButtons } from "~/features/auth/components/AuthLayout"
 import { Button } from "~/components/ui/Button"
-import { colors } from "~/theme"
+import { useColors } from "~/lib/theme"
 
 // Chỉ kiểm bắt buộc: z.email() chặt hơn @Email của backend, tài khoản cũ có thể bị chặn oan.
 const loginSchema = z.object({
@@ -123,6 +123,7 @@ function NewPasswordStep({
   onSubmit: (newPassword: string) => Promise<void>
   onBack: () => void
 }) {
+  const colors = useColors()
   const [error, setError] = useState<string | null>(null)
   const {
     control,

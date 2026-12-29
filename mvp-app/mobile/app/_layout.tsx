@@ -10,7 +10,7 @@ import { AuthProvider } from "~/features/auth/components/AuthContext"
 import { getStoredSession, hydrate } from "~/features/auth/utils/tokenStorage"
 import { hydrateCurrentThread, setCurrentThread } from "~/features/assistant/utils/currentThread"
 import { prefetchFirstScreen } from "~/components/tabData"
-import { colors } from "~/theme"
+import { hydrateTheme, ThemeRoot, useColors, useTheme } from "~/lib/theme"
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -43,7 +43,7 @@ export default function RootLayout() {
   // Chưa nạp xong token mà dựng guard thì người đã đăng nhập bị đá về /login một nhịp.
   const [ready, setReady] = useState(false)
   useEffect(() => {
-    Promise.all([hydrate(), hydrateCurrentThread()]).finally(async () => {
+    Promise.all([hydrate(), hydrateCurrentThread(), hydrateTheme()]).finally(async () => {
       const session = getStoredSession()
       if (session && session.role !== "ADMIN") {
         // Hết phiên lúc còn màn biểu tượng thì thôi chờ: hồ sơ thử lại lỗi 401 mấy lượt là đứng đủ 4 giây.
@@ -75,9 +75,21 @@ export default function RootLayout() {
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
-        <StatusBar style="light" />
-        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }} />
+        <ThemeRoot>
+          <ThemedStack />
+        </ThemeRoot>
       </AuthProvider>
     </QueryClientProvider>
+  )
+}
+
+function ThemedStack() {
+  const colors = useColors()
+  const theme = useTheme()
+  return (
+    <>
+      <StatusBar style={theme === "toi" ? "light" : "dark"} />
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }} />
+    </>
   )
 }

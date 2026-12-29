@@ -3,20 +3,25 @@ import { Pressable, Text, View } from "react-native"
 import { useRouter } from "expo-router"
 import { BedDouble, CalendarMinus, Minus, Pencil } from "lucide-react-native"
 import { summarizeSession } from "@/features/schedule/utils/sessionSummary"
-import type { ScheduledWorkoutView } from "@/features/schedule/types"
-import { dayTitle, nextPlannedAfter, parseIso, type MonthCell } from "@/features/schedule/utils/weeks"
+import type { ScheduledExerciseView, ScheduledWorkoutView } from "@/features/schedule/types"
+import { formatTarget } from "@/features/schedule/utils/programDays"
+import { dayTitle, doneInLastDays, nextPlannedAfter, parseIso, type MonthCell } from "@/features/schedule/utils/weeks"
 import { skipText } from "@/features/workout/utils/exerciseLogger"
 import { Target } from "./Target"
 import { cn } from "@/lib/cn"
 import { formatKg, formatNumber } from "@/lib/format"
+import { heatLevels, primaryLabels, sessionLevels, setsPerPart, topLabels } from "@/lib/muscleMap"
+import { ExerciseImage } from "~/components/ExerciseImage"
+import { HeroBlock, HeroButton, HeroTag } from "~/components/Hero"
+import { MuscleMap } from "~/components/MuscleMap"
 import { decisionReason, LoadDeltaBadge } from "~/components/LoadDeltaBadge"
 import { Button } from "~/components/ui/Button"
 import { Skeleton } from "~/components/ui/Skeleton"
 import { IconCircle, IconText } from "~/components/StatusViews"
 import { WrongFeedbackButton } from "~/features/feedback/components/WrongFeedbackButton"
-import { useSessionOfDay } from "~/features/schedule/api/useSchedule"
+import { useSessionOfDay, useSessionsOfDays } from "~/features/schedule/api/useSchedule"
 import { WorkoutEditSheet } from "~/features/schedule/components/WorkoutEditor"
-import { colors } from "~/theme"
+import { useColors } from "~/lib/theme"
 
 const WEEKDAY_SHORT = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"]
 const NUM = { fontVariant: ["tabular-nums" as const] }
@@ -60,21 +65,161 @@ export function DayCard({
   )
 }
 
+/**
+ * Hôm nay có buổi: khối nền đậm tô nhóm cơ của buổi, nút bắt đầu, rồi danh sách bài có ảnh
+ * (doc/mockup-giao-dien-moi, duyệt 12-28). Mở app là thấy ngay hôm nay tập phần nào.
+ */
 function TodayCard({ cell, workout }: { cell: MonthCell; workout: ScheduledWorkoutView }) {
   const router = useRouter()
   const session = useSessionOfDay(workout.id)
   // Lịch đã nói sẵn buổi này có đang dở không: khỏi hiện "Bắt đầu" rồi mới đổi thành "Tiếp tục" khi buổi tải xong.
   const inProgress = session.data ? session.data.status === "IN_PROGRESS" : workout.inProgress
+  const sets = workout.exercises.reduce((n, ex) => n + ex.targetSets, 0)
   return (
-    <CardShell cell={cell} workout={workout} highlight pill={<Pill tone="accent">Hôm nay</Pill>}>
-      <PlanList workout={workout} />
-      <Decisions workout={workout} />
-      <Button className="mt-3.5 w-full" onPress={() => router.push(`/workout/${workout.id}`)}>
-        {inProgress ? "Tiếp tục buổi tập" : "Bắt đầu buổi tập"}
-      </Button>
+    <>
+      <Hero cell={cell} title={`Buổi ${workout.label ?? ""}`}>
+        <View className="mt-4">
+          <MuscleMap
+            levels={sessionLevels(workout.exercises)}
+            palette="session"
+            labels={primaryLabels(workout.exercises)}
+            height={180}
+          />
+        </View>
+        <HeroButton onPress={() => router.push(`/workout/${workout.id}`)}>
+          {inProgress ? "Tiếp tục buổi tập" : "Bắt đầu buổi tập"}
+        </HeroButton>
+      </Hero>
+      <View className="mb-1 mt-7 flex-row items-baseline justify-between">
+        <Text accessibilityRole="header" className="text-[17px] font-bold text-text">
+          Bài hôm nay
+        </Text>
+        <View className="flex-row gap-3">
+          <Text className="text-[13px] text-text-muted" style={NUM}>
+            <Text className="font-bold text-text">{workout.exercises.length}</Text> bài
+          </Text>
+          <Text className="text-[13px] text-text-muted" style={NUM}>
+            <Text className="font-bold text-text">{sets}</Text> set
+          </Text>
+        </View>
+      </View>
+      {workout.exercises.map((ex, i) => (
+        <ExerciseRow key={ex.id} exercise={ex} first={i === 0} />
+      ))}
       {/* Đang tập dở thì không sửa buổi: set đã log đang bám vào danh sách bài hiện tại. */}
       {!inProgress && <EditLink workout={workout} />}
-    </CardShell>
+    </>
+  )
+}
+
+/**
+ * Hôm nay nghỉ: hình tô đậm dần theo số set mỗi nhóm cơ trong 7 ngày qua, để thấy tuần này đã tập phần
+ * nào. Đếm set đã log của các buổi đã tập, không ước lượng.
+ */
+function RestHero({
+  cell,
+  next,
+  workouts,
+}: {
+  cell: MonthCell
+  next: ScheduledWorkoutView | null
+  workouts: ScheduledWorkoutView[]
+}) {
+  // Lấy theo lịch rộng hơn rồi lọc theo giờ tập thật: buổi lỡ tuần trước mà hôm qua mới tập bù vẫn được tính,
+  // và khớp với "7 ngày qua" của mục Tiến bộ (máy chủ tính theo giờ thật).
+  // ponytail: buổi tập bù trễ hơn một tuần so với lịch thì không tính; nới số ngày nếu người tập hay bù muộn.
+  const recent = doneInLastDays(workouts, 14)
+  const sessions = useSessionsOfDays(recent.map((w) => w.id))
+  const loading = sessions.some((s) => s.isLoading)
+  // Một buổi tải lỗi thì không vẽ: thiếu buổi đó là số set sai mà không ai biết.
+  const failed = sessions.some((s) => s.isError)
+  // Từ 0 giờ của 6 ngày trước: 7 ngày tính cả hôm nay. Lấy từ ngày của thẻ chứ không gọi Date.now() lúc vẽ.
+  const since = parseIso(cell.date).getTime() - 6 * 86_400_000
+  const done = recent.flatMap((w, i) => {
+    const session = sessions[i]?.data
+    if (!session || Date.parse(session.startedAt) < since) return []
+    const logged = session.sets.filter((s) => !s.skipped)
+    // Theo bài chứ không theo dòng lịch: bài lặp hai lần trong buổi không bị đếm set hai lần.
+    const groups = new Map(w.exercises.map((ex) => [ex.exerciseId, ex.muscleGroups]))
+    return [...groups].map(([id, muscleGroups]) => ({
+      muscleGroups,
+      sets: logged.filter((s) => s.exerciseId === id).length,
+    }))
+  })
+  const sets = setsPerPart(done.filter((d) => d.sets > 0))
+  return (
+    <Hero cell={cell} title={cell.isRestDay ? "Ngày nghỉ" : "Không có buổi"}>
+      {loading ? (
+        <View accessible accessibilityLabel="Đang tải" className="mt-4">
+          <Skeleton className="h-[180px] opacity-20" />
+        </View>
+      ) : (
+        !failed &&
+        Object.keys(sets).length > 0 && (
+          <>
+            <Text className="mt-2.5 text-xs text-hero-muted">Set 7 ngày qua</Text>
+            <View className="mt-4">
+              <MuscleMap levels={heatLevels(sets)} palette="heat" labels={topLabels(sets)} height={180} />
+            </View>
+          </>
+        )
+      )}
+      {next && (
+        <Text className="mt-3.5 text-sm text-hero-fg" style={NUM}>
+          Buổi tới:{" "}
+          <Text className="font-bold">
+            Buổi {next.label ?? ""}, {dayTitle(next.scheduledOn).toLowerCase()}
+          </Text>
+        </Text>
+      )}
+    </Hero>
+  )
+}
+
+function ExerciseRow({ exercise: ex, first }: { exercise: ScheduledExerciseView; first: boolean }) {
+  return (
+    <View className={cn("flex-row gap-3 py-3", !first && "border-t border-border")}>
+      <ExerciseImage slug={ex.exerciseSlug} version={ex.imageVersion} alt="" variant="thumb" />
+      <View className="flex-1">
+        <View className="flex-row items-baseline justify-between gap-3">
+          <Text className="flex-1 text-[15px] font-semibold text-text">{ex.exerciseName}</Text>
+          {ex.targetLoadKg !== null && (
+            <Text className="text-[15px] font-bold text-text" style={NUM}>
+              {formatKg(ex.targetLoadKg)}
+            </Text>
+          )}
+        </View>
+        <Text className="mt-0.5 text-[13px] text-text-muted" style={NUM}>
+          {formatTarget(ex)}
+        </Text>
+        {ex.loadDecision && (
+          <View className="mt-1.5">
+            <View className="flex-row gap-2">
+              <LoadDeltaBadge decision={ex.loadDecision} />
+              <Text className="flex-1 text-xs leading-4 text-text-muted">{decisionReason(ex.loadDecision)}</Text>
+            </View>
+            <View className="mt-1">
+              <WrongFeedbackButton source={{ loadDecisionId: ex.loadDecision.id }} />
+            </View>
+          </View>
+        )}
+      </View>
+    </View>
+  )
+}
+
+function Hero({ cell, title, children }: { cell: MonthCell; title: string; children: ReactNode }) {
+  return (
+    <HeroBlock accessibilityLabel={`Hôm nay, ${dayTitle(cell.date)}`} className="mt-5.5 pb-5 pt-5.5">
+      <View className="flex-row items-center gap-2.5">
+        <HeroTag>Hôm nay</HeroTag>
+        <Text className="text-[13px] font-semibold text-hero-fg" style={NUM}>
+          {dayTitle(cell.date)}
+        </Text>
+      </View>
+      <Text className="mt-1.5 text-[36px] font-bold leading-[41px] tracking-[-0.9px] text-hero-fg">{title}</Text>
+      {children}
+    </HeroBlock>
   )
 }
 
@@ -175,6 +320,7 @@ function NoWorkoutCard({ cell, workouts }: { cell: MonthCell; workouts: Schedule
   const dates = workouts.map((w) => w.scheduledOn).sort()
   const inProgram = cell.date >= dates[0] && cell.date <= dates[dates.length - 1]
   const next = inProgram ? nextPlannedAfter(workouts, cell.date) : null
+  if (cell.isToday && inProgram) return <RestHero cell={cell} next={next} workouts={workouts} />
   return (
     <View className="mt-3.5 items-center rounded-lg bg-surface p-5">
       <IconCircle icon={inProgram && cell.isRestDay ? BedDouble : CalendarMinus} size={48} iconSize={22} />
@@ -201,28 +347,20 @@ function CardShell({
   cell,
   workout,
   pill,
-  highlight = false,
   children,
 }: {
   cell: MonthCell
   workout: ScheduledWorkoutView
   pill: ReactNode
-  highlight?: boolean
   children: ReactNode
 }) {
   return (
     <View
       accessibilityLabel={dayTitle(cell.date)}
-      className={cn("mt-3.5 rounded-lg border border-border p-3.5", highlight ? "bg-surface-2" : "bg-surface")}
+      className="mt-3.5 rounded-lg border border-border bg-surface p-3.5"
     >
       <View className="flex-row items-center justify-between gap-2">
-        <Text
-          className={cn(
-            "flex-1 text-[13px] font-semibold",
-            highlight ? "text-accent" : "text-text-muted",
-          )}
-          style={NUM}
-        >
+        <Text className="flex-1 text-[13px] font-semibold text-text-muted" style={NUM}>
           {dayTitle(cell.date)}
         </Text>
         {pill}
@@ -285,6 +423,7 @@ function Decisions({ workout }: { workout: ScheduledWorkoutView }) {
 }
 
 function EditLink({ workout }: { workout: ScheduledWorkoutView }) {
+  const colors = useColors()
   const [open, setOpen] = useState(false)
   return (
     <>

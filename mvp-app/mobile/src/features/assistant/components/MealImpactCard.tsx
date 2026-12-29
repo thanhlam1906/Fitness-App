@@ -12,7 +12,7 @@ import { ServingsStepper } from "~/components/ServingsStepper"
 import { Button } from "~/components/ui/Button"
 import { useLogMeal } from "~/features/assistant/api/useFoodPhoto"
 import { useFoods } from "~/features/nutrition/api/useMeals"
-import { colors } from "~/theme"
+import { useColors } from "~/lib/theme"
 
 const FRAME = "mt-2.5 rounded-lg border border-border bg-surface px-3.5 pb-3.5 pt-3"
 const ROWS: { key: keyof Totals; label: string; unit: string }[] = [
@@ -31,6 +31,7 @@ function toItem(food: Food): MealImpactItem {
  * mới ghi vào thực đơn (thêm thành món dự kiến, chưa tích đã ăn). Số sau khi chỉnh do code tính lại; số ghi do server lấy từ DB.
  */
 export function MealImpactCard({ impact, messageId, threadId }: { impact: MealImpact; messageId: string; threadId: string }) {
+  const colors = useColors()
   const [items, setItems] = useState(impact.items)
   const [meal, setMeal] = useState<Meal>(() => defaultMeal(new Date()))
   const [picking, setPicking] = useState<number | "add" | null>(null)

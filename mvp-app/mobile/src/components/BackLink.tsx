@@ -1,10 +1,11 @@
 import { Pressable, Text } from "react-native"
 import { useRouter, type Href } from "expo-router"
 import { ChevronLeft } from "lucide-react-native"
-import { colors } from "~/theme"
+import { useColors } from "~/lib/theme"
 
 /** "‹ Lịch", "‹ Cài đặt" ở đầu màn con: quay lại màn trước, mở thẳng (không có màn trước) thì về `fallback`. */
 export function BackLink({ label, fallback }: { label: string; fallback: Href }) {
+  const colors = useColors()
   const router = useRouter()
   return (
     <Pressable

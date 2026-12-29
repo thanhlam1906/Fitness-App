@@ -1,35 +1,38 @@
 // Mở rộng app.json bằng hai plugin cần giá trị lúc build. Client token Facebook không ghi vào git (repo công khai):
 // EAS đọc biến môi trường FACEBOOK_CLIENT_TOKEN khai báo trên expo.dev.
-const { AndroidConfig, withAndroidStyles, withMainApplication } = require("expo/config-plugins")
+const { AndroidConfig, withAndroidColors, withAndroidColorsNight, withAndroidStyles } = require("expo/config-plugins")
 
 const FACEBOOK_APP_ID = "1796918432442341"
 
-// App chỉ có giao diện tối, nhưng máy đang để giao diện sáng thì Android vẫn vẽ hộp thoại trắng và dải sáng sau thanh
-// điều hướng ba nút. Ép cả app về chế độ tối ngay lúc khởi động (userInterfaceStyle trong app.json không làm được việc
-// này nếu thiếu expo-system-ui), kèm màu nhấn và màu nền hộp thoại của app.
-const NIGHT_MODE = "androidx.appcompat.app.AppCompatDelegate"
-const SYSTEM_COLORS = { colorAccent: "#b8ff3c", colorBackgroundFloating: "#14181b" }
+// App có hai giao diện (Đen trắng, Tối): hộp thoại, bàn phím, con trỏ ô nhập của Android phải theo giao diện đang chọn,
+// không theo máy. Khi đổi giao diện, src/lib/theme.tsx gọi Appearance.setColorScheme, Android chuyển chế độ ngày/đêm của
+// riêng app và đọc bộ màu tương ứng dưới đây (colors.xml cho Đen trắng, colors-night.xml cho Tối). Màu lấy từ src/theme.ts.
+const SYSTEM_COLORS = {
+  colorAccent: { day: "#111111", night: "#b8ff3c" },
+  colorBackgroundFloating: { day: "#ffffff", night: "#14181b" },
+}
+const colorName = (name) => `vfit_${name}`
 
-const withDarkSystemUi = (config) =>
-  withMainApplication(
-    withAndroidStyles(config, (c) => {
-      for (const [name, value] of Object.entries(SYSTEM_COLORS)) {
-        c.modResults = AndroidConfig.Styles.assignStylesValue(c.modResults, {
-          add: true,
-          parent: AndroidConfig.Styles.getAppThemeGroup(),
-          name,
-          value,
-        })
-      }
-      return c
-    }),
-    (c) => {
-      const [before, after] = c.modResults.contents.split("super.onCreate()")
-      if (after === undefined) throw new Error("MainApplication.kt của Expo đã đổi, không còn super.onCreate()")
-      c.modResults.contents = `${before}super.onCreate()\n    ${NIGHT_MODE}.setDefaultNightMode(${NIGHT_MODE}.MODE_NIGHT_YES)${after}`
-      return c
-    },
-  )
+const withThemedSystemUi = (config) => {
+  const assignColors = (mode) => (c) => {
+    for (const [name, value] of Object.entries(SYSTEM_COLORS)) {
+      c.modResults = AndroidConfig.Colors.assignColorValue(c.modResults, { name: colorName(name), value: value[mode] })
+    }
+    return c
+  }
+  config = withAndroidColorsNight(withAndroidColors(config, assignColors("day")), assignColors("night"))
+  return withAndroidStyles(config, (c) => {
+    for (const name of Object.keys(SYSTEM_COLORS)) {
+      c.modResults = AndroidConfig.Styles.assignStylesValue(c.modResults, {
+        add: true,
+        parent: AndroidConfig.Styles.getAppThemeGroup(),
+        name,
+        value: `@color/${colorName(name)}`,
+      })
+    }
+    return c
+  })
+}
 
 module.exports = ({ config }) => {
   const clientToken = process.env.FACEBOOK_CLIENT_TOKEN
@@ -41,7 +44,7 @@ module.exports = ({ config }) => {
     ...config,
     plugins: [
       ...config.plugins,
-      withDarkSystemUi,
+      withThemedSystemUi,
       // Plugin bắt khai iosUrlScheme khi không dùng Firebase. iPhone chưa làm đăng nhập Google (chưa có client iOS),
       // giá trị này chỉ để qua bước kiểm; Android không đọc nó.
       ["@react-native-google-signin/google-signin", { iosUrlScheme: "com.googleusercontent.apps.1096647112849-ios-chua-co" }],

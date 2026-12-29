@@ -5,10 +5,11 @@ import { useAuth } from "~/features/auth/components/AuthContext"
 import { Button } from "~/components/ui/Button"
 import { Skeleton } from "~/components/ui/Skeleton"
 import { useProfile } from "~/features/profile/api/useProfile"
-import { colors } from "~/theme"
+import { useColors } from "~/lib/theme"
 
 /** Bọc mọi màn sau đăng nhập — RequireAuth + RequireOnboarding của web gộp lại. */
 export default function AppLayout() {
+  const colors = useColors()
   const { isAuthenticated, role, logout } = useAuth()
   const pathname = usePathname()
   // Admin không có hồ sơ tập: không gọi /me/profile cho họ.
@@ -25,7 +26,9 @@ export default function AppLayout() {
         </Button>
       </View>
     )
-  if (profile.isLoading)
+  // Chỉ chờ lần tải đầu. Hồ sơ đã lỗi mà màn khác (Cài đặt) gọi lại thì React Query đưa về "đang tải": gỡ cả bộ tab
+  // giữa lúc chuyển tab làm Android văng app (12-29, mất mạng rồi mở Cài đặt).
+  if (profile.isLoading && profile.errorUpdateCount === 0)
     return (
       <View accessible accessibilityLabel="Đang tải" className="flex-1 gap-4 bg-bg p-5 pt-20">
         <Skeleton className="h-7 w-48" />

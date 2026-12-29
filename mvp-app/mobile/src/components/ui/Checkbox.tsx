@@ -2,7 +2,7 @@ import type { ReactNode } from "react"
 import { Pressable, View } from "react-native"
 import { Check } from "lucide-react-native"
 import { cn } from "@/lib/cn"
-import { colors } from "~/theme"
+import { useColors } from "~/lib/theme"
 
 /** Ô tích kèm nhãn: bấm cả dòng là đổi, như `<label>` bọc checkbox bên web. */
 export function Checkbox({
@@ -18,6 +18,7 @@ export function Checkbox({
   className?: string
   children?: ReactNode
 }) {
+  const colors = useColors()
   return (
     <Pressable
       accessibilityRole="checkbox"

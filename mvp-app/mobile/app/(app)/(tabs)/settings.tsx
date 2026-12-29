@@ -12,7 +12,8 @@ import { Skeleton } from "~/components/ui/Skeleton"
 import { useCurrentProgram } from "~/features/program/api/useCurrentProgram"
 import { useBodyMetrics, useProfile, useProgress } from "~/features/profile/api/useProfile"
 import { useRefreshOnFocus } from "~/lib/focus"
-import { colors } from "~/theme"
+import { setTheme, useColors, useTheme } from "~/lib/theme"
+import type { Theme } from "~/theme"
 
 const NUM = { fontVariant: ["tabular-nums" as const] }
 
@@ -108,6 +109,10 @@ export default function SettingsScreen() {
         />
       </Group>
 
+      <Group title="Giao diện">
+        <ThemePicker />
+      </Group>
+
       <Group title="Khác">
         <Row to="/settings/password" Icon={KeyRound} title="Đổi mật khẩu" />
         <Row to="/settings/privacy" Icon={ShieldCheck} title="Dữ liệu & quyền riêng tư" />
@@ -142,6 +147,34 @@ function ProfileTags({ tags, empty }: { tags: (string | false | null | undefined
   )
 }
 
+const THEMES: { value: Theme; label: string }[] = [
+  { value: "den-trang", label: "Đen trắng" },
+  { value: "toi", label: "Tối" },
+]
+
+/** Như ThemePicker web: hai ô, ô đang chọn tô màu nhấn. Đổi là cả app đổi màu ngay. */
+function ThemePicker() {
+  const theme = useTheme()
+  return (
+    <View accessibilityRole="radiogroup" accessibilityLabel="Giao diện" className="flex-row gap-1.5 p-1.5">
+      {THEMES.map((t) => {
+        const on = theme === t.value
+        return (
+          <Pressable
+            key={t.value}
+            accessibilityRole="radio"
+            accessibilityState={{ checked: on }}
+            onPress={() => setTheme(t.value)}
+            className={cn("h-10 flex-1 items-center justify-center rounded-sm", on && "bg-accent")}
+          >
+            <Text className={cn("text-[13px] font-bold", on ? "text-accent-fg" : "text-text-muted")}>{t.label}</Text>
+          </Pressable>
+        )
+      })}
+    </View>
+  )
+}
+
 function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
     <View className="mt-6">
@@ -165,6 +198,7 @@ function Row({
   sub?: string | null
   accent?: boolean
 }) {
+  const colors = useColors()
   const router = useRouter()
   return (
     // Đường kẻ giữa các dòng: viền trên cho mọi dòng, dòng đầu bị khung bo che (divide-y của web).

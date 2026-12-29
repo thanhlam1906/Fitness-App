@@ -7,7 +7,7 @@ import { IconText } from "~/components/StatusViews"
 import { Button } from "~/components/ui/Button"
 import { Skeleton } from "~/components/ui/Skeleton"
 import { useDeleteThread, useThreads } from "~/features/assistant/api/useThreads"
-import { colors } from "~/theme"
+import { useColors } from "~/lib/theme"
 
 /**
  * Danh sách cuộc trò chuyện lưu trên máy chủ, bản mobile của ThreadList web, nằm trong khung trượt. Xoá là xoá hẳn
@@ -22,6 +22,7 @@ export function ThreadList({
   onOpen: (id: string) => void
   onNew: () => void
 }) {
+  const colors = useColors()
   const threads = useThreads()
   const remove = useDeleteThread()
   const [confirming, setConfirming] = useState<string | null>(null)

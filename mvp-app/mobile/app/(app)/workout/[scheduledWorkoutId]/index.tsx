@@ -11,7 +11,7 @@ import { StatusBlock } from "~/components/StatusViews"
 import { useSchedule } from "~/features/schedule/api/useSchedule"
 import { ExerciseLogger } from "~/features/workout/components/ExerciseLogger"
 import { useWorkoutSession } from "~/features/workout/api/useWorkoutSession"
-import { colors } from "~/theme"
+import { useColors } from "~/lib/theme"
 
 /**
  * Màn 5 concept-frontend-v1.md — buổi tập, log từng set. Bản mobile của WorkoutPage web. Xem MỘT
@@ -19,6 +19,7 @@ import { colors } from "~/theme"
  * ở tham số `bai` của route như `?bai=` bên web.
  */
 export default function WorkoutScreen() {
+  const colors = useColors()
   const router = useRouter()
   const params = useLocalSearchParams<{ scheduledWorkoutId: string; bai?: string }>()
   const scheduledWorkoutId = params.scheduledWorkoutId

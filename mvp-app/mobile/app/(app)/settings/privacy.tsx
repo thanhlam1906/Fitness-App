@@ -2,7 +2,7 @@ import type { ComponentType, ReactNode } from "react"
 import { Text, View } from "react-native"
 import { Camera, Image as ImageIcon, MessageCircle } from "lucide-react-native"
 import { SettingsSubLayout } from "~/features/profile/components/SettingsSubLayout"
-import { colors } from "~/theme"
+import { useColors } from "~/lib/theme"
 
 /**
  * Cài đặt › Dữ liệu & quyền riêng tư — bản mobile của PrivacyPage web. Chỉ nói điều app THẬT SỰ làm. Viết ngắn hơn web:
@@ -35,6 +35,7 @@ function Card({
   title: string
   children: ReactNode
 }) {
+  const colors = useColors()
   return (
     <View className="rounded-md border border-border bg-surface p-3.5">
       <View className="flex-row items-center gap-2">

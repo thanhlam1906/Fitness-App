@@ -8,7 +8,7 @@ import { EQUIPMENT_VI } from "@/lib/equipment"
 import { MUSCLE_VI } from "@/lib/muscles"
 import { ExerciseGuideBody } from "~/components/ExerciseGuideBody"
 import { ExerciseImage } from "~/components/ExerciseImage"
-import { colors } from "~/theme"
+import { useColors } from "~/lib/theme"
 
 const FRAME = "overflow-hidden rounded-lg border border-border bg-surface"
 
@@ -77,6 +77,7 @@ function ExerciseRows({ cards }: { cards: ExerciseCard[] }) {
 
 /** Mũi tên xoay 180° khi mở, 150ms như web; bật giảm chuyển động thì lật ngay. */
 function Chevron({ open }: { open: boolean }) {
+  const colors = useColors()
   const deg = useSharedValue(open ? 180 : 0)
   const reduced = useReducedMotion()
   useEffect(() => {

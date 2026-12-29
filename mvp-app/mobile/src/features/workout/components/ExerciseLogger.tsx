@@ -16,7 +16,7 @@ import { WrongFeedbackButton } from "~/features/feedback/components/WrongFeedbac
 import { useLogSet, useSubstitute, useSubstitutes } from "~/features/workout/api/useWorkoutSession"
 import { API_URL } from "~/lib/config"
 import { cleanDecimal, parseDecimal } from "~/lib/number"
-import { colors } from "~/theme"
+import { useColors } from "~/lib/theme"
 
 const NUM = { fontVariant: ["tabular-nums" as const] }
 
@@ -122,6 +122,7 @@ function SetSummaryRow({
   targetReps: number
   targetLoadKg: number | null
 }) {
+  const colors = useColors()
   const done = logged != null
   const trained = done && !logged.skipped
   return (
@@ -178,6 +179,7 @@ function ActiveSet({
   defaultLoadKg: number | null
   restSeconds: number | null
 }) {
+  const colors = useColors()
   const logSet = useLogSet(scheduledWorkoutId, sessionId)
   const [reps, setReps] = useState(targetReps)
   const [loadKg, setLoadKg] = useState(defaultLoadKg ?? 0)

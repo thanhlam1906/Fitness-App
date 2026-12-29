@@ -5,7 +5,7 @@ import { EQUIPMENT_VI } from "@/lib/equipment"
 import { MUSCLE_VI } from "@/lib/muscles"
 import { ExerciseImage } from "~/components/ExerciseImage"
 import { SectionTitle } from "~/components/SectionTitle"
-import { colors } from "~/theme"
+import { useColors } from "~/lib/theme"
 
 /**
  * Phần thân thông tin một bài — bản mobile của web/src/components/ExerciseGuideBody.tsx: ảnh động, mô tả,
@@ -39,6 +39,7 @@ export function ExerciseGuideBody({
   mistakesVi: string[]
   inCard?: boolean
 }) {
+  const colors = useColors()
   return (
     // px-3.5 của khung ngoài và -mx-3.5 của khối ảnh triệt nhau: chỉ ảnh sát mép, chữ vẫn có lề.
     <View className={inCard ? "px-3.5 pb-3.5" : undefined}>

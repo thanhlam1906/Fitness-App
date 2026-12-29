@@ -2,7 +2,7 @@ import { Pressable, Text, View } from "react-native"
 import { Minus, Plus } from "lucide-react-native"
 import { cn } from "@/lib/cn"
 import { formatServings } from "@/lib/food"
-import { colors } from "~/theme"
+import { useColors } from "~/lib/theme"
 
 const MIN = 0.5
 const MAX = 10
@@ -17,6 +17,7 @@ export function ServingsStepper({
   onChange: (value: number) => void
   size?: "lg" | "sm"
 }) {
+  const colors = useColors()
   const step = (dir: 1 | -1) => onChange(Math.min(MAX, Math.max(MIN, value + dir * 0.5)))
   const btn = cn("items-center justify-center rounded-full bg-surface-2", size === "lg" ? "size-11" : "size-7")
   const icon = size === "lg" ? 20 : 14

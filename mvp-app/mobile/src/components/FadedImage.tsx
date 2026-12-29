@@ -1,7 +1,7 @@
 import { Image, StyleSheet, View } from "react-native"
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg"
 import { assetUrl } from "~/lib/config"
-import { colors } from "~/theme"
+import { useColors } from "~/lib/theme"
 
 /**
  * Ảnh phủ đầu màn rồi chìm dần vào màu nền (màn đăng nhập, onboarding). RN không có
@@ -21,6 +21,7 @@ export function FadedImage({
   mid: number
   midAt: number
 }) {
+  const colors = useColors()
   return (
     <View className="absolute inset-x-0 top-0" style={{ height }} pointerEvents="none">
       <Image source={{ uri: assetUrl(path) }} style={StyleSheet.absoluteFill} resizeMode="cover" />
