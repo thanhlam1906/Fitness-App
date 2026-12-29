@@ -74,7 +74,7 @@ export default function SettingsScreen() {
       </View>
 
       <Group title="Tập luyện">
-        <Row to="/settings/profile" Icon={User} accent title="Hồ sơ" />
+        <Row to="/settings/profile" Icon={User} accent title="Hồ sơ" sub="Cơ thể, cá nhân, dinh dưỡng, tập luyện" />
         <Row
           to={program.data ? "/my-program" : "/program"}
           Icon={ListChecks}

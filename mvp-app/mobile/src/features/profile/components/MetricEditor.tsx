@@ -5,8 +5,8 @@ import { Input } from "~/components/ui/Input"
 import { cleanDecimal, parseDecimal } from "~/lib/number"
 
 /**
- * Ô nhập một số + nút Lưu — màn Hồ sơ và Lịch sử cân nặng (web để trong ProfilePage.tsx). Khoảng
- * hợp lệ giống backend (@Valid BodyMetricRequest), ngoài khoảng thì khoá nút Lưu.
+ * Ô nhập một số, đơn vị nằm trong ô, nút Lưu bên dưới — tấm sửa của Hồ sơ và Lịch sử cân nặng, như MetricEditor web.
+ * Khoảng hợp lệ giống backend (@Valid BodyMetricRequest), ngoài khoảng thì khoá nút Lưu.
  */
 export function MetricEditor({
   label,
@@ -31,19 +31,24 @@ export function MetricEditor({
   const [value, setValue] = useState(initial?.toString().replace(".", ",") ?? "")
   const parsed = parseDecimal(value)
   const valid = !Number.isNaN(parsed) && (min == null || parsed >= min) && (max == null || parsed <= max)
+  const save = () => valid && !pending && onSave(parsed)
 
   return (
-    <View className="flex-row items-center gap-2.5">
-      <Input
-        accessibilityLabel={label ?? unit}
-        keyboardType={decimal ? "decimal-pad" : "number-pad"}
-        className="w-32"
-        style={{ fontVariant: ["tabular-nums"] }}
-        value={value}
-        onChangeText={(t) => setValue(decimal ? cleanDecimal(t) : t.replace(/\D/g, ""))}
-      />
-      {unit && <Text className="text-sm text-text-muted">{unit}</Text>}
-      <Button size="sm" disabled={!valid || pending} onPress={() => onSave(parsed)}>
+    <View className="gap-4">
+      <View className="justify-center">
+        <Input
+          accessibilityLabel={label ?? unit}
+          keyboardType={decimal ? "decimal-pad" : "number-pad"}
+          returnKeyType="done"
+          className="pr-14 text-xl font-bold"
+          style={{ fontVariant: ["tabular-nums"] }}
+          value={value}
+          onChangeText={(t) => setValue(decimal ? cleanDecimal(t) : t.replace(/\D/g, ""))}
+          onSubmitEditing={save}
+        />
+        {unit && <Text className="absolute right-3.5 text-sm text-text-muted">{unit}</Text>}
+      </View>
+      <Button disabled={!valid || pending} onPress={save}>
         {pending ? "Đang lưu…" : "Lưu"}
       </Button>
     </View>
