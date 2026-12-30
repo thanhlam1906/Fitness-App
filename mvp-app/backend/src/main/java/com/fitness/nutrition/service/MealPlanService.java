@@ -98,7 +98,6 @@ public class MealPlanService {
 			throw invalid("Đề xuất chưa có ngày nào");
 		}
 		List<String> blocked = blocked(s);
-		LocalDate last = today.plusDays(MAX_DAYS - 1);
 		Set<LocalDate> seen = new HashSet<>();
 		List<DayResponse> days = new ArrayList<>();
 		// Lỗi "chọn món" của mọi ngày gom lại báo một lần. Eval 12-30: mỗi lần một lỗi thì mô hình sửa chỗ này vấp chỗ
@@ -107,10 +106,14 @@ public class MealPlanService {
 		List<MealPlanRequest.DayRequest> sorted = draft.days().stream()
 				.sorted(Comparator.comparing(MealPlanRequest.DayRequest::date, Comparator.nullsFirst(Comparator.naturalOrder())))
 				.toList();
+		// "Tuần sau": mealPlanContext nhận ngày bắt đầu bất kỳ từ hôm nay, nên 7 ngày tính từ ngày đầu của đề xuất.
+		LocalDate first = sorted.get(0).date();
+		LocalDate last = first == null ? today : first.plusDays(MAX_DAYS - 1);
 		for (MealPlanRequest.DayRequest day : sorted) {
 			LocalDate date = day.date();
 			if (date == null || date.isBefore(today) || date.isAfter(last)) {
-				throw invalid("Ngày " + date + " ngoài khoảng: chỉ từ " + today + " tới " + last);
+				throw invalid("Ngày " + date + " ngoài khoảng: từ " + today + " trở đi, tối đa " + MAX_DAYS
+						+ " ngày liền nhau");
 			}
 			if (!seen.add(date)) {
 				throw invalid("Ngày " + date + " có hai lần, gộp lại một");
@@ -119,9 +122,10 @@ public class MealPlanService {
 		}
 		checkVariety(sorted, days, problems);
 		if (!problems.isEmpty()) {
-			// Eval 12-30 vòng 8: sau lỗi mô hình chỉ gửi lại đúng các bữa bị lỗi, thẻ còn hai bữa tối.
-			throw invalid(String.join("; ", problems) + ". Sửa các chỗ trên rồi gửi lại ĐỦ mọi ngày và mọi bữa như lần "
-					+ "này, không chỉ phần sửa.");
+			// Eval 12-30 vòng 8, 11: dặn gửi lại đủ mà mô hình vẫn hay chỉ gửi phần sửa, nên trợ lý ghép với lần này
+			// (AssistantTools.merge) và dặn gửi phần sửa cho bớt chữ mô hình phải viết.
+			throw new MealPlanInvalidException(String.join("; ", problems) + ". Chỉ gửi lại các bữa cần sửa, mỗi bữa "
+					+ "đủ món của bữa đó; app giữ nguyên các ngày, bữa khác của lần gửi này.", true);
 		}
 		return new MealPlanResponse("PROPOSED", days.get(0).date(), days.get(days.size() - 1).date(),
 				!s.allergies().isEmpty(), days);
@@ -133,6 +137,11 @@ public class MealPlanService {
 	 */
 	@Transactional
 	public void apply(UUID userId, MealPlanResponse plan) {
+		// Hồ sơ có thể đổi sau khi dựng thẻ (ghi Dị ứng tôm rồi mới bấm đồng ý): kiểm lại như lúc dựng.
+		List<String> blocked = blocked(settings.get(userId));
+		if (plan.days().stream().flatMap(d -> d.added().stream()).anyMatch(l -> FoodTerms.blocksAny(blocked, l.nameVi()))) {
+			throw new ResponseStatusException(HttpStatus.CONFLICT, CHANGED);
+		}
 		for (DayResponse d : plan.days()) {
 			for (LineResponse line : d.removed()) {
 				entries.findById(line.entryId())

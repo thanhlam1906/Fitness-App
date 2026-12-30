@@ -587,6 +587,46 @@ class AssistantToolsIntegrationTest extends PostgresIntegrationTest {
 		toolCallLog.clear();
 	}
 
+	/** Eval 12-30 vòng 8 và 11: sau lỗi "bữa quá ít" mô hình chỉ gửi lại bữa sửa, thẻ còn một ngày. Code ghép. */
+	@Test
+	void proposeMealPlan_sauLoiGuiPhanSua_ghepVoiLanTruoc() {
+		planUser();
+		String rice = codeOf(planFood());
+		String other = codeOf(planFood());
+		String juice = codeOf(foods.save(new Food("Nước cam ép thử " + UUID.randomUUID(), "1 ly", new BigDecimal("110"),
+				new BigDecimal("2"), new BigDecimal("26"), BigDecimal.ZERO, "https://nguon.test")));
+		String d1 = LocalDate.now().toString();
+		String d2 = LocalDate.now().plusDays(1).toString();
+		assertThat(tools.proposeMealPlan(List.of(day(d1, "LUNCH", rice), day(d2, "LUNCH", juice))).error())
+				.contains("quá ít");
+
+		AssistantTools.MealPlanResult r = tools.proposeMealPlan(List.of(day(d2, "LUNCH", juice, other)));
+
+		assertThat(r.error()).isNull();
+		assertThat(toolCallLog.card().mealPlan().days()).hasSize(2);
+		toolCallLog.clear();
+	}
+
+	/** Lỗi khác (mã sai, bữa chưa bật) thì không ghép: ghép là kéo lại đúng chỗ sai, mô hình sửa mãi không được. */
+	@Test
+	void proposeMealPlan_loiKhac_khongGhep() {
+		planUser();
+		String rice = codeOf(planFood());
+		String d1 = LocalDate.now().toString();
+		String d2 = LocalDate.now().plusDays(1).toString();
+		assertThat(tools.proposeMealPlan(List.of(day(d1, "LUNCH", "M999"), day(d2, "LUNCH", rice))).error()).isNotNull();
+
+		assertThat(tools.proposeMealPlan(List.of(day(d2, "LUNCH", rice))).error()).isNull();
+
+		assertThat(toolCallLog.card().mealPlan().days()).hasSize(1);
+		toolCallLog.clear();
+	}
+
+	private static AssistantTools.PlanDay day(String date, String meal, String... codes) {
+		return new AssistantTools.PlanDay(date, List.of(new AssistantTools.PlanMeal(meal,
+				java.util.Arrays.stream(codes).map(c -> new AssistantTools.PlanFood(c, null, null)).toList())), null);
+	}
+
 	/** Câu lỗi của nutrition nêu id: đổi về mã, không thì mô hình thấy một id chưa từng được đưa. */
 	@Test
 	void proposeMealPlan_loiNeuId_doiVeMa() {
@@ -665,6 +705,37 @@ class AssistantToolsIntegrationTest extends PostgresIntegrationTest {
 		AssistantTools.PreferenceResult r = tools.updateFoodPreference("Thịt heo", "AVOID", null);
 
 		assertThat(r.instruction()).doesNotContain("PHẢI gọi");
+		toolCallLog.clear();
+	}
+
+	/** Eval M02 vòng 9: "không ăn thịt heo" mà mô hình gửi remove true, Hồ sơ không ghi gì. Code xét theo câu. */
+	@Test
+	void updateFoodPreference_cauNoiKhongAn_khongBo() {
+		for (String q : List.of("Mình không ăn thịt heo, chỉ ăn bò với gà thôi", "minh khong an thit heo nhe")) {
+			UUID userId = planUser();
+			toolCallLog.setQuestion(q);
+
+			AssistantTools.PreferenceResult r = tools.updateFoodPreference("Thịt heo", "AVOID", true);
+
+			assertThat(nutritionSettings.get(userId).avoid()).as(q).containsExactly("Thịt heo");
+			// Eval vòng 10: code lặng lẽ ghi thì mô hình thấy mục vẫn còn, gọi bỏ lại 7 lần, không ra thẻ.
+			assertThat(r.instruction()).as(q).contains("KHÔNG gọi updateFoodPreference lại");
+		}
+		toolCallLog.clear();
+	}
+
+	/** Soát cuối: mô hình dựng thẻ rồi mới ghi Không ăn trong cùng lượt; thẻ có món vừa cấm thì bỏ để lên lại. */
+	@Test
+	void updateFoodPreference_theVuaDungCoMonVuaCam_choLenLai() {
+		planUser();
+		Food pork = foods.save(new Food("Cơm chiên thịt heo thử " + UUID.randomUUID(), "1 đĩa", new BigDecimal("650"),
+				new BigDecimal("25"), new BigDecimal("80"), new BigDecimal("22"), "https://nguon.test"));
+		assertThat(tools.proposeMealPlan(today(codeOf(pork), null, null)).error()).isNull();
+
+		AssistantTools.PreferenceResult r = tools.updateFoodPreference("Thịt heo", "AVOID", null);
+
+		assertThat(toolCallLog.card()).isNull();
+		assertThat(r.pendingFoods()).containsExactly(pork.getNameVi());
 		toolCallLog.clear();
 	}
 

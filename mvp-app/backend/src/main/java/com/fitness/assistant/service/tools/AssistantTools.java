@@ -42,6 +42,7 @@ import java.math.RoundingMode;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -656,16 +657,21 @@ public class AssistantTools {
 			toolCallLog.record("proposeMealPlan", "dừng");
 			return new MealPlanResult(null, PLAN_STOP, null);
 		}
+		List<PlanDay> sent = merge(toolCallLog.failedDraft(), days);
 		try {
-			checkAskedMeals(days);
-			MealPlanRequest draft = draftOf(days);
+			checkAskedMeals(sent);
+			MealPlanRequest draft = draftOf(sent);
 			MealPlanResponse plan = mealPlans.propose(currentUser.id(), draft, LocalDate.now());
 			String facts = MealPlanText.facts(plan);
+			toolCallLog.setFailedDraft(null);
 			toolCallLog.recordCard(CardResponse.mealPlan(plan));
 			// Ghi cả facts (số kiểu Việt) lẫn khối số gốc làm căn cứ NumberGuard, như checkFoodImpact.
 			toolCallLog.record("proposeMealPlan", facts + " " + plan);
 			return new MealPlanResult(INSTRUCTION_PLAN, null, facts);
 		} catch (MealPlanInvalidException | IllegalArgumentException e) {
+			if (e instanceof MealPlanInvalidException m && m.partial()) {
+				toolCallLog.setFailedDraft(sent);
+			}
 			toolCallLog.record("proposeMealPlan", "lỗi");
 			return new MealPlanResult(null, toolCallLog.coded(e.getMessage()), null);
 		}
@@ -680,17 +686,27 @@ public class AssistantTools {
 			@ToolParam(required = false, description = "true khi bỏ mục khỏi danh sách") Boolean remove) {
 		UUID userId = currentUser.id();
 		boolean allergy = "ALLERGY".equalsIgnoreCase(list);
-		boolean drop = Boolean.TRUE.equals(remove);
+		// Eval vòng 10: "không ăn thịt heo" mà mô hình gửi remove true. Code ghi, và nói rõ để mô hình khỏi gọi bỏ lại.
+		boolean kept = Boolean.TRUE.equals(remove) && saysNoEat(term);
+		boolean drop = Boolean.TRUE.equals(remove) && !kept;
 		try {
 			NutritionSettingsResponse s = drop ? nutritionSettings.removeTerm(userId, term, allergy)
 					: nutritionSettings.addTerm(userId, term, allergy);
 			toolCallLog.record("updateFoodPreference", (drop ? "bỏ " : "ghi ") + term);
+			// Thẻ vừa dựng trong lượt này có món vừa cấm (mô hình lên thẻ trước, ghi Không ăn sau): bỏ thẻ để lên lại,
+			// không thì luật một lượt một thẻ giữ món bị cấm.
+			CardResponse built = toolCallLog.card();
+			boolean redo = !drop && built != null && CardResponse.MEAL_PLAN.equals(built.kind())
+					&& addedNames(built.mealPlan()).stream().anyMatch(n -> FoodTerms.blocks(term, n));
+			if (redo) {
+				toolCallLog.recordCard(null);
+			}
 			// Kiểm UI 12-29: chỉ dặn "còn nhờ đổi thì lên lại" thì mô hình ghi xong là hỏi lại, thẻ cũ vẫn còn món vừa cấm.
-			List<String> pending = drop ? null : pendingHere(userId).map(m -> cards.build(m.getCards(), userId))
-					.map(c -> c.mealPlan().days().stream().flatMap(d -> d.added().stream())
-							.map(MealPlanResponse.LineResponse::nameVi).distinct().toList())
-					.orElse(null);
-			return new PreferenceResult(pending != null ? INSTRUCTION_PREF_PENDING : INSTRUCTION_PREF, s.avoid(),
+			List<String> pending = drop ? null : redo ? addedNames(built.mealPlan())
+					: pendingHere(userId).map(m -> addedNames(cards.build(m.getCards(), userId).mealPlan())).orElse(null);
+			String instruction = pending != null ? INSTRUCTION_PREF_PENDING : INSTRUCTION_PREF;
+			return new PreferenceResult(kept ? "Người dùng nói KHÔNG ăn " + term + " nên app đã GHI vào danh sách, không "
+					+ "bỏ. KHÔNG gọi updateFoodPreference lại cho mục này. " + instruction : instruction, s.avoid(),
 					s.allergies(), pending);
 		} catch (ResponseStatusException e) {
 			// Câu lỗi do code viết ("Tối đa 20 mục"): vào căn cứ để model nói lại được.
@@ -698,6 +714,46 @@ public class AssistantTools {
 			return new PreferenceResult("Không ghi được: " + e.getReason() + ". Nói lại cho người dùng, không nói là đã "
 					+ "ghi.", null, null, null);
 		}
+	}
+
+	/**
+	 * Eval 12-30 vòng 8, 11: sau lỗi "bữa quá ít, lặp món" mô hình hay chỉ gửi lại phần sửa, thẻ còn một ngày hay hai bữa
+	 * tối. Ngày, bữa không gửi lại thì lấy của lần gửi lỗi trước trong lượt; bữa gửi lại thay nguyên bữa.
+	 */
+	static List<PlanDay> merge(List<PlanDay> before, List<PlanDay> now) {
+		if (before == null || now == null) {
+			return now;
+		}
+		Map<String, PlanDay> byDate = new LinkedHashMap<>();
+		before.forEach(d -> byDate.put(d.date(), d));
+		for (PlanDay d : now) {
+			PlanDay old = byDate.get(d.date());
+			if (old == null) {
+				byDate.put(d.date(), d);
+				continue;
+			}
+			Map<String, PlanMeal> meals = new LinkedHashMap<>();
+			Stream.of(old.meals(), d.meals()).filter(java.util.Objects::nonNull).flatMap(List::stream)
+					.forEach(m -> meals.put(m.meal() == null ? null : m.meal().toUpperCase(Locale.ROOT), m));
+			byDate.put(d.date(), new PlanDay(d.date(), new ArrayList<>(meals.values()),
+					d.removeEntryIds() != null ? d.removeEntryIds() : old.removeEntryIds()));
+		}
+		return new ArrayList<>(byDate.values());
+	}
+
+	private static List<String> addedNames(MealPlanResponse plan) {
+		return plan.days().stream().flatMap(d -> d.added().stream()).map(MealPlanResponse.LineResponse::nameVi).distinct()
+				.toList();
+	}
+
+	/**
+	 * Eval M02 12-30 vòng 9: "mình không ăn thịt heo" mà mô hình gửi remove true, Hồ sơ không ghi gì. Câu có "không ăn",
+	 * "kiêng", "dị ứng" liền trước mục thì code không bỏ, như fixedServings không tin cờ của mô hình.
+	 */
+	private boolean saysNoEat(String term) {
+		String q = toolCallLog.question();
+		return q != null && term != null && Stream.of("khong an ", "kieng ", "di ung ")
+				.anyMatch(p -> FoodTerms.blocks(FoodService.fold(p + term), q));
 	}
 
 	// ponytail: dò vài cụm hay gặp ("sáng mai", "bữa tối"), gõ không dấu để khớp cả câu có dấu lẫn không dấu;

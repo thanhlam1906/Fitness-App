@@ -113,7 +113,7 @@ public class FoodService {
 	}
 
 	/** Chữ thường, bỏ dấu, đ → d, gộp khoảng trắng: "Đậu  phụ" → "dau phu". */
-	static String fold(String s) {
+	public static String fold(String s) {
 		if (s == null) {
 			return "";
 		}

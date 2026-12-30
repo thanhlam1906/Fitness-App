@@ -21,6 +21,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.beans.factory.annotation.Autowired;
 
 /** Trợ lý lên thực đơn (design-dinh-duong-v1 §7.3): bối cảnh, kiểm đề xuất, áp dụng. */
@@ -122,10 +123,29 @@ class MealPlanServiceIntegrationTest extends PostgresIntegrationTest {
 	void propose_ngayNgoaiKhoang_loi() {
 		UUID user = user();
 		Food rice = food("Cơm gà", "600");
-		for (LocalDate d : List.of(TODAY.minusDays(1), TODAY.plusDays(7))) {
-			assertThatThrownBy(() -> plans.propose(user, draft(d, "LUNCH", List.of(rice.getId()), List.of()), TODAY))
-					.isInstanceOf(MealPlanInvalidException.class);
-		}
+		Food pho = food("Phở bò", "450");
+		assertThatThrownBy(() -> plans.propose(user, draft(TODAY.minusDays(1), "LUNCH", List.of(rice.getId()), List.of()),
+				TODAY)).isInstanceOf(MealPlanInvalidException.class);
+		// Hôm nay tới hôm nay + 7 là 8 ngày.
+		assertThatThrownBy(() -> plans.propose(user, twoDays(TODAY, rice, TODAY.plusDays(7), pho), TODAY))
+				.isInstanceOf(MealPlanInvalidException.class);
+	}
+
+	/** Soát cuối: "tuần sau" thì mealPlanContext nhận ngày bắt đầu bất kỳ, propose phải nhận 7 ngày từ ngày đầu. */
+	@Test
+	void propose_tuanSau_duoc() {
+		UUID user = user();
+		MealPlanRequest d = twoDays(TODAY.plusDays(5), food("Cơm gà", "600"), TODAY.plusDays(11), food("Phở bò", "450"));
+
+		assertThat(plans.propose(user, d, TODAY).days()).hasSize(2);
+	}
+
+	private static MealPlanRequest twoDays(LocalDate a, Food fa, LocalDate b, Food fb) {
+		return new MealPlanRequest(List.of(
+				new MealPlanRequest.DayRequest(a, List.of(new MealPlanRequest.MealRequest("LUNCH",
+						List.of(new MealPlanRequest.ItemRequest(fa.getId(), null)))), List.of()),
+				new MealPlanRequest.DayRequest(b, List.of(new MealPlanRequest.MealRequest("LUNCH",
+						List.of(new MealPlanRequest.ItemRequest(fb.getId(), null)))), List.of())));
 	}
 
 	/** Kiểm UI 12-29: "lên thực đơn ngày mai" khi ngày đó đã có món, mô hình gửi lại đúng các món đang có. */
@@ -209,8 +229,8 @@ class MealPlanServiceIntegrationTest extends PostgresIntegrationTest {
 		assertThatThrownBy(() -> plans.propose(user, d, TODAY)).isInstanceOf(MealPlanInvalidException.class)
 				.hasMessageContaining(TODAY.toString()).hasMessageContaining(TODAY.plusDays(1).toString())
 				.hasMessageContaining("tối đa 2 ngày")
-				// Eval 12-30 vòng 8: sau lỗi mô hình chỉ gửi lại đúng các bữa bị lỗi, thẻ còn hai bữa tối.
-				.hasMessageContaining("gửi lại ĐỦ mọi ngày");
+				// Trợ lý ghép phần gửi lại với lần trước nên dặn chỉ gửi bữa cần sửa (bớt chữ mô hình phải viết).
+				.hasMessageContaining("Chỉ gửi lại các bữa cần sửa");
 	}
 
 	/** Bữa phụ một quả chuối là bình thường. */
@@ -328,6 +348,18 @@ class MealPlanServiceIntegrationTest extends PostgresIntegrationTest {
 
 		settings.patch(user, new NutritionPrefsRequest(null, null, List.of("Tôm")));
 		assertThat(plans.propose(user, draft(TODAY, "DINNER", add, List.of()), TODAY).allergyNote()).isTrue();
+	}
+
+	/** Soát cuối: thẻ dựng lúc trước có tôm, sau đó người dùng ghi Dị ứng tôm ở Hồ sơ rồi mới bấm đồng ý. */
+	@Test
+	void apply_monVuaGhiDiUng_loi_khongGhi() {
+		UUID user = user();
+		Food shrimp = food("Tôm hấp", "300");
+		MealPlanResponse plan = plans.propose(user, draft(TODAY, "LUNCH", List.of(shrimp.getId()), List.of()), TODAY);
+		settings.patch(user, new NutritionPrefsRequest(null, null, List.of("Tôm")));
+
+		assertThatThrownBy(() -> plans.apply(user, plan)).isInstanceOf(ResponseStatusException.class);
+		assertThat(entries.findByUserIdAndEatDateOrderByCreatedAt(user, TODAY)).isEmpty();
 	}
 
 	@Test

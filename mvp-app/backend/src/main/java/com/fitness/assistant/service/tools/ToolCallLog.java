@@ -8,6 +8,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.regex.Pattern;
 import org.springframework.stereotype.Component;
 
 /**
@@ -43,13 +44,20 @@ public class ToolCallLog {
 	private final ThreadLocal<Boolean> planContext = new ThreadLocal<>();
 	private final ThreadLocal<Map<UUID, String>> codeOf = ThreadLocal.withInitial(HashMap::new);
 	private final ThreadLocal<Map<String, UUID>> idOf = ThreadLocal.withInitial(HashMap::new);
+	// Lần proposeMealPlan gần nhất của lượt sai chỗ chọn món: lần gửi sau ghép vào đây (AssistantTools.merge).
+	private final ThreadLocal<List<AssistantTools.PlanDay>> failedDraft = new ThreadLocal<>();
 
 	/** Nhiều bài hơn thế thì thẻ thành bức tường chữ trong khung chat. */
 	public static final int MAX_EXERCISE_CARDS = 3;
 
+	// Id món, id dòng trong kết quả không phải số để nói: để lại thì NumberGuard coi mọi dãy số trong UUID là căn cứ
+	// (thẻ 7 ngày có vài chục UUID).
+	private static final Pattern UUID_TEXT =
+			Pattern.compile("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}");
+
 	public void record(String toolName, Object result) {
 		toolNames.get().add(toolName);
-		resultsAsText.get().add(String.valueOf(result));
+		resultsAsText.get().add(UUID_TEXT.matcher(String.valueOf(result)).replaceAll(""));
 	}
 
 	public void recordExerciseCards(List<ExerciseCardResponse> cards) {
@@ -119,6 +127,14 @@ public class ToolCallLog {
 		return idOf.get().get(code);
 	}
 
+	public List<AssistantTools.PlanDay> failedDraft() {
+		return failedDraft.get();
+	}
+
+	public void setFailedDraft(List<AssistantTools.PlanDay> days) {
+		failedDraft.set(days);
+	}
+
 	public List<String> toolNames() {
 		return List.copyOf(toolNames.get());
 	}
@@ -137,5 +153,6 @@ public class ToolCallLog {
 		planContext.remove();
 		codeOf.remove();
 		idOf.remove();
+		failedDraft.remove();
 	}
 }
