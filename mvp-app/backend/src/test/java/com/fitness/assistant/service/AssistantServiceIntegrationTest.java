@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -583,22 +584,27 @@ class AssistantServiceIntegrationTest extends PostgresIntegrationTest {
 		return userId;
 	}
 
-	private List<AssistantTools.PlanDay> planToday() {
+	/** Việc mô hình làm trong một lượt: lấy mã món trong mealPlanContext rồi đề xuất món đó cho bữa trưa hôm nay. */
+	private Runnable planToday() {
 		String name = "Cơm gà thử " + UUID.randomUUID();
 		jdbc.update("INSERT INTO foods (name_vi, portion_label, kcal, protein_g, carb_g, fat_g, source) "
 				+ "VALUES (?, '1 đĩa', 600, 35, 75, 18, 'https://nguon.test')", name);
-		UUID id = jdbc.queryForObject("SELECT id FROM foods WHERE name_vi = ?", UUID.class, name);
-		return List.of(new AssistantTools.PlanDay(LocalDate.now().toString(), List.of(new AssistantTools.PlanMeal(
-				"LUNCH", List.of(new AssistantTools.PlanFood(id.toString(), null, null)))), null));
+		return () -> {
+			String code = assistantTools.mealPlanContext(null, null).foods().stream()
+					.filter(l -> l.nameVi().equals(name)).findFirst().orElseThrow().code();
+			assistantTools.proposeMealPlan(List.of(new AssistantTools.PlanDay(LocalDate.now().toString(),
+					List.of(new AssistantTools.PlanMeal("LUNCH", List.of(new AssistantTools.PlanFood(code, null, null)))),
+					null)));
+		};
 	}
 
 	/** Review Focus phần 2: thẻ thực đơn không phải thẻ chấm form, câu của model giữ nguyên khi số khớp. */
 	@Test
 	void theThucDon_khongBiCoiLaTheChamForm() {
 		UUID userId = planUser();
-		List<AssistantTools.PlanDay> days = planToday();
+		Runnable plan = planToday();
 		when(chatModel.call(any(org.springframework.ai.chat.prompt.Prompt.class))).thenAnswer(inv -> {
-			assistantTools.proposeMealPlan(days);
+			plan.run();
 			return reply("Mình đã lên thực đơn hôm nay, bạn xem thẻ rồi bấm đồng ý nhé.");
 		});
 
@@ -613,9 +619,9 @@ class AssistantServiceIntegrationTest extends PostgresIntegrationTest {
 	@Test
 	void theThucDon_soBia_thayCauMauGiuThe() {
 		UUID userId = planUser();
-		List<AssistantTools.PlanDay> days = planToday();
+		Runnable plan = planToday();
 		when(chatModel.call(any(org.springframework.ai.chat.prompt.Prompt.class))).thenAnswer(inv -> {
-			assistantTools.proposeMealPlan(days);
+			plan.run();
 			return reply("Thực đơn này có 9999 calo.");
 		});
 
@@ -627,12 +633,48 @@ class AssistantServiceIntegrationTest extends PostgresIntegrationTest {
 	}
 
 	/** Thẻ mới ở cuộc trò chuyện khác làm thẻ cũ thôi bấm được; bối cảnh lần sau thấy thẻ mới là thẻ đang chờ. */
+	/** Eval 12-30 M02: lấy bối cảnh xong, mô hình chép thẻ cũ thành chữ mà không dựng thẻ. Code nhắc một lần. */
+	@Test
+	void layBoiCanhMaKhongDungThe_nhacMotLan() {
+		UUID userId = planUser();
+		Runnable plan = planToday();
+		java.util.concurrent.atomic.AtomicInteger calls = new java.util.concurrent.atomic.AtomicInteger();
+		when(chatModel.call(any(org.springframework.ai.chat.prompt.Prompt.class))).thenAnswer(inv -> {
+			if (calls.incrementAndGet() == 1) {
+				assistantTools.mealPlanContext(null, null);
+				return reply("Ngày 2/1: Phở bò, Bún chả.");
+			}
+			plan.run();
+			return reply("Mình đã lên thực đơn hôm nay, bạn xem thẻ rồi bấm đồng ý nhé.");
+		});
+
+		AssistantService.Answer answer = assistantService.ask(userId, UUID.randomUUID(), "lên thực đơn hôm nay");
+
+		verify(chatModel, times(2)).call(any(org.springframework.ai.chat.prompt.Prompt.class));
+		assertThat(answer.card().kind()).isEqualTo(CardResponse.MEAL_PLAN);
+		assertThat(answer.guardResult()).isEqualTo("OK");
+	}
+
+	@Test
+	void chuaCoMucAn_khongNhac() {
+		UUID userId = newAuthedUser(Role.USER).userId();
+		asUser(userId);
+		when(chatModel.call(any(org.springframework.ai.chat.prompt.Prompt.class))).thenAnswer(inv -> {
+			assistantTools.mealPlanContext(null, null);
+			return reply("Bạn điền Hồ sơ để mình lên thực đơn nhé.");
+		});
+
+		assistantService.ask(userId, UUID.randomUUID(), "lên thực đơn hôm nay");
+
+		verify(chatModel, times(1)).call(any(org.springframework.ai.chat.prompt.Prompt.class));
+	}
+
 	@Test
 	void theThucDonMoi_danhDauTheCuSuperseded() {
 		UUID userId = planUser();
-		List<AssistantTools.PlanDay> days = planToday();
+		Runnable plan = planToday();
 		when(chatModel.call(any(org.springframework.ai.chat.prompt.Prompt.class))).thenAnswer(inv -> {
-			assistantTools.proposeMealPlan(days);
+			plan.run();
 			return reply("Mình đã lên thực đơn hôm nay.");
 		});
 
@@ -641,8 +683,7 @@ class AssistantServiceIntegrationTest extends PostgresIntegrationTest {
 
 		assertThat(messages.findById(first).orElseThrow().getCards()).contains("SUPERSEDED");
 		assertThat(messages.findById(second).orElseThrow().getCards()).contains("PROPOSED");
-		asUser(userId);
-		assertThat(assistantTools.mealPlanContext(null, null).pending().status()).isEqualTo("PROPOSED");
+		assertThat(messages.findLatestPendingPlan(userId).orElseThrow().getId()).isEqualTo(second);
 	}
 
 	private static ChatResponse reply(String text) {

@@ -243,6 +243,10 @@ public class AssistantService {
 				? "(Gửi ảnh món ăn)" : "(Gửi video chấm form)";
 	}
 
+	static final String PLAN_NUDGE = "Bạn chưa gọi proposeMealPlan nên người dùng chưa có thẻ để bấm đồng ý. Gọi "
+			+ "mealPlanContext rồi proposeMealPlan ngay theo đúng ý người dùng ở câu trước, KHÔNG viết thực đơn thành "
+			+ "chữ. Xong thì trả lời 1-2 câu.";
+
 	private Answer answerWithModel(
 			UUID userId, UUID threadId, String question, String formFacts, List<AssistantMessage> history) {
 		toolCallLog.clear();
@@ -276,6 +280,16 @@ public class AssistantService {
 					.messages(toPromptMessages(history)).user(userPrompt).call().content());
 			if (answer == null) {
 				answer = "";
+			}
+			// Eval 12-30 M02: lấy bối cảnh thực đơn xong, mô hình chép thẻ cũ thành chữ (còn món vừa cấm) mà không dựng
+			// thẻ, người dùng không có gì để bấm đồng ý. Nhắc một lần; vẫn không thì đi tiếp như thường.
+			if (toolCallLog.planWithoutCard()) {
+				List<Message> retry = new ArrayList<>(toPromptMessages(history));
+				retry.add(new UserMessage(userPrompt));
+				retry.add(new org.springframework.ai.chat.messages.AssistantMessage(answer));
+				String again = openAi.executeSupplier(() -> chatClient.prompt().messages(retry).user(PLAN_NUDGE)
+						.call().content());
+				answer = again == null ? "" : again;
 			}
 
 			// Lấy trước finally: clear() ở đó xoá luôn thẻ.

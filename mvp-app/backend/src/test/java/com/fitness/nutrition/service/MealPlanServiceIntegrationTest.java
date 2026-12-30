@@ -138,6 +138,124 @@ class MealPlanServiceIntegrationTest extends PostgresIntegrationTest {
 				.isInstanceOf(MealPlanInvalidException.class).hasMessageContaining("đã có");
 	}
 
+	private static MealPlanRequest.DayRequest lunch(LocalDate date, UUID food, BigDecimal fixed) {
+		return new MealPlanRequest.DayRequest(date, List.of(new MealPlanRequest.MealRequest("LUNCH",
+				List.of(new MealPlanRequest.ItemRequest(food, fixed)))), List.of());
+	}
+
+	/** Eval 12-29 M01: Bún chả 4 trên 6 ngày, Phở bò 5 trên 6 ngày dù câu dặn đã đòi đa dạng. */
+	@Test
+	void propose_motMonQuaNuaSoNgay_loi() {
+		UUID user = user();
+		Food pho = food("Phở bò", "450");
+		MealPlanRequest d = new MealPlanRequest(List.of(lunch(TODAY, pho.getId(), null),
+				lunch(TODAY.plusDays(1), pho.getId(), null), lunch(TODAY.plusDays(2), pho.getId(), null)));
+
+		assertThatThrownBy(() -> plans.propose(user, d, TODAY)).isInstanceOf(MealPlanInvalidException.class)
+				.hasMessageContaining(pho.getNameVi()).hasMessageContaining("tối đa 2 ngày");
+	}
+
+	@Test
+	void propose_motMonNuaSoNgay_duoc() {
+		UUID user = user();
+		Food pho = food("Phở bò", "450");
+		Food rice = food("Cơm gà", "600");
+		MealPlanRequest d = new MealPlanRequest(List.of(lunch(TODAY, pho.getId(), null),
+				lunch(TODAY.plusDays(1), rice.getId(), null), lunch(TODAY.plusDays(2), pho.getId(), null)));
+
+		assertThat(plans.propose(user, d, TODAY).days()).hasSize(3);
+	}
+
+	/**
+	 * Khoai lang ở bữa sáng lẫn bữa phụ là bình thường. Eval 12-30 vòng 7: chặn món hai lần một ngày thì mô hình vấp 3
+	 * lần liền không sửa được. Chỉ tính một ngày cho giới hạn nửa số ngày.
+	 */
+	@Test
+	void propose_motMonHaiBuaMotNgay_duoc() {
+		UUID user = user();
+		Food pho = food("Phở bò", "450");
+		MealPlanRequest d = new MealPlanRequest(List.of(new MealPlanRequest.DayRequest(TODAY, List.of(
+				new MealPlanRequest.MealRequest("LUNCH", List.of(new MealPlanRequest.ItemRequest(pho.getId(), null))),
+				new MealPlanRequest.MealRequest("DINNER", List.of(new MealPlanRequest.ItemRequest(pho.getId(), null)))),
+				List.of())));
+
+		assertThat(plans.propose(user, d, TODAY).days()).hasSize(1);
+	}
+
+	/** Eval 12-30 M01: bữa tối chỉ có Nước cam ép, code tăng lên 3 ly cho đủ calo. */
+	@Test
+	void propose_buaChiMonNhe_loi() {
+		UUID user = user();
+		Food juice = food("Nước cam ép", "110");
+
+		assertThatThrownBy(() -> plans.propose(user, draft(TODAY, "LUNCH", List.of(juice.getId()), List.of()), TODAY))
+				.isInstanceOf(MealPlanInvalidException.class).hasMessageContaining(juice.getNameVi())
+				.hasMessageContaining("quá ít");
+	}
+
+	/** Eval 12-30 vòng 5: mỗi lần báo một lỗi, mô hình sửa chỗ này vấp chỗ khác, gọi lại mấy chục lần. */
+	@Test
+	void propose_nhieuLoi_baoMotLan() {
+		UUID user = user();
+		Food juice = food("Nước cam ép", "110");
+		Food pho = food("Phở bò", "450");
+		// Hai ngày đầu bữa trưa chỉ có nước cam, ngày thứ ba có thêm phở: nước cam ở cả 3 ngày, quá 2.
+		MealPlanRequest d = new MealPlanRequest(List.of(lunch(TODAY, juice.getId(), null),
+				lunch(TODAY.plusDays(1), juice.getId(), null),
+				new MealPlanRequest.DayRequest(TODAY.plusDays(2), List.of(new MealPlanRequest.MealRequest("LUNCH",
+						List.of(new MealPlanRequest.ItemRequest(juice.getId(), null),
+								new MealPlanRequest.ItemRequest(pho.getId(), null)))), List.of())));
+
+		assertThatThrownBy(() -> plans.propose(user, d, TODAY)).isInstanceOf(MealPlanInvalidException.class)
+				.hasMessageContaining(TODAY.toString()).hasMessageContaining(TODAY.plusDays(1).toString())
+				.hasMessageContaining("tối đa 2 ngày")
+				// Eval 12-30 vòng 8: sau lỗi mô hình chỉ gửi lại đúng các bữa bị lỗi, thẻ còn hai bữa tối.
+				.hasMessageContaining("gửi lại ĐỦ mọi ngày");
+	}
+
+	/** Bữa phụ một quả chuối là bình thường. */
+	@Test
+	void propose_buaPhuMotMonNhe_duoc() {
+		UUID user = user();
+		Food banana = food("Chuối", "90");
+
+		assertThat(plans.propose(user, draft(TODAY, "SNACK", List.of(banana.getId()), List.of()), TODAY).days())
+				.hasSize(1);
+	}
+
+	/** Món chính cộng món nhẹ thì đủ. */
+	@Test
+	void propose_buaCoMonChinh_duoc() {
+		UUID user = user();
+		Food juice = food("Nước cam ép", "110");
+		Food rice = food("Cơm gà", "600");
+
+		assertThat(plans.propose(user, draft(TODAY, "LUNCH", List.of(rice.getId(), juice.getId()), List.of()), TODAY)
+				.days()).hasSize(1);
+	}
+
+	/** "Thêm 2 quả trứng vào bữa sáng": món gọi tên thì bữa ít mấy cũng được. */
+	@Test
+	void propose_buaChiMonGoiTen_duoc() {
+		UUID user = user();
+		Food egg = food("Trứng gà luộc", "70");
+
+		assertThat(plans.propose(user, new MealPlanRequest(List.of(lunch(TODAY, egg.getId(), new BigDecimal("2")))),
+				TODAY).days()).hasSize(1);
+	}
+
+	/** Món người dùng gọi tên ("mỗi trưa 2 quả trứng") không tính vào giới hạn. */
+	@Test
+	void propose_monGoiTenLapMoiNgay_duoc() {
+		UUID user = user();
+		Food egg = food("Trứng gà luộc", "70");
+		BigDecimal two = new BigDecimal("2");
+		MealPlanRequest d = new MealPlanRequest(List.of(lunch(TODAY, egg.getId(), two),
+				lunch(TODAY.plusDays(1), egg.getId(), two), lunch(TODAY.plusDays(2), egg.getId(), two)));
+
+		assertThat(plans.propose(user, d, TODAY).days()).hasSize(3);
+	}
+
 	/** Bỏ dòng đang có rồi thêm lại cùng món (đổi khẩu phần) thì được. */
 	@Test
 	void propose_boRoiThemLaiCungMon_duoc() {

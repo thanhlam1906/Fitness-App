@@ -25,6 +25,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -100,6 +101,9 @@ public class MealPlanService {
 		LocalDate last = today.plusDays(MAX_DAYS - 1);
 		Set<LocalDate> seen = new HashSet<>();
 		List<DayResponse> days = new ArrayList<>();
+		// Lỗi "chọn món" của mọi ngày gom lại báo một lần. Eval 12-30: mỗi lần một lỗi thì mô hình sửa chỗ này vấp chỗ
+		// khác, gửi lại mấy chục lần.
+		List<String> problems = new ArrayList<>();
 		List<MealPlanRequest.DayRequest> sorted = draft.days().stream()
 				.sorted(Comparator.comparing(MealPlanRequest.DayRequest::date, Comparator.nullsFirst(Comparator.naturalOrder())))
 				.toList();
@@ -111,7 +115,13 @@ public class MealPlanService {
 			if (!seen.add(date)) {
 				throw invalid("Ngày " + date + " có hai lần, gộp lại một");
 			}
-			days.add(day(userId, day, s, blocked));
+			days.add(day(userId, day, s, blocked, problems));
+		}
+		checkVariety(sorted, days, problems);
+		if (!problems.isEmpty()) {
+			// Eval 12-30 vòng 8: sau lỗi mô hình chỉ gửi lại đúng các bữa bị lỗi, thẻ còn hai bữa tối.
+			throw invalid(String.join("; ", problems) + ". Sửa các chỗ trên rồi gửi lại ĐỦ mọi ngày và mọi bữa như lần "
+					+ "này, không chỉ phần sửa.");
 		}
 		return new MealPlanResponse("PROPOSED", days.get(0).date(), days.get(days.size() - 1).date(),
 				!s.allergies().isEmpty(), days);
@@ -141,7 +151,8 @@ public class MealPlanService {
 		}
 	}
 
-	private DayResponse day(UUID userId, MealPlanRequest.DayRequest day, NutritionSettingsResponse s, List<String> blocked) {
+	private DayResponse day(UUID userId, MealPlanRequest.DayRequest day, NutritionSettingsResponse s, List<String> blocked,
+			List<String> problems) {
 		LocalDate date = day.date();
 		List<MealEntry> existing = entries.findByUserIdAndEatDateOrderByCreatedAt(userId, date);
 		Map<UUID, MealEntry> byId = new HashMap<>();
@@ -203,6 +214,7 @@ public class MealPlanService {
 		NutritionTargetResponse t = s.target();
 		Map<String, Nutrients> keptByMeal = new HashMap<>();
 		kept.forEach(e -> keptByMeal.merge(e.getMeal(), times(e), MealPlanService::plus));
+		checkMealSize(date, t.kcal(), Set.copyOf(s.meals()), keptByMeal, picked, newFoods, problems);
 		List<BigDecimal> servings = MealPlanPortions.portions(
 				new Nutrients(t.kcal(), t.proteinG(), t.carbG(), t.fatG()), Set.copyOf(s.meals()), keptByMeal, newFoods);
 
@@ -251,6 +263,65 @@ public class MealPlanService {
 
 	private static int round(BigDecimal x) {
 		return x.setScale(0, RoundingMode.HALF_UP).intValue();
+	}
+
+	/**
+	 * Bữa chính có món tự chọn thì một phần mỗi món (món gọi tên theo số người dùng nói) cộng món giữ lại phải đủ một
+	 * phần năm calo của bữa: chỉ bắt bữa vô lý như bữa tối chỉ có Nước cam ép (eval 12-30 M01, code tăng lên 3 ly).
+	 * Ngưỡng một phần ba thì mô hình vấp hoài, 2 trên 3 lần lên cả tuần bỏ cuộc (eval 12-30 vòng 6). Bữa phụ một quả
+	 * chuối là bình thường nên không kiểm; bữa chỉ có món gọi tên cũng không.
+	 */
+	private static void checkMealSize(LocalDate date, double dayKcal, Set<String> enabled,
+			Map<String, Nutrients> keptByMeal, List<Food> picked, List<NewFood> newFoods, List<String> problems) {
+		Map<String, Double> base = new HashMap<>();
+		Map<String, List<String>> names = new LinkedHashMap<>();
+		Set<String> chosen = new HashSet<>();
+		for (int i = 0; i < newFoods.size(); i++) {
+			NewFood f = newFoods.get(i);
+			double n = f.fixedServings() == null ? 1 : f.fixedServings().doubleValue();
+			base.merge(f.meal(), f.perServing().kcal() * n, Double::sum);
+			names.computeIfAbsent(f.meal(), m -> new ArrayList<>()).add(picked.get(i).getNameVi());
+			if (f.fixedServings() == null && !"SNACK".equals(f.meal())) {
+				chosen.add(f.meal());
+			}
+		}
+		for (String meal : chosen) {
+			double kcal = base.get(meal) + keptByMeal.getOrDefault(meal, new Nutrients(0, 0, 0, 0)).kcal();
+			if (kcal < dayKcal * MealPlanPortions.share(meal, enabled) / 5) {
+				problems.add("Bữa " + meal + " ngày " + date + " chỉ có " + String.join(", ", names.get(meal))
+						+ ", quá ít cho bữa này: thêm món chính trong foods");
+			}
+		}
+	}
+
+	/**
+	 * Món tự chọn (không giữ khẩu phần) có mặt không quá nửa số ngày của thẻ, làm tròn lên. Eval 12-29: câu dặn đa dạng
+	 * không đủ, mô hình lặp Phở bò 5 trên 6 ngày. Món người dùng gọi tên thì không giới hạn. Hai bữa một ngày cùng món
+	 * (khoai lang sáng và bữa phụ) thì được: chặn cả chỗ đó thì mô hình vấp hoài (eval 12-30 vòng 7).
+	 */
+	private static void checkVariety(List<MealPlanRequest.DayRequest> sorted, List<DayResponse> days,
+			List<String> problems) {
+		Map<UUID, String> names = new HashMap<>();
+		days.forEach(d -> d.added().forEach(l -> names.put(l.foodId(), l.nameVi())));
+		int max = (sorted.size() + 1) / 2;
+		Map<UUID, Integer> dayCount = new HashMap<>();
+		for (MealPlanRequest.DayRequest day : sorted) {
+			Set<UUID> picked = new HashSet<>();
+			for (MealPlanRequest.MealRequest m : day.meals() == null ? List.<MealPlanRequest.MealRequest>of() : day.meals()) {
+				for (MealPlanRequest.ItemRequest f : m.foods() == null ? List.<MealPlanRequest.ItemRequest>of() : m.foods()) {
+					if (f.fixedServings() == null) {
+						picked.add(f.foodId());
+					}
+				}
+			}
+			picked.forEach(id -> dayCount.merge(id, 1, Integer::sum));
+		}
+		dayCount.forEach((id, n) -> {
+			if (n > max) {
+				problems.add("Món " + names.get(id) + " có ở " + n + " ngày, tối đa " + max + " ngày trong thẻ "
+						+ sorted.size() + " ngày: đổi bớt sang món khác trong foods");
+			}
+		});
 	}
 
 	private static MealPlanInvalidException invalid(String message) {

@@ -381,6 +381,8 @@ class AssistantToolsIntegrationTest extends PostgresIntegrationTest {
 	private com.fitness.assistant.repository.AssistantMessageRepository messages;
 	@Autowired
 	private com.fitness.assistant.service.CardService cards;
+	@Autowired
+	private com.fitness.nutrition.service.MealService mealService;
 
 	// ── Lên thực đơn (design-dinh-duong-v1 §7.3) ──
 
@@ -398,6 +400,25 @@ class AssistantToolsIntegrationTest extends PostgresIntegrationTest {
 				new BigDecimal("35"), new BigDecimal("75"), new BigDecimal("18"), "https://nguon.test"));
 	}
 
+	/** Mã ngắn của món như mô hình thấy trong mealPlanContext. */
+	private String codeOf(Food f) {
+		return tools.mealPlanContext(null, null).foods().stream().filter(l -> l.nameVi().equals(f.getNameVi()))
+				.findFirst().orElseThrow().code();
+	}
+
+	/** Thẻ thực đơn đang chờ đồng ý, lưu như AssistantService lưu; trả cuộc trò chuyện chứa thẻ. */
+	private UUID pendingCard(UUID userId) {
+		tools.proposeMealPlan(today(codeOf(planFood()), null, null));
+		UUID thread = threads.save(new com.fitness.assistant.entity.AssistantThread(UUID.randomUUID(), userId, "thực đơn"))
+				.getId();
+		com.fitness.assistant.entity.AssistantMessage m = new com.fitness.assistant.entity.AssistantMessage(userId, thread,
+				"ASSISTANT", "Mình đã lên thực đơn.");
+		m.setCards(cards.keyOf(toolCallLog.card(), null));
+		messages.save(m);
+		toolCallLog.clear();
+		return thread;
+	}
+
 	private static List<AssistantTools.PlanDay> today(String foodId, Boolean named, Double servings) {
 		return List.of(new AssistantTools.PlanDay(LocalDate.now().toString(), List.of(new AssistantTools.PlanMeal(
 				"LUNCH", List.of(new AssistantTools.PlanFood(foodId, named, servings)))), null));
@@ -406,7 +427,7 @@ class AssistantToolsIntegrationTest extends PostgresIntegrationTest {
 	@Test
 	void proposeMealPlan_hopLe_ghiThe() {
 		planUser();
-		AssistantTools.MealPlanResult r = tools.proposeMealPlan(today(planFood().getId().toString(), null, null));
+		AssistantTools.MealPlanResult r = tools.proposeMealPlan(today(codeOf(planFood()), null, null));
 
 		assertThat(r.error()).isNull();
 		assertThat(r.facts()).contains("2.400");
@@ -429,7 +450,7 @@ class AssistantToolsIntegrationTest extends PostgresIntegrationTest {
 	void proposeMealPlan_goiTenKhongSo_1Phan() {
 		planUser();
 		toolCallLog.setQuestion("thêm cơm gà vào bữa trưa nay");
-		tools.proposeMealPlan(today(planFood().getId().toString(), true, null));
+		tools.proposeMealPlan(today(codeOf(planFood()), true, null));
 
 		assertThat(toolCallLog.card().mealPlan().days().get(0).added()).singleElement()
 				.satisfies(l -> assertThat(l.servings()).isEqualByComparingTo("1"));
@@ -441,7 +462,7 @@ class AssistantToolsIntegrationTest extends PostgresIntegrationTest {
 	void proposeMealPlan_monTuChon_danhDauGoiTen_vanTinhKhauPhan() {
 		planUser();
 		toolCallLog.setQuestion("lên thực đơn hôm nay cho mình");
-		tools.proposeMealPlan(today(planFood().getId().toString(), true, 1.0));
+		tools.proposeMealPlan(today(codeOf(planFood()), true, 1.0));
 
 		assertThat(toolCallLog.card().mealPlan().days().get(0).added()).singleElement()
 				.satisfies(l -> assertThat(l.servings()).isEqualByComparingTo("1.5"));
@@ -452,7 +473,7 @@ class AssistantToolsIntegrationTest extends PostgresIntegrationTest {
 	void proposeMealPlan_soCoTrongCau_giuSo() {
 		planUser();
 		toolCallLog.setQuestion("thêm 2 quả trứng vào bữa trưa");
-		tools.proposeMealPlan(today(planFood().getId().toString(), true, 2.0));
+		tools.proposeMealPlan(today(codeOf(planFood()), true, 2.0));
 
 		assertThat(toolCallLog.card().mealPlan().days().get(0).added()).singleElement()
 				.satisfies(l -> assertThat(l.servings()).isEqualByComparingTo("2"));
@@ -466,8 +487,141 @@ class AssistantToolsIntegrationTest extends PostgresIntegrationTest {
 		AssistantTools.MealPlanContextResult r = tools.mealPlanContext(LocalDate.now().toString(),
 				LocalDate.now().plusDays(9).toString());
 
-		assertThat(r.context().days()).hasSize(7);
+		assertThat(r.days()).hasSize(7);
 		assertThat(toolCallLog.contextText()).contains("tối đa 7 ngày");
+		toolCallLog.clear();
+	}
+
+	/** Kiểm 12-29: cả tuần chờ 45 s vì mô hình chép id 36 ký tự cho mỗi món. Mô hình chỉ thấy mã ngắn. */
+	@Test
+	void mealPlanContext_maNgan_khongLoId_vaDeXuatDuoc() {
+		planUser();
+		Food f = planFood();
+		AssistantTools.MealPlanContextResult r = tools.mealPlanContext(null, null);
+
+		String code = r.foods().stream().filter(l -> l.nameVi().equals(f.getNameVi())).findFirst().orElseThrow().code();
+		assertThat(code).matches("M\\d+");
+		assertThat(r.toString()).doesNotContain(f.getId().toString());
+		assertThat(tools.proposeMealPlan(today(code, null, null)).error()).isNull();
+		toolCallLog.clear();
+	}
+
+	private List<AssistantTools.PlanDay> tomorrowAt(String meal, String code) {
+		return List.of(new AssistantTools.PlanDay(LocalDate.now().plusDays(1).toString(), List.of(
+				new AssistantTools.PlanMeal(meal, List.of(new AssistantTools.PlanFood(code, null, null)))), null));
+	}
+
+	/** Eval 12-30 M05: "sáng mai ăn gì" mà mô hình lên cả ngày. */
+	@Test
+	void proposeMealPlan_hoiMotBua_guiBuaKhac_loi() {
+		planUser();
+		toolCallLog.setQuestion("Sáng mai ăn gì cho đủ đạm?");
+		String error = tools.proposeMealPlan(tomorrowAt("LUNCH", codeOf(planFood()))).error();
+
+		assertThat(error).contains("BREAKFAST");
+		toolCallLog.clear();
+	}
+
+	@Test
+	void proposeMealPlan_hoiMotBua_dungBua_duoc() {
+		planUser();
+		toolCallLog.setQuestion("Sáng mai ăn gì cho đủ đạm?");
+
+		assertThat(tools.proposeMealPlan(tomorrowAt("BREAKFAST", codeOf(planFood()))).error()).isNull();
+		toolCallLog.clear();
+	}
+
+	/** "tối đa" không phải bữa tối. */
+	@Test
+	void proposeMealPlan_toiDa_khongPhaiBuaToi() {
+		planUser();
+		toolCallLog.setQuestion("lên thực đơn ngày mai, mỗi bữa tối đa hai món");
+
+		assertThat(tools.proposeMealPlan(tomorrowAt("LUNCH", codeOf(planFood()))).error()).isNull();
+		toolCallLog.clear();
+	}
+
+	/** Đang sửa thẻ chờ ("đổi bữa tối") thì mô hình gửi lại cả thẻ, mọi bữa. */
+	@Test
+	void proposeMealPlan_hoiMotBua_dangSuaThe_duoc() {
+		UUID userId = planUser();
+		toolCallLog.setThreadId(pendingCard(userId));
+		toolCallLog.setQuestion("đổi bữa tối mai thành phở");
+
+		assertThat(tools.proposeMealPlan(tomorrowAt("LUNCH", codeOf(planFood()))).error()).isNull();
+		toolCallLog.clear();
+	}
+
+	/** Eval 12-30 vòng 5: mô hình gửi lại hơn 40 lần trong một lượt, chờ 240 giây rồi vẫn bỏ cuộc. */
+	@Test
+	void proposeMealPlan_thuQuaNhieuLan_dung() {
+		planUser();
+		String code = codeOf(planFood());
+		for (int i = 0; i < 4; i++) {
+			assertThat(tools.proposeMealPlan(today("M9999", null, null)).error()).doesNotContain("Dừng");
+		}
+
+		AssistantTools.MealPlanResult r = tools.proposeMealPlan(today(code, null, null));
+
+		assertThat(r.error()).contains("Dừng");
+		assertThat(toolCallLog.card()).isNull();
+		toolCallLog.clear();
+	}
+
+	/** Eval 12-30 vòng 8: dựng thẻ 5 ngày xong mô hình gửi thêm một ngày, thẻ bị đè còn một ngày. */
+	@Test
+	void proposeMealPlan_daCoThe_khongDe() {
+		planUser();
+		String code = codeOf(planFood());
+		String other = codeOf(planFood());
+		assertThat(tools.proposeMealPlan(List.of(new AssistantTools.PlanDay(LocalDate.now().toString(), List.of(
+				new AssistantTools.PlanMeal("LUNCH", List.of(new AssistantTools.PlanFood(code, null, null)))), null),
+				new AssistantTools.PlanDay(LocalDate.now().plusDays(1).toString(), List.of(
+						new AssistantTools.PlanMeal("LUNCH", List.of(new AssistantTools.PlanFood(other, null, null)))),
+						null))).error()).isNull();
+
+		AssistantTools.MealPlanResult r = tools.proposeMealPlan(today(code, null, null));
+
+		assertThat(r.error()).contains("đã dựng");
+		assertThat(toolCallLog.card().mealPlan().days()).hasSize(2);
+		toolCallLog.clear();
+	}
+
+	/** Câu lỗi của nutrition nêu id: đổi về mã, không thì mô hình thấy một id chưa từng được đưa. */
+	@Test
+	void proposeMealPlan_loiNeuId_doiVeMa() {
+		UUID userId = planUser();
+		LocalDate tomorrow = LocalDate.now().plusDays(1);
+		UUID entry = mealService.add(userId, tomorrow, List.of(new com.fitness.nutrition.dto.MealAddRequest.ItemRequest(
+				"LUNCH", planFood().getId(), BigDecimal.ONE, false))).get(0).id();
+		String code = tools.mealPlanContext(LocalDate.now().toString(), tomorrow.toString()).days().get(1).entries()
+				.get(0).code();
+
+		String error = tools.proposeMealPlan(List.of(new AssistantTools.PlanDay(LocalDate.now().toString(), null,
+				List.of(code)))).error();
+
+		assertThat(error).contains(code).doesNotContain(entry.toString());
+		toolCallLog.clear();
+	}
+
+	/** Eval 12-29 M05: hỏi bữa sáng ở cuộc mới mà mô hình chép thẻ đang chờ của cuộc khác. */
+	@Test
+	void mealPlanContext_theChoCuocKhac_khongDua() {
+		UUID userId = planUser();
+		pendingCard(userId);
+		toolCallLog.setThreadId(UUID.randomUUID());
+
+		assertThat(tools.mealPlanContext(null, null).pending()).isNull();
+		toolCallLog.clear();
+	}
+
+	@Test
+	void mealPlanContext_theChoCungCuoc_duaGonBangMa() {
+		UUID userId = planUser();
+		toolCallLog.setThreadId(pendingCard(userId));
+
+		assertThat(tools.mealPlanContext(null, null).pending()).singleElement()
+				.satisfies(d -> assertThat(d.foods()).singleElement().asString().matches("LUNCH M\\d+ Cơm gà thử .*"));
 		toolCallLog.clear();
 	}
 
@@ -476,7 +630,7 @@ class AssistantToolsIntegrationTest extends PostgresIntegrationTest {
 		asUser(newAuthedUser(Role.USER).userId());
 		AssistantTools.MealPlanContextResult r = tools.mealPlanContext(null, null);
 
-		assertThat(r.context()).isNull();
+		assertThat(r.foods()).isNull();
 		assertThat(r.instruction()).contains("Hồ sơ");
 		toolCallLog.clear();
 	}
@@ -495,18 +649,13 @@ class AssistantToolsIntegrationTest extends PostgresIntegrationTest {
 	@Test
 	void updateFoodPreference_dangCoTheCho_nhacLenLai() {
 		UUID userId = planUser();
-		tools.proposeMealPlan(today(planFood().getId().toString(), null, null));
-		UUID thread = threads.save(new com.fitness.assistant.entity.AssistantThread(UUID.randomUUID(), userId, "thực đơn"))
-				.getId();
-		com.fitness.assistant.entity.AssistantMessage m = new com.fitness.assistant.entity.AssistantMessage(userId, thread,
-				"ASSISTANT", "Mình đã lên thực đơn.");
-		m.setCards(cards.keyOf(toolCallLog.card(), null));
-		messages.save(m);
-		toolCallLog.clear();
+		toolCallLog.setThreadId(pendingCard(userId));
 
 		AssistantTools.PreferenceResult r = tools.updateFoodPreference("Thịt heo", "AVOID", null);
 
 		assertThat(r.instruction()).contains("PHẢI gọi tiếp mealPlanContext");
+		// Eval 12-30 M02: thẻ lên lại vẫn còn Bún chả, Cơm tấm. Đưa tên từng món để mô hình xét từng món.
+		assertThat(r.pendingFoods()).singleElement().asString().startsWith("Cơm gà thử");
 		toolCallLog.clear();
 	}
 

@@ -37,14 +37,13 @@ public final class MealPlanPortions {
 	/** Khẩu phần cho từng món mới, cùng thứ tự với foods. Bữa của món phải nằm trong enabledMeals (người gọi đã kiểm). */
 	public static List<BigDecimal> portions(Nutrients dayTarget, Set<String> enabledMeals,
 			Map<String, Nutrients> keptByMeal, List<NewFood> foods) {
-		double enabledShare = enabledMeals.stream().mapToDouble(m -> SHARE.getOrDefault(m, 0.0)).sum();
 		Map<String, List<Integer>> byMeal = new LinkedHashMap<>();
 		for (int i = 0; i < foods.size(); i++) {
 			byMeal.computeIfAbsent(foods.get(i).meal(), m -> new ArrayList<>()).add(i);
 		}
 		double[] servings = new double[foods.size()];
 		byMeal.forEach((meal, idx) -> {
-			double share = SHARE.get(meal) / enabledShare;
+			double share = share(meal, enabledMeals);
 			Nutrients kept = keptByMeal.getOrDefault(meal, NONE);
 			Nutrients target = new Nutrients(dayTarget.kcal() * share - kept.kcal(),
 					dayTarget.proteinG() * share - kept.proteinG(), dayTarget.carbG() * share - kept.carbG(),
@@ -57,6 +56,11 @@ public final class MealPlanPortions {
 			out.add(fixed != null ? fixed : BigDecimal.valueOf(servings[i]));
 		}
 		return out;
+	}
+
+	/** Phần của một bữa trong cả ngày, chia lại theo các bữa đã bật. */
+	static double share(String meal, Set<String> enabledMeals) {
+		return SHARE.get(meal) / enabledMeals.stream().mapToDouble(m -> SHARE.getOrDefault(m, 0.0)).sum();
 	}
 
 	/**

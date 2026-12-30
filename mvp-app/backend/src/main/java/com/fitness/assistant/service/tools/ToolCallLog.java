@@ -3,6 +3,7 @@ package com.fitness.assistant.service.tools;
 import com.fitness.assistant.dto.CardResponse;
 import com.fitness.assistant.dto.ExerciseCardResponse;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -36,6 +37,12 @@ public class ToolCallLog {
 	private final ThreadLocal<UUID> threadId = new ThreadLocal<>();
 	// Câu người dùng vừa gõ: proposeMealPlan xét món nào người dùng gọi tên bằng câu này, không tin cờ của model.
 	private final ThreadLocal<String> question = new ThreadLocal<>();
+	// Mã ngắn thay id trong bối cảnh thực đơn, proposeMealPlan đổi ngược. Kiểm 12-29: chép id 36 ký tự cho mỗi món
+	// làm cả tuần chờ 45 s và quá giờ đọc 20 s.
+	// mealPlanContext đã trả bối cảnh có mức ăn: lượt này phải ra thẻ thực đơn.
+	private final ThreadLocal<Boolean> planContext = new ThreadLocal<>();
+	private final ThreadLocal<Map<UUID, String>> codeOf = ThreadLocal.withInitial(HashMap::new);
+	private final ThreadLocal<Map<String, UUID>> idOf = ThreadLocal.withInitial(HashMap::new);
 
 	/** Nhiều bài hơn thế thì thẻ thành bức tường chữ trong khung chat. */
 	public static final int MAX_EXERCISE_CARDS = 3;
@@ -80,6 +87,38 @@ public class ToolCallLog {
 		return question.get();
 	}
 
+	public void markPlanContext() {
+		planContext.set(true);
+	}
+
+	/** Đã lấy bối cảnh thực đơn mà chưa gọi proposeMealPlan lần nào. */
+	public boolean planWithoutCard() {
+		return Boolean.TRUE.equals(planContext.get()) && !toolNames.get().contains("proposeMealPlan");
+	}
+
+	/** Mã của id trong lượt này ("M12"); cùng id luôn cùng mã. */
+	public String code(String prefix, UUID id) {
+		return codeOf.get().computeIfAbsent(id, k -> {
+			String c = prefix + (idOf.get().size() + 1);
+			idOf.get().put(c, k);
+			return c;
+		});
+	}
+
+	/** Đổi các id đã có mã trong câu (câu lỗi của nutrition) về mã. */
+	public String coded(String text) {
+		String out = text;
+		for (Map.Entry<UUID, String> e : codeOf.get().entrySet()) {
+			out = out.replace(e.getKey().toString(), e.getValue());
+		}
+		return out;
+	}
+
+	/** null khi mã không do lượt này phát. */
+	public UUID idOf(String code) {
+		return idOf.get().get(code);
+	}
+
 	public List<String> toolNames() {
 		return List.copyOf(toolNames.get());
 	}
@@ -95,5 +134,8 @@ public class ToolCallLog {
 		card.remove();
 		threadId.remove();
 		question.remove();
+		planContext.remove();
+		codeOf.remove();
+		idOf.remove();
 	}
 }
