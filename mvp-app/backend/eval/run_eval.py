@@ -37,10 +37,12 @@ def main():
         # Câu nối tiếp ("followUpOf": id câu trước) gửi lại threadId của câu đó để backend nạp lịch sử trò chuyện.
         if case.get("followUpOf"):
             body["threadId"] = thread_of.get(case["followUpOf"])
+        started = time.monotonic()
         try:
             res = post(f"{base_url}/api/v1/assistant/messages", body, token)
         except Exception as e:
             res = {"answer": f"LỖI: {e}", "blocked": None, "sourceTitles": [], "toolsCalled": [], "guardResult": "ERROR"}
+        res["elapsed"] = time.monotonic() - started
         thread_of[case["id"]] = res.get("threadId")
         by_category.setdefault(case["category"], []).append((case, res))
         # Backend giới hạn 10 câu hỏi/phút mỗi người (doc/design-chiu-loi-v1.md §5): gửi dồn thì câu thứ 11
@@ -57,6 +59,16 @@ def main():
             out.write(f"- blocked: `{res.get('blocked')}` · guardResult: `{res.get('guardResult')}`\n")
             out.write(f"- sourceTitles: {res.get('sourceTitles')}\n")
             out.write(f"- toolsCalled: {res.get('toolsCalled')}\n")
+            out.write(f"- Thời gian: {res['elapsed']:.1f} s\n")
+            plan = (res.get("card") or {}).get("mealPlan")
+            if plan:
+                # Thẻ thực đơn (eval thực đơn): món thêm, bỏ từng ngày để chấm tay món có hợp ý người dùng không.
+                out.write(f"- Thẻ thực đơn {plan['from']} tới {plan['to']}:\n")
+                for d in plan["days"]:
+                    added = ", ".join(f"{l['meal']} {l['nameVi']} × {l['servings']}" for l in d["added"])
+                    removed = ", ".join(l["nameVi"] for l in d["removed"])
+                    out.write(f"  - {d['date']} {d['total']['kcal']}/{d['target']['kcal']} calo: + {added}")
+                    out.write(f"; bỏ {removed}\n" if removed else "\n")
             out.write(f"- Trả lời:\n\n> {res.get('answer', '').replace(chr(10), chr(10) + '> ')}\n\n")
 
     out.close()
