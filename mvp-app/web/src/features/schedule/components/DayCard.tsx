@@ -19,6 +19,7 @@ import type { ScheduledExerciseView, ScheduledWorkoutView } from "@/features/sch
 import { useSessionOfDay, useSessionsOfDays } from "@/features/schedule/api/useSchedule"
 import { dayTitle, doneInLastDays, nextPlannedAfter, parseIso, type MonthCell } from "@/features/schedule/utils/weeks"
 import { formatTarget } from "@/features/schedule/utils/programDays"
+import { StretchBlock } from "@/features/stretch/components/StretchBlock"
 import { Target } from "./Target"
 import { WorkoutEditSheet } from "./WorkoutEditor"
 
@@ -323,7 +324,14 @@ function NoWorkoutCard({ cell, workouts }: { cell: MonthCell; workouts: Schedule
   const dates = workouts.map((w) => w.scheduledOn).sort()
   const inProgram = cell.date >= dates[0] && cell.date <= dates[dates.length - 1]
   const next = inProgram ? nextPlannedAfter(workouts, cell.date) : null
-  if (cell.isToday && inProgram) return <RestHero cell={cell} next={next} workouts={workouts} />
+  if (cell.isToday && inProgram) {
+    return (
+      <>
+        <RestHero cell={cell} next={next} workouts={workouts} />
+        <StretchBlock date={cell.date} />
+      </>
+    )
+  }
   return (
     <div className="mt-3.5 flex flex-col items-center rounded-[var(--radius-lg)] bg-[var(--color-surface)] p-5 text-center text-sm leading-relaxed text-[var(--color-text-muted)]">
       <IconCircle

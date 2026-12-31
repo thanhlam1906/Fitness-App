@@ -21,6 +21,7 @@ import { WeightHistoryPage } from "@/features/profile/pages/WeightHistoryPage"
 import { MySchedulePage } from "@/features/schedule/pages/MySchedulePage"
 import { MyProgramPage } from "@/features/schedule/pages/MyProgramPage"
 import { SchedulePage } from "@/features/schedule/pages/SchedulePage"
+import { StretchPage } from "@/features/stretch/pages/StretchPage"
 import { FinishSessionPage } from "@/features/workout/pages/FinishSessionPage"
 import { WorkoutPage } from "@/features/workout/pages/WorkoutPage"
 
@@ -58,6 +59,7 @@ export function App() {
                     <Route path="/program/:slug" element={<ProgramDetailPage />} />
                     <Route path="/program/:slug/xep-lich" element={<ProgramStartPage />} />
                     <Route path="/schedule" element={<SchedulePage />} />
+                    <Route path="/stretch/:date" element={<StretchPage />} />
                     <Route path="/meals" element={<MealsPage />} />
                     <Route path="/assistant" element={<AssistantPage />} />
                     <Route path="/my-schedule" element={<MySchedulePage />} />

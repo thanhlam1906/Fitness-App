@@ -21,6 +21,7 @@ import { IconCircle, IconText } from "~/components/StatusViews"
 import { WrongFeedbackButton } from "~/features/feedback/components/WrongFeedbackButton"
 import { useSessionOfDay, useSessionsOfDays } from "~/features/schedule/api/useSchedule"
 import { WorkoutEditSheet } from "~/features/schedule/components/WorkoutEditor"
+import { StretchBlock } from "~/features/stretch/components/StretchBlock"
 import { useColors } from "~/lib/theme"
 
 const WEEKDAY_SHORT = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"]
@@ -320,7 +321,14 @@ function NoWorkoutCard({ cell, workouts }: { cell: MonthCell; workouts: Schedule
   const dates = workouts.map((w) => w.scheduledOn).sort()
   const inProgram = cell.date >= dates[0] && cell.date <= dates[dates.length - 1]
   const next = inProgram ? nextPlannedAfter(workouts, cell.date) : null
-  if (cell.isToday && inProgram) return <RestHero cell={cell} next={next} workouts={workouts} />
+  if (cell.isToday && inProgram) {
+    return (
+      <>
+        <RestHero cell={cell} next={next} workouts={workouts} />
+        <StretchBlock date={cell.date} />
+      </>
+    )
+  }
   return (
     <View className="mt-3.5 items-center rounded-lg bg-surface p-5">
       <IconCircle icon={inProgram && cell.isRestDay ? BedDouble : CalendarMinus} size={48} iconSize={22} />
