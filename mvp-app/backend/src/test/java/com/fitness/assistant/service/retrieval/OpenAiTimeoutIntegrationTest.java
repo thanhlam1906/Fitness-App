@@ -20,9 +20,10 @@ import org.springframework.test.context.TestPropertySource;
 import org.springframework.web.client.ResourceAccessException;
 
 /**
- * Kiểm cấu hình thật mà Spring AI dùng khi gọi OpenAI (doc/design-chiu-loi-v1.md §4.2): thử đúng 2 lần và
- * timeout đọc có tác dụng. Không mock EmbeddingModel: gọi qua đúng RestClient của Boot tới một server giả
- * trả lời chậm. read-timeout hạ xuống 500ms chỉ để test nhanh; số 20s thật nằm ở application.yml.
+ * Kiểm cấu hình thật mà Spring AI dùng khi gọi OpenAI (doc/design-chiu-loi-v1.md §4.2): timeout đọc có tác dụng
+ * và quá giờ thì không gửi lại (AiRetryConfig, production 12-31). Không mock EmbeddingModel: gọi qua đúng RestClient
+ * của Boot tới một server giả trả lời chậm. read-timeout hạ xuống 500ms chỉ để test nhanh; số 60s thật nằm ở
+ * application.yml.
  */
 @TestPropertySource(properties = "spring.http.client.read-timeout=500ms")
 class OpenAiTimeoutIntegrationTest extends PostgresIntegrationTest {
@@ -63,14 +64,14 @@ class OpenAiTimeoutIntegrationTest extends PostgresIntegrationTest {
 	// Chưa cấu hình thì Spring AI thử 10 lần, chờ tới 3 phút mỗi lần: @Timeout cắt để test hỏng nhanh.
 	@Test
 	@Timeout(10)
-	void openAiTreo_moiLanDungSauTimeout_thuDung2Lan() {
+	void openAiTreo_dungSauTimeout_khongGuiLai() {
 		long start = System.nanoTime();
 
 		assertThatThrownBy(() -> embeddingModel.embed("câu hỏi")).isInstanceOf(ResourceAccessException.class);
 
 		long ms = (System.nanoTime() - start) / 1_000_000;
-		// Không có timeout thì một lần đã chờ đủ 3 giây. Có: 2 × 0,5 s + chờ 1 s giữa hai lần ≈ 2 s.
-		assertThat(ms).isLessThan(3000);
-		assertThat(HITS.get()).isEqualTo(2);
+		// Không có timeout thì một lần đã chờ đủ 3 giây. Có, và không gửi lại: một lần 0,5 s.
+		assertThat(ms).isLessThan(2000);
+		assertThat(HITS.get()).isEqualTo(1);
 	}
 }

@@ -27,11 +27,14 @@ spring:
       # Dev cũng để 96MB để hành vi giống production (doc/design-trien-khai-v1.md §7).
       max-request-size: 96MB
   # RestClient của Boot, Spring AI OpenAI dùng chính builder này. Mặc định không giới hạn thời gian đọc:
-  # OpenAI treo là luồng treo theo. gpt-4o-mini trả lời ngắn thường dưới 10 giây.
+  # OpenAI treo là luồng treo theo. gpt-4o-mini trả lời ngắn thường dưới 10 giây, nhưng viết thực đơn cả tuần
+  # (7 ngày, mỗi ngày 4 bữa) có lần quá 20 giây (production 12-31). 60 giây cho một request, không gửi lại khi quá
+  # giờ (AiRetryConfig). Cả lượt có thể nhiều request: proposeMealPlan thôi gửi lại sau 50 giây
+  # (AssistantTools.PLAN_TIME_LIMIT_MS) để lượt thường dưới mốc 100 giây của nginx và Cloudflare.
   http:
     client:
       connect-timeout: 5s
-      read-timeout: 20s
+      read-timeout: 60s
 
   ai:
     model:
@@ -160,7 +163,10 @@ resilience4j:
         minimum-number-of-calls: 5
         failure-rate-threshold: 50
         # Gọi chậm cũng tính: đây là phần "giới hạn thời gian" ở mức dịch vụ, không đổi luồng như TimeLimiter.
-        slow-call-duration-threshold: 15s
+        # Breaker bọc cả lượt trả lời (mọi lần mô hình gọi tool, gửi lại thực đơn, câu cuối), không phải một request.
+        # Thực đơn cả tuần cả lượt 20-40 giây, có lần 80 giây: mốc 15 giây cũ thì vài lần lên thực đơn là breaker mở,
+        # trợ lý báo gián đoạn với mọi người (eval 12-31). 90 giây: chỉ tính lượt sắp bị nginx, Cloudflare cắt ở 100.
+        slow-call-duration-threshold: 90s
         slow-call-rate-threshold: 50
         wait-duration-in-open-state: 30s
         permitted-number-of-calls-in-half-open-state: 2
