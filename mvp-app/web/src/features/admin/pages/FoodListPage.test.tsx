@@ -12,7 +12,7 @@ vi.mock("@/api/client", async (importOriginal) => ({
 
 const foods = [
   { id: "1", nameVi: "Cơm tấm", portionLabel: "1 đĩa", kcal: 600, proteinG: 25, carbG: 80, fatG: 20, source: "https://a.test", active: true, kind: "MAIN" },
-  { id: "2", nameVi: "Phở bò", portionLabel: "1 tô", kcal: 450, proteinG: 28, carbG: 55, fatG: 10, source: "https://b.test", active: true, kind: "MAIN" },
+  { id: "2", nameVi: "Phở bò", portionLabel: "1 tô", kcal: 450, proteinG: 28, carbG: 55, fatG: 10, source: "https://b.test", active: true, kind: "MAIN", ingredients: "bánh phở, thịt bò" },
   { id: "3", nameVi: "Bánh pía", portionLabel: "1 cái", kcal: 380, proteinG: 6, carbG: 55, fatG: 15, source: "https://c.test", active: false, kind: "SWEET" },
 ]
 
@@ -75,6 +75,7 @@ describe("FoodListPage (admin Món ăn)", () => {
     fireEvent.change(field("Béo (g)"), { target: { value: "4" } })
     fireEvent.change(field("Nguồn số liệu"), { target: { value: "https://nguon.test" } })
     fireEvent.change(field("Loại món"), { target: { value: "MAIN" } })
+    fireEvent.change(field("Nguyên liệu"), { target: { value: " gạo nếp, gấc " } })
 
     fireEvent.click(screen.getByRole("button", { name: "Lưu" }))
 
@@ -88,6 +89,7 @@ describe("FoodListPage (admin Món ăn)", () => {
         fatG: 4,
         source: "https://nguon.test",
         kind: "MAIN",
+        ingredients: "gạo nếp, gấc",
       }),
     )
   })
@@ -98,6 +100,7 @@ describe("FoodListPage (admin Món ăn)", () => {
     fireEvent.click(await screen.findByText("Phở bò"))
     expect(field("Tên món").value).toBe("Phở bò")
     expect(field("Loại món").value).toBe("MAIN")
+    expect(field("Nguyên liệu").value).toBe("bánh phở, thịt bò")
     fireEvent.change(field("Calo"), { target: { value: "460" } })
 
     fireEvent.click(screen.getByRole("button", { name: "Lưu" }))

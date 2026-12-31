@@ -54,7 +54,8 @@ class AiRetryConfigTest {
 		assertThat(calls).hasValue(2);
 	}
 
-	private final ToolExecutionExceptionProcessor tools = new AiRetryConfig().toolExecutionExceptionProcessor();
+	private final com.fitness.assistant.service.tools.ToolCallLog log = new com.fitness.assistant.service.tools.ToolCallLog();
+	private final ToolExecutionExceptionProcessor tools = new AiRetryConfig().toolExecutionExceptionProcessor(log);
 
 	private static ToolExecutionException toolError(Throwable cause) {
 		return new ToolExecutionException(ToolDefinition.builder().name("proposeMealPlan").description("x")
@@ -68,6 +69,51 @@ class AiRetryConfigTest {
 				"Cannot construct instance of PlanDay from String value ('removeEntryIds([])')")));
 
 		assertThat(reply).contains("removeEntryIds([])").contains("JSON");
+	}
+
+	/**
+	 * Eval 12-31 vòng 17: mô hình gửi JSON hỏng liên tục, lượt kéo 19 phút. Lần gửi hỏng không vào proposeMealPlan nên
+	 * không tính vào số lần thử: giờ tính, đủ số lần thì bảo dừng, vẫn gửi thì cắt lượt.
+	 */
+	@Test
+	void doiSoSaiNhieuLan_baoDungRoiCatLuot() {
+		ToolExecutionException bad = toolError(new JsonParseException((JsonParser) null, "removeEntryIds=[]}]}"));
+		for (int i = 1; i < 8; i++) {
+			assertThat(tools.process(bad)).contains("JSON");
+		}
+
+		assertThat(tools.process(bad)).startsWith("Dừng");
+		assertThat(log.toolNames()).hasSize(8).containsOnly("proposeMealPlan");
+		for (int i = 9; i < 12; i++) {
+			tools.process(bad);
+		}
+		assertThatThrownBy(() -> tools.process(bad))
+				.isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
+		log.clear();
+	}
+
+	/** Soát 12-31: gửi JSON hỏng một lần rồi viết thực đơn thành chữ thì vẫn được nhắc lên thẻ, không mất thẻ. */
+	@Test
+	void doiSoSaiMotLan_giuDeNhac() {
+		log.markPlanContext();
+
+		tools.process(toolError(new JsonParseException((JsonParser) null, "drop([])")));
+
+		assertThat(log.planErrorWithoutCard()).contains("JSON");
+		log.clear();
+	}
+
+	/** Soát 12-31: đã có thẻ mà mô hình còn gửi JSON hỏng thì không bảo nói "chưa làm được", không cắt lượt mất thẻ. */
+	@Test
+	void daCoThe_doiSoSai_khongDungKhongCat() {
+		log.recordCard(new com.fitness.assistant.dto.CardResponse(com.fitness.assistant.dto.CardResponse.MEAL_PLAN, null,
+				null, null, null, null, null, null));
+		ToolExecutionException bad = toolError(new JsonParseException((JsonParser) null, "drop([])"));
+
+		for (int i = 0; i < 12; i++) {
+			assertThat(tools.process(bad)).contains("Đã có thẻ");
+		}
+		log.clear();
 	}
 
 	@Test

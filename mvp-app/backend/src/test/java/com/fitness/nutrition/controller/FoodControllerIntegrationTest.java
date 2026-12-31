@@ -157,4 +157,24 @@ class FoodControllerIntegrationTest extends PostgresIntegrationTest {
 				"https://nguon.test/nuoc-ngot", "SODA"), admin), Map.class);
 		assertThat(bad.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
 	}
+
+	/** V32: nguyên liệu để trợ lý tránh món dính Không ăn, Dị ứng dù tên món không ghi. Bỏ trống thì là chuỗi rỗng. */
+	@Test
+	void nguyenLieu_luuVaSua_boTrongLaRong() {
+		HttpHeaders admin = adminHeaders();
+		String name = "Bánh mì " + UUID.randomUUID();
+		FoodResponse created = create(admin, new FoodRequest(name, "1 ổ", new BigDecimal("380"), BigDecimal.TEN,
+				BigDecimal.TEN, BigDecimal.ONE, "https://nguon.test/banh-mi", "MAIN", " bột mì, thịt heo "));
+		assertThat(created.ingredients()).isEqualTo("bột mì, thịt heo");
+
+		var updated = rest.exchange("/api/v1/admin/foods/" + created.id(), HttpMethod.PUT, new HttpEntity<>(
+				new FoodRequest(name, "1 ổ", new BigDecimal("380"), BigDecimal.TEN, BigDecimal.TEN, BigDecimal.ONE,
+						"https://nguon.test/banh-mi", "MAIN", null), admin), FoodResponse.class);
+		assertThat(updated.getBody().ingredients()).isEmpty();
+
+		var tooLong = rest.exchange("/api/v1/admin/foods", HttpMethod.POST, new HttpEntity<>(new FoodRequest(
+				"Bánh mì dài " + UUID.randomUUID(), "1 ổ", BigDecimal.TEN, BigDecimal.ONE, BigDecimal.ONE, BigDecimal.ONE,
+				"https://nguon.test/banh-mi", "MAIN", "x".repeat(301)), admin), Map.class);
+		assertThat(tooLong.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+	}
 }

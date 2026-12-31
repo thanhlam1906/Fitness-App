@@ -11,7 +11,7 @@ export const FOOD_KINDS = [
 ] as const
 
 export type FoodKind = (typeof FOOD_KINDS)[number]["value"]
-export type AdminFood = Food & { kind: FoodKind }
+export type AdminFood = Food & { kind: FoodKind; ingredients: string }
 
 const amount = z.coerce
   .number({ message: "Nhập một số" })
@@ -29,6 +29,8 @@ export const foodSchema = z.object({
   source: z.string().trim().min(1, "Cần ghi nguồn số liệu").max(500, "Tối đa 500 ký tự"),
   // Món mới để trống cho admin tự chọn: đoán sẵn một loại thì dễ lưu nhầm đồ ngọt thành món chính.
   kind: z.string().refine((v) => FOOD_KINDS.some((k) => k.value === v), "Chọn loại món"),
+  // V32: trợ lý tránh món dính Không ăn, Dị ứng theo cả nguyên liệu, không chỉ theo tên ("Bánh mì thịt" có thịt heo).
+  ingredients: z.string().trim().max(300, "Tối đa 300 ký tự"),
 })
 
 export type FoodFormInput = z.input<typeof foodSchema>

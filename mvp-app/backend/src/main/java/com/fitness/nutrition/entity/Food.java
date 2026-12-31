@@ -49,6 +49,10 @@ public class Food {
 	@Column(nullable = false)
 	private String kind = "MAIN";
 
+	/** Nguyên liệu cách nhau bằng dấu phẩy (V32), để tránh món dính Không ăn, Dị ứng dù tên món không ghi. */
+	@Column(nullable = false)
+	private String ingredients = "";
+
 	@Column(name = "created_at", nullable = false, updatable = false)
 	private Instant createdAt = Instant.now();
 
@@ -75,6 +79,14 @@ public class Food {
 
 	public String getKind() {
 		return kind;
+	}
+
+	public void setIngredients(String ingredients) {
+		this.ingredients = ingredients == null ? "" : ingredients.strip();
+	}
+
+	public String getIngredients() {
+		return ingredients;
 	}
 
 	public void apply(String nameVi, String portionLabel, BigDecimal kcal, BigDecimal proteinG, BigDecimal carbG,

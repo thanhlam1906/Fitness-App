@@ -36,6 +36,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.messages.UserMessage;
+import org.springframework.ai.openai.OpenAiChatOptions;
 import org.springframework.ai.retry.TransientAiException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -97,7 +98,7 @@ public class AssistantService {
 			"Mình chưa đủ tự tin về số liệu ở câu trả lời này nên không đưa ra để tránh sai. "
 			+ "Bạn hỏi lại cụ thể hơn được không?";
 
-	static final String UNAVAILABLE_MESSAGE = "Trợ lý đang gián đoạn, bạn thử lại sau ít phút.";
+	public static final String UNAVAILABLE_MESSAGE = "Trợ lý đang gián đoạn, bạn thử lại sau ít phút.";
 	/** Câu dài vô lý vừa tốn tiền gọi model vừa làm các mẫu regex của SafetyGate chạy rất lâu, như chữ gõ kèm ảnh. */
 	static final int MAX_QUESTION_CHARS = 2000;
 
@@ -124,7 +125,10 @@ public class AssistantService {
 			AssistantMessageRepository messages, AssistantThreadRepository threads, RateLimits rateLimits,
 			BulkheadRegistry bulkheads, CircuitBreakerRegistry circuitBreakers, CardService cards,
 			FormCheckFacts formCheckFacts, ReviewService reviews, VideoReviewRequestRepository reviewRequests) {
-		this.chatClient = chatClientBuilder.defaultSystem(SYSTEM_PROMPT).defaultTools(assistantTools).build();
+		// Eval 12-31 vòng 9: mô hình gửi 2-5 lần lên thực đơn song song trong một lượt (mỗi ngày một lần, hay hai lần y
+		// nhau), đốt hết số lần thử. Một lần một công cụ thì mỗi lần gửi đã thấy lỗi của lần trước.
+		this.chatClient = chatClientBuilder.defaultSystem(SYSTEM_PROMPT).defaultTools(assistantTools)
+				.defaultOptions(OpenAiChatOptions.builder().parallelToolCalls(false).build()).build();
 		this.safetyGate = safetyGate;
 		this.retriever = retriever;
 		this.toolCallLog = toolCallLog;
@@ -246,6 +250,14 @@ public class AssistantService {
 	static final String PLAN_NUDGE = "Bạn chưa gọi proposeMealPlan nên người dùng chưa có thẻ để bấm đồng ý. Gọi "
 			+ "mealPlanContext rồi proposeMealPlan ngay theo đúng ý người dùng ở câu trước, KHÔNG viết thực đơn thành "
 			+ "chữ. Xong thì trả lời 1-2 câu.";
+	static final String PLAN_FIX_NUDGE = "Lần gọi proposeMealPlan trước bị trả lỗi nên người dùng chưa có thẻ để bấm đồng "
+			+ "ý. Lỗi:\n%s\nGọi mealPlanContext rồi proposeMealPlan lại, sửa đúng theo lỗi đó, KHÔNG viết thực đơn thành "
+			+ "chữ, KHÔNG hỏi lại người dùng. Xong thì trả lời 1-2 câu.";
+	static final String PLAN_REDO_NUDGE = "Thẻ thực đơn có món dính mục người dùng vừa ghi đã bị bỏ nên người dùng chưa "
+			+ "có thẻ để bấm đồng ý. Gọi mealPlanContext rồi proposeMealPlan lại cho đúng các ngày đó, thay món dính, "
+			+ "KHÔNG viết thực đơn thành chữ. Xong thì trả lời 1-2 câu.";
+	/** Một lần lấy bối cảnh và một lần viết lại thực đơn cả tuần, theo eval 12-31 (mỗi lần gửi cả tuần khoảng 11 s). */
+	static final long PLAN_FIX_MARGIN_MS = 20_000;
 
 	private Answer answerWithModel(
 			UUID userId, UUID threadId, String question, String formFacts, List<AssistantMessage> history) {
@@ -282,12 +294,24 @@ public class AssistantService {
 				answer = "";
 			}
 			// Eval 12-30 M02: lấy bối cảnh thực đơn xong, mô hình chép thẻ cũ thành chữ (còn món vừa cấm) mà không dựng
-			// thẻ, người dùng không có gì để bấm đồng ý. Nhắc một lần; vẫn không thì đi tiếp như thường.
-			if (toolCallLog.planWithoutCard()) {
+			// thẻ, người dùng không có gì để bấm đồng ý. Nhắc một lần; vẫn không thì đi tiếp như thường. Eval 12-31 vòng
+			// 13, 14: nhận một lỗi rồi trả lời bằng chữ; còn giờ thì nhắc kèm câu lỗi, vì lần nhắc không thấy kết quả công
+			// cụ của vòng trước.
+			// Thẻ vừa dựng bị bỏ vì có món dính mục vừa ghi mà mô hình trả lời bằng chữ: nhắc lên lại. Chỉ nhắc khi còn
+			// lần thử và còn giờ cho một lần lấy bối cảnh và một lần viết lại cả tuần, không thì lần gửi sau chắc chắn
+			// bị dừng (soát 12-31).
+			boolean roomLeft = toolCallLog.turnMillis() < AssistantTools.PLAN_TIME_LIMIT_MS - PLAN_FIX_MARGIN_MS
+					&& toolCallLog.toolNames().stream().filter("proposeMealPlan"::equals).count()
+							< AssistantTools.MAX_PLAN_TRIES;
+			String planError = roomLeft ? toolCallLog.planErrorWithoutCard() : null;
+			boolean redo = roomLeft && planError == null && toolCallLog.redoWithoutCard();
+			if (toolCallLog.planWithoutCard() || planError != null || redo) {
+				String nudge = planError != null ? PLAN_FIX_NUDGE.formatted(planError) : redo ? PLAN_REDO_NUDGE
+						: PLAN_NUDGE;
 				List<Message> retry = new ArrayList<>(toPromptMessages(history));
 				retry.add(new UserMessage(userPrompt));
 				retry.add(new org.springframework.ai.chat.messages.AssistantMessage(answer));
-				String again = openAi.executeSupplier(() -> chatClient.prompt().messages(retry).user(PLAN_NUDGE)
+				String again = openAi.executeSupplier(() -> chatClient.prompt().messages(retry).user(nudge)
 						.call().content());
 				answer = again == null ? "" : again;
 			}

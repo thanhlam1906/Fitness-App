@@ -27,6 +27,7 @@ const EMPTY: FoodFormInput = {
   fatG: "",
   source: "",
   kind: "",
+  ingredients: "",
 }
 
 /**
@@ -117,6 +118,7 @@ function FoodForm({ food, onSaved }: { food: AdminFood | null; onSaved: (food: A
           fatG: food.fatG,
           source: food.source,
           kind: food.kind,
+          ingredients: food.ingredients,
         }
       : EMPTY,
   })
@@ -152,6 +154,13 @@ function FoodForm({ food, onSaved }: { food: AdminFood | null; onSaved: (food: A
             ))}
           </select>
         )}
+      </Field>
+      <Field
+        label="Nguyên liệu"
+        error={errors.ingredients?.message}
+        help="Trợ lý không chọn món có nguyên liệu người tập dị ứng hay không ăn."
+      >
+        {(id) => <Input id={id} placeholder="thịt heo, tôm, trứng" {...register("ingredients")} aria-invalid={!!errors.ingredients} />}
       </Field>
       <div className="grid grid-cols-4 items-end gap-2.5">
         {(

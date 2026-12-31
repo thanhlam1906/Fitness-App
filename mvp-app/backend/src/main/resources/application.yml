@@ -169,6 +169,10 @@ resilience4j:
         slow-call-duration-threshold: 90s
         slow-call-rate-threshold: 50
         wait-duration-in-open-state: 30s
+        # Cắt lượt vì mô hình gửi JSON hỏng (AiRetryConfig) là lỗi của lượt đó, OpenAI vẫn chạy: tính vào thì vài lượt
+        # như vậy mở breaker, mọi người dùng thấy gián đoạn (soát 12-31). Lỗi thật của OpenAI không phải loại này.
+        ignore-exceptions:
+          - org.springframework.web.server.ResponseStatusException
         permitted-number-of-calls-in-half-open-state: 2
         register-health-indicator: true
         # OpenAI sập mà health DOWN thì hệ thống báo sập khởi động lại backend vô ích.

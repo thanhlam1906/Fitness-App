@@ -67,6 +67,8 @@ class AssistantServiceIntegrationTest extends PostgresIntegrationTest {
 	@Autowired
 	private AssistantTools assistantTools;
 	@Autowired
+	private com.fitness.assistant.service.tools.ToolCallLog toolCallLog;
+	@Autowired
 	private JdbcTemplate jdbc;
 	@MockitoBean
 	private ChatModel chatModel;
@@ -111,6 +113,85 @@ class AssistantServiceIntegrationTest extends PostgresIntegrationTest {
 		// lúc khởi tạo bean đã tự đọc metadata (getDefaultOptions) trên mock, không liên quan gì
 		// đến việc có gọi model để sinh câu trả lời hay không.
 		verify(chatModel, never()).call(any(org.springframework.ai.chat.prompt.Prompt.class));
+	}
+
+	/**
+	 * Eval 12-31 vòng 13, 14: lên thực đơn nhận một lỗi rồi mô hình trả lời bằng chữ, người dùng không có thẻ. Nhắc
+	 * một lần, kèm đúng câu lỗi: lần nhắc không thấy kết quả công cụ của vòng trước.
+	 */
+	@Test
+	void ask_lenThucDonLoiRoiTraLoiChu_nhacSuaKemLoi() {
+		UUID userId = newAuthedUser(Role.USER).userId();
+		asUser(userId);
+		when(chatModel.call(any(org.springframework.ai.chat.prompt.Prompt.class))).thenAnswer(inv -> {
+			toolCallLog.markPlanContext();
+			toolCallLog.record("proposeMealPlan", "lỗi");
+			toolCallLog.setPlanError("Bữa BREAKFAST ngày 2027-01-01 chưa có món chính (MAIN)");
+			return reply("Sáng mai bạn ăn phở bò nhé.");
+		}).thenReturn(reply("Mình đã lên thực đơn."));
+
+		assistantService.ask(userId, UUID.randomUUID(), "sáng mai ăn gì cho đủ đạm");
+
+		org.mockito.ArgumentCaptor<org.springframework.ai.chat.prompt.Prompt> sent =
+				org.mockito.ArgumentCaptor.forClass(org.springframework.ai.chat.prompt.Prompt.class);
+		verify(chatModel, times(2)).call(sent.capture());
+		assertThat(sent.getAllValues().get(1).getContents()).contains("chưa có món chính (MAIN)");
+	}
+
+	/** Soát 12-31: đã hết số lần thử thì lần gửi sau chắc chắn bị dừng, nhắc chỉ làm lượt dài thêm. */
+	@Test
+	void ask_lenThucDonHetLanThu_khongNhac() {
+		UUID userId = newAuthedUser(Role.USER).userId();
+		asUser(userId);
+		when(chatModel.call(any(org.springframework.ai.chat.prompt.Prompt.class))).thenAnswer(inv -> {
+			toolCallLog.markPlanContext();
+			for (int i = 0; i < 8; i++) {
+				toolCallLog.record("proposeMealPlan", "lỗi");
+			}
+			toolCallLog.setPlanError("Bữa LUNCH ngày 2027-01-01 chưa có món chính (MAIN)");
+			return reply("Mình chưa lên được thực đơn.");
+		});
+
+		assistantService.ask(userId, UUID.randomUUID(), "lên thực đơn tuần này");
+
+		verify(chatModel, times(1)).call(any(org.springframework.ai.chat.prompt.Prompt.class));
+	}
+
+	/**
+	 * Soát 12-31: lên thẻ xong, ghi Không ăn làm bỏ thẻ vì có món dính, mô hình trả lời bằng chữ thì người dùng mất thẻ
+	 * vừa xin. Nhắc lên lại.
+	 */
+	@Test
+	void ask_theBiBoVaTraLoiChu_nhacLenLai() {
+		UUID userId = newAuthedUser(Role.USER).userId();
+		asUser(userId);
+		when(chatModel.call(any(org.springframework.ai.chat.prompt.Prompt.class))).thenAnswer(inv -> {
+			toolCallLog.markPlanContext();
+			toolCallLog.record("proposeMealPlan", "ok");
+			toolCallLog.record("updateFoodPreference", "ghi Thịt heo");
+			toolCallLog.setRedoDays(List.of(java.time.LocalDate.now()));
+			return reply("Mình đã ghi Thịt heo vào Không ăn.");
+		}).thenReturn(reply("Mình đã lên lại thực đơn."));
+
+		assistantService.ask(userId, UUID.randomUUID(), "lên thực đơn tuần này, à mình không ăn thịt heo");
+
+		verify(chatModel, times(2)).call(any(org.springframework.ai.chat.prompt.Prompt.class));
+	}
+
+	/** Eval 12-31 vòng 9: mô hình gửi 2-5 lần lên thực đơn song song trong một lượt, đốt hết số lần thử. */
+	@Test
+	void ask_tatGoiCongCuSongSong() {
+		UUID userId = newAuthedUser(Role.USER).userId();
+		asUser(userId);
+		stubModelReply("Squat giữ lưng thẳng.");
+
+		assistantService.ask(userId, UUID.randomUUID(), "squat đúng kỹ thuật là thế nào");
+
+		org.mockito.ArgumentCaptor<org.springframework.ai.chat.prompt.Prompt> sent =
+				org.mockito.ArgumentCaptor.forClass(org.springframework.ai.chat.prompt.Prompt.class);
+		verify(chatModel).call(sent.capture());
+		assertThat(sent.getValue().getOptions()).isInstanceOfSatisfying(
+				org.springframework.ai.openai.OpenAiChatOptions.class, o -> assertThat(o.getParallelToolCalls()).isFalse());
 	}
 
 	@Test

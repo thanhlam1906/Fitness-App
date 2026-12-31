@@ -48,6 +48,12 @@ public class ToolCallLog {
 	private final ThreadLocal<Map<String, UUID>> idOf = ThreadLocal.withInitial(HashMap::new);
 	// Lần proposeMealPlan gần nhất của lượt sai chỗ chọn món: lần gửi sau ghép vào đây (AssistantTools.merge).
 	private final ThreadLocal<List<AssistantTools.PlanDay>> failedDraft = new ThreadLocal<>();
+	/** Bản gửi lỗi gần nhất, mọi loại lỗi; failedDraft chỉ giữ bản lỗi được ghép. */
+	private final ThreadLocal<List<AssistantTools.PlanDay>> lastFailed = new ThreadLocal<>();
+	/** Câu lỗi của lần lên thực đơn gần nhất trong lượt; null khi lần đó thành công hay đã dừng. */
+	private final ThreadLocal<String> planError = new ThreadLocal<>();
+	/** Các ngày của thẻ phải lên lại vì có món dính mục vừa ghi; thẻ mới phải đủ các ngày đó. */
+	private final ThreadLocal<List<java.time.LocalDate>> redoDays = new ThreadLocal<>();
 
 	/** Nhiều bài hơn thế thì thẻ thành bức tường chữ trong khung chat. */
 	public static final int MAX_EXERCISE_CARDS = 3;
@@ -113,6 +119,21 @@ public class ToolCallLog {
 		return Boolean.TRUE.equals(planContext.get()) && !toolNames.get().contains("proposeMealPlan");
 	}
 
+	/** Câu lỗi khi lượt lấy bối cảnh thực đơn, lần lên gần nhất bị trả lỗi và chưa có thẻ; không thì null. */
+	public String planErrorWithoutCard() {
+		return Boolean.TRUE.equals(planContext.get()) && card.get() == null ? planError.get() : null;
+	}
+
+	/** Thẻ có món dính mục vừa ghi đã bị bỏ (hay thẻ chờ phải lên lại) mà lượt chưa có thẻ mới. */
+	public boolean redoWithoutCard() {
+		List<java.time.LocalDate> days = redoDays.get();
+		return days != null && !days.isEmpty() && card.get() == null;
+	}
+
+	public void setPlanError(String error) {
+		planError.set(error);
+	}
+
 	/** Mã của id trong lượt này ("M12"); cùng id luôn cùng mã. */
 	public String code(String prefix, UUID id) {
 		return codeOf.get().computeIfAbsent(id, k -> {
@@ -144,6 +165,22 @@ public class ToolCallLog {
 		failedDraft.set(days);
 	}
 
+	public List<AssistantTools.PlanDay> lastFailed() {
+		return lastFailed.get();
+	}
+
+	public void setLastFailed(List<AssistantTools.PlanDay> days) {
+		lastFailed.set(days);
+	}
+
+	public List<java.time.LocalDate> redoDays() {
+		return redoDays.get();
+	}
+
+	public void setRedoDays(List<java.time.LocalDate> days) {
+		redoDays.set(days);
+	}
+
 	public List<String> toolNames() {
 		return List.copyOf(toolNames.get());
 	}
@@ -164,5 +201,8 @@ public class ToolCallLog {
 		codeOf.remove();
 		idOf.remove();
 		failedDraft.remove();
+		lastFailed.remove();
+		redoDays.remove();
+		planError.remove();
 	}
 }

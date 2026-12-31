@@ -12,6 +12,7 @@ import java.util.UUID;
 public record MealPlanContextResponse(LocalDate from, LocalDate to, String note, MealTotalsResponse target,
 		List<String> meals, List<String> avoid, List<String> allergies, List<FoodLineResponse> foods, List<DayLineResponse> days) {
 
+	/** kind: loại món, món nền ghi BASE, canh ghi SOUP (MealPlanService.shownKind). */
 	public record FoodLineResponse(UUID id, String nameVi, String portionLabel, int kcal, int proteinG, int carbG, int fatG,
 			String kind) {
 	}
@@ -19,6 +20,8 @@ public record MealPlanContextResponse(LocalDate from, LocalDate to, String note,
 	public record DayLineResponse(LocalDate date, List<EntryLineResponse> entries) {
 	}
 
-	public record EntryLineResponse(UUID id, String meal, String nameVi, BigDecimal servings, boolean eaten) {
+	/** blocked: món dính Không ăn hay Dị ứng, theo tên hay nguyên liệu. */
+	public record EntryLineResponse(UUID id, String meal, String nameVi, BigDecimal servings, boolean eaten,
+			boolean blocked) {
 	}
 }

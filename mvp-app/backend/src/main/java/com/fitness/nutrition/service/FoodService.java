@@ -46,11 +46,14 @@ public class FoodService {
 			// Tên là UNIQUE: món đã xoá mềm mà tạo lại cùng tên thì bật lại với số mới, không thì xoá nhầm là mất hẳn.
 			existing.apply(name, r.portionLabel().strip(), r.kcal(), r.proteinG(), r.carbG(), r.fatG(), r.source().strip());
 			existing.setKind(r.kind());
+			existing.setIngredients(r.ingredients());
 			existing.activate();
 			return FoodResponse.from(existing);
 		}
-		return FoodResponse.from(foods.save(new Food(name, r.portionLabel().strip(), r.kcal(), r.proteinG(), r.carbG(),
-				r.fatG(), r.source().strip(), r.kind())));
+		Food food = new Food(name, r.portionLabel().strip(), r.kcal(), r.proteinG(), r.carbG(), r.fatG(),
+				r.source().strip(), r.kind());
+		food.setIngredients(r.ingredients());
+		return FoodResponse.from(foods.save(food));
 	}
 
 	@Transactional
@@ -62,6 +65,7 @@ public class FoodService {
 		}
 		food.apply(name, r.portionLabel().strip(), r.kcal(), r.proteinG(), r.carbG(), r.fatG(), r.source().strip());
 		food.setKind(r.kind());
+		food.setIngredients(r.ingredients());
 		return FoodResponse.from(food);
 	}
 

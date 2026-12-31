@@ -537,18 +537,21 @@ public class AssistantTools {
 	public record PlanDayLine(LocalDate date, List<PlanEntryLine> entries) {
 	}
 
-	public record PlanEntryLine(String code, String meal, String nameVi, boolean eaten) {
+	/** blocked: món dính Không ăn hay Dị ứng (code xét tên và nguyên liệu). */
+	public record PlanEntryLine(String code, String meal, String nameVi, boolean eaten, boolean blocked) {
 	}
 
 	/** foods: "LUNCH M12 Bún chả", có tên để mô hình biết món nào dính Không ăn. */
-	public record PendingDay(LocalDate date, List<String> foods, List<String> removeEntryIds) {
+	public record PendingDay(LocalDate date, List<String> foods, List<String> drop) {
 	}
 
 	public record PlanDay(
 			@ToolParam(description = "ngày yyyy-MM-dd") String date,
 			@ToolParam(required = false, description = "các bữa có món muốn thêm") List<PlanMeal> meals,
+			// Lược đồ xếp trường theo chữ cái: "drop" đứng trước "meals". Eval 12-31: mọi lần JSON hỏng đều hỏng ở trường
+			// bỏ món viết sau danh sách bữa vừa đóng.
 			@ToolParam(required = false, description = "mã các dòng dự kiến muốn bỏ (D…, eaten false)")
-			List<String> removeEntryIds) {
+			List<String> drop) {
 	}
 
 	public record PlanMeal(
@@ -568,30 +571,31 @@ public class AssistantTools {
 	public record MealPlanResult(String instruction, String error, String facts) {
 	}
 
-	/** pendingFoods: tên các món thêm của thẻ đang chờ, chỉ khi vừa ghi một mục và cuộc này có thẻ chờ. */
+	/** pendingFoods: các món của thẻ đang chờ dính mục vừa ghi (code xét tên và nguyên liệu); null khi không có món nào. */
 	public record PreferenceResult(String instruction, List<String> avoid, List<String> allergies,
 			List<String> pendingFoods) {
 	}
 
 	static final String INSTRUCTION_PLAN_CONTEXT = "Chọn món CHỈ trong foods, dùng đúng mã; đa dạng món giữa các bữa "
 			+ "và các ngày, không lặp cùng bộ món mỗi ngày, hợp mức ăn. kind của món: MAIN món chính, SIDE món kèm, FRUIT "
-			+ "trái cây, DRINK đồ uống, SWEET đồ ngọt. Bữa sáng, trưa, tối: một món MAIN, thêm một món SIDE nếu cần đạm; bữa "
-			+ "phụ: một món FRUIT, SIDE hay DRINK. KHÔNG tự chọn món SWEET, chỉ thêm khi người dùng gọi tên. Người dùng không "
-			+ "nói bữa nào thì mỗi ngày đủ các bữa trong meals, và đủ mọi ngày trong days. Mỗi món MAIN tự chọn có mặt tối đa "
+			+ "trái cây, DRINK đồ uống, SWEET đồ ngọt, BASE món nền ít đạm (cơm trắng, bún, miến), SOUP canh. Bữa sáng, "
+			+ "trưa, tối: một món MAIN, hay một món BASE kèm một món SIDE hoặc SOUP có đạm từ 6 g; BASE không đứng một mình. "
+			+ "Bữa phụ: một món FRUIT, SIDE hay DRINK, KHÔNG SOUP. KHÔNG tự chọn món SWEET, chỉ thêm khi người dùng gọi tên. Người dùng không "
+			+ "nói bữa nào thì mỗi ngày đủ các bữa trong meals, và đủ mọi ngày trong days. Mỗi món MAIN, BASE tự chọn có mặt tối đa "
 			+ "một nửa số ngày của thẻ, làm tròn lên (7 ngày: tối đa 4 ngày), nên xoay vòng món chính giữa các ngày. Chỉ dùng các bữa trong meals; người dùng chỉ nói "
 			+ "một bữa ('sáng mai ăn gì') thì chỉ gửi bữa đó. Món đang có trong days giữ thì không cần gửi; muốn "
-			+ "bỏ món chưa ăn (eaten false) thì đưa mã dòng vào removeEntryIds, không bỏ món đã ăn. pending là thẻ thực "
+			+ "bỏ món chưa ăn (eaten false) thì đưa mã dòng vào drop, không bỏ món đã ăn. pending là thẻ thực "
 			+ "đơn chưa đồng ý của cuộc trò chuyện này, CHỈ dùng khi người dùng đổi ý về chính thẻ đó (đổi món, bỏ món, "
 			+ "không ăn X): gửi lại đủ các món của pending, chỉ thay phần họ muốn đổi, món của pending không còn trong "
 			+ "foods thì thay món khác. Hỏi ngày hay bữa khác thì bỏ qua pending. Rồi gọi proposeMealPlan cho cả khoảng "
 			+ "ngày. Không tự tính calo hay khẩu phần, app tính. note khác "
-			+ "null thì nói lại note cho người dùng. avoid và allergies: app đã bỏ món có tên chứa các mục đó; món tên "
-			+ "không ghi nhưng thường có nguyên liệu đó cũng không chọn (thịt heo: Bún chả, Cơm tấm, Bánh mì thịt, Bánh "
-			+ "bao nhân thịt), món như vậy đang có trong days chưa ăn thì đưa mã dòng vào removeEntryIds.";
+			+ "null thì nói lại note cho người dùng. avoid và allergies: app đã bỏ khỏi foods mọi món có tên hay nguyên "
+			+ "liệu dính các mục đó. Dòng trong days có blocked true là món dính các mục đó: chưa ăn thì đưa mã dòng vào "
+			+ "drop.";
 	// 8: mô hình hay gửi 2-3 bản sửa cùng một lượt viết, mỗi bản tính một lần (eval 12-31 vòng 4: hết 4 lần khi chỉ còn
 	// thiếu một bữa). Giờ của lượt đã có PLAN_TIME_LIMIT_MS chặn.
-	static final int MAX_PLAN_TRIES = 8;
-	static final long PLAN_TIME_LIMIT_MS = 50_000;
+	public static final int MAX_PLAN_TRIES = 8;
+	public static final long PLAN_TIME_LIMIT_MS = 50_000;
 	static final String PLAN_STOP = "Dừng: đã thử nhiều lần chưa được. KHÔNG gọi proposeMealPlan nữa. Nói người dùng "
 			+ "chưa lên được thực đơn lần này, nêu ngắn lý do theo lỗi gần nhất, mời nói cụ thể hơn. KHÔNG nói số nào.";
 	static final String INSTRUCTION_PLAN_NO_TARGET = "Chưa có mức ăn mỗi ngày nên chưa lên được thực đơn. Mời người "
@@ -600,10 +604,9 @@ public class AssistantTools {
 			+ "bản thuần: đã lên thực đơn cho ngày nào, mời xem thẻ và bấm đồng ý. Không kể lại từng món, khẩu phần hay calo "
 			+ "từng ngày. "
 			+ "Số nào nói ra phải có trong facts, viết y như facts.";
-	static final String INSTRUCTION_PREF_PENDING = "Đã ghi vào Hồ sơ. Người dùng đang có thẻ thực đơn chờ đồng ý, "
-			+ "các món của thẻ ở pendingFoods. Xét TỪNG món trong pendingFoods: món nào thường nấu với mục vừa ghi dù tên "
-			+ "không ghi (thịt heo: Bún chả, Cơm tấm, Bánh mì thịt, Bánh bao, Chả giò, Canh nấu thịt) thì phải thay. PHẢI "
-			+ "gọi tiếp mealPlanContext rồi proposeMealPlan cho đúng các ngày của thẻ đó, thay các món đó, giữ phần còn "
+	static final String INSTRUCTION_PREF_PENDING = "Đã ghi vào Hồ sơ. Thẻ thực đơn đang chờ đồng ý có các món dính mục "
+			+ "vừa ghi, ở pendingFoods (app đã xét tên và nguyên liệu). PHẢI gọi tiếp mealPlanContext rồi proposeMealPlan "
+			+ "cho đúng các ngày của thẻ đó, thay ĐÚNG các món trong pendingFoods bằng món khác trong foods, giữ phần còn "
 			+ "lại. Rồi nói rõ đã ghi gì và đã đổi thẻ, ví dụ \"Mình đã ghi Thịt heo vào mục Không ăn trong Hồ sơ, và đổi "
 			+ "các món có thịt heo.\"";
 	static final String INSTRUCTION_PREF = "Đã ghi vào Hồ sơ. Nói rõ đã ghi gì, ví dụ \"Mình đã ghi Thịt heo vào mục "
@@ -649,7 +652,7 @@ public class AssistantTools {
 				offered.stream().map(f -> new PlanFoodLine(toolCallLog.code("M", f.id()), f.nameVi(), f.portionLabel(),
 						f.kcal(), f.proteinG(), f.carbG(), f.fatG(), f.kind())).toList(),
 				c.days().stream().map(d -> new PlanDayLine(d.date(), d.entries().stream().map(e -> new PlanEntryLine(
-						toolCallLog.code("D", e.id()), e.meal(), e.nameVi(), e.eaten())).toList())).toList(),
+						toolCallLog.code("D", e.id()), e.meal(), e.nameVi(), e.eaten(), e.blocked())).toList())).toList(),
 				pending);
 	}
 
@@ -686,17 +689,24 @@ public class AssistantTools {
 		if (toolCallLog.toolNames().stream().filter("proposeMealPlan"::equals).count() >= MAX_PLAN_TRIES
 				|| toolCallLog.turnMillis() > PLAN_TIME_LIMIT_MS) {
 			toolCallLog.record("proposeMealPlan", "dừng");
+			toolCallLog.setPlanError(null);
 			return new MealPlanResult(null, PLAN_STOP, null);
 		}
 		List<PlanDay> sent = merge(toolCallLog.failedDraft(), days);
+		// Eval 12-31: nhận lỗi rồi gửi lại y nguyên tới lúc hết giờ. Ghép xong vẫn y hệt lần lỗi trước thì nói thẳng.
+		boolean same = sent != null && sent.equals(toolCallLog.lastFailed());
 		try {
 			checkWeek(sent);
+			checkRedoDays(sent);
 			checkAskedMeals(sent);
 			MealPlanRequest draft = draftOf(sent);
 			MealPlanResponse plan = mealPlans.propose(currentUser.id(), draft, LocalDate.now());
 			checkWholeDays(draft, plan);
 			String facts = MealPlanText.facts(plan);
 			toolCallLog.setFailedDraft(null);
+			toolCallLog.setLastFailed(null);
+			toolCallLog.setRedoDays(null);
+			toolCallLog.setPlanError(null);
 			toolCallLog.recordCard(CardResponse.mealPlan(plan));
 			// Ghi cả facts (số kiểu Việt) lẫn khối số gốc làm căn cứ NumberGuard, như checkFoodImpact.
 			toolCallLog.record("proposeMealPlan", facts + " " + plan);
@@ -705,9 +715,17 @@ public class AssistantTools {
 			if (e instanceof MealPlanInvalidException m && m.partial()) {
 				toolCallLog.setFailedDraft(sent);
 			}
+			toolCallLog.setLastFailed(sent);
 			log.debug("proposeMealPlan trả lại: {}", e.getMessage());
 			toolCallLog.record("proposeMealPlan", "lỗi");
-			return new MealPlanResult(null, toolCallLog.coded(e.getMessage()), null);
+			String error = toolCallLog.coded(e.getMessage());
+			// Chỉ lỗi đổi món, đổi mã sửa được mới để nhắc: "ngày đã qua", "bữa chưa bật" thì mô hình đã trả lời đúng
+			// bằng chữ, nhắc chỉ làm nó gửi mãi tới lúc dừng (soát 12-31).
+			boolean fixable = e instanceof IllegalArgumentException
+					|| e instanceof MealPlanInvalidException invalid && invalid.partial();
+			toolCallLog.setPlanError(fixable ? error : null);
+			return new MealPlanResult(null, same ? "Lần này gửi y hệt lần trước nên vẫn sai, phải đổi món theo lỗi: " + error
+					: error, null);
 		}
 	}
 
@@ -730,14 +748,32 @@ public class AssistantTools {
 			// Thẻ vừa dựng trong lượt này có món vừa cấm (mô hình lên thẻ trước, ghi Không ăn sau): bỏ thẻ để lên lại,
 			// không thì luật một lượt một thẻ giữ món bị cấm.
 			CardResponse built = toolCallLog.card();
-			boolean redo = !drop && built != null && CardResponse.MEAL_PLAN.equals(built.kind())
-					&& addedNames(built.mealPlan()).stream().anyMatch(n -> FoodTerms.blocks(term, n));
-			if (redo) {
+			List<String> builtBlocked = drop || built == null || !CardResponse.MEAL_PLAN.equals(built.kind()) ? List.of()
+					: mealPlans.blockedNames(built.mealPlan(), List.of(term));
+			if (!builtBlocked.isEmpty()) {
 				toolCallLog.recordCard(null);
 			}
 			// Kiểm UI 12-29: chỉ dặn "còn nhờ đổi thì lên lại" thì mô hình ghi xong là hỏi lại, thẻ cũ vẫn còn món vừa cấm.
-			List<String> pending = drop ? null : redo ? addedNames(built.mealPlan())
-					: pendingHere(userId).map(m -> addedNames(cards.build(m.getCards(), userId).mealPlan())).orElse(null);
+			// Kiểm 12-31: để mô hình tự xét món nào có thịt heo thì lọt Bánh mì thịt mà vẫn nói đã đổi; code xét theo nguyên
+			// liệu, chỉ nhắc lên lại khi thẻ có món dính.
+			MealPlanResponse redo = null;
+			List<String> pending = null;
+			if (!drop && !builtBlocked.isEmpty()) {
+				redo = built.mealPlan();
+				pending = builtBlocked;
+			} else if (!drop) {
+				Optional<MealPlanResponse> card = pendingHere(userId).map(m -> cards.build(m.getCards(), userId).mealPlan());
+				List<String> names = card.map(p -> mealPlans.blockedNames(p, List.of(term))).orElse(List.of());
+				if (!names.isEmpty()) {
+					redo = card.get();
+					pending = names;
+				}
+			}
+			if (redo != null) {
+				// Eval 12-31 vòng 13: thẻ 7 ngày có món dính thịt heo, mô hình lên lại có 4 ngày, mất 3 ngày của thẻ cũ.
+				toolCallLog.setRedoDays(redo.days().stream().map(MealPlanResponse.DayResponse::date)
+						.filter(d -> !d.isBefore(LocalDate.now())).toList());
+			}
 			String instruction = pending != null ? INSTRUCTION_PREF_PENDING : INSTRUCTION_PREF;
 			return new PreferenceResult(kept ? "Người dùng nói KHÔNG ăn " + term + " nên app đã GHI vào danh sách, không "
 					+ "bỏ. KHÔNG gọi updateFoodPreference lại cho mục này. " + instruction : instruction, s.avoid(),
@@ -770,14 +806,9 @@ public class AssistantTools {
 			Stream.of(old.meals(), d.meals()).filter(java.util.Objects::nonNull).flatMap(List::stream)
 					.forEach(m -> meals.put(m.meal() == null ? null : m.meal().toUpperCase(Locale.ROOT), m));
 			byDate.put(d.date(), new PlanDay(d.date(), new ArrayList<>(meals.values()),
-					d.removeEntryIds() != null ? d.removeEntryIds() : old.removeEntryIds()));
+					d.drop() != null ? d.drop() : old.drop()));
 		}
 		return new ArrayList<>(byDate.values());
-	}
-
-	private static List<String> addedNames(MealPlanResponse plan) {
-		return plan.days().stream().flatMap(d -> d.added().stream()).map(MealPlanResponse.LineResponse::nameVi).distinct()
-				.toList();
 	}
 
 	/**
@@ -843,7 +874,7 @@ public class AssistantTools {
 							return new MealPlanRequest.ItemRequest(foodId, fixed != null ? fixed : pendingSweets.get(foodId));
 						}).toList()))
 						.toList(),
-				d.removeEntryIds() == null ? List.of() : d.removeEntryIds().stream().map(x -> id(x, "dòng")).toList()))
+				d.drop() == null ? List.of() : d.drop().stream().map(x -> id(x, "dòng")).toList()))
 				.toList());
 	}
 
@@ -984,6 +1015,33 @@ public class AssistantTools {
 			throw new MealPlanInvalidException("Người dùng xin cả tuần: thẻ phải đủ " + WEEK_DAYS + " ngày liền nhau, từ "
 					+ first + " đến " + first.plusDays(WEEK_DAYS - 1) + ", còn thiếu ngày " + String.join(", ", missing)
 					+ ". Chỉ gửi các ngày đó, mỗi ngày đủ " + meals + "; app giữ các ngày đã gửi.", true);
+		}
+	}
+
+	/** Thẻ lên lại sau khi ghi Không ăn, Dị ứng phải đủ các ngày của thẻ cũ còn từ hôm nay. */
+	private void checkRedoDays(List<PlanDay> days) {
+		List<LocalDate> redo = toolCallLog.redoDays();
+		if (redo == null || redo.isEmpty() || days == null) {
+			return;
+		}
+		Set<LocalDate> sent = new HashSet<>();
+		days.forEach(d -> {
+			LocalDate date = dateOrNull(d.date());
+			if (date != null) {
+				sent.add(date);
+			}
+		});
+		// Có ngày ngoài thẻ cũ là người dùng xin ngày khác ("lên tuần sau"), không phải lên lại thẻ đó (soát 12-31).
+		if (sent.stream().anyMatch(d -> d.isBefore(redo.get(0)) || d.isAfter(redo.get(redo.size() - 1)))) {
+			toolCallLog.setRedoDays(null);
+			return;
+		}
+		List<String> missing = redo.stream().filter(d -> !sent.contains(d)).map(LocalDate::toString).toList();
+		if (!missing.isEmpty()) {
+			throw new MealPlanInvalidException("Thẻ đang chờ có các ngày từ " + redo.get(0) + " đến "
+					+ redo.get(redo.size() - 1) + ": thẻ lên lại phải đủ các ngày đó, còn thiếu ngày "
+					+ String.join(", ", missing) + ". Chỉ gửi các ngày đó, chép món của thẻ cũ trong pending, thay món dính "
+					+ "mục vừa ghi; app giữ các ngày đã gửi.", true);
 		}
 	}
 
