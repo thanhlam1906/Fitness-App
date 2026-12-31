@@ -191,7 +191,12 @@ class AssistantServiceIntegrationTest extends PostgresIntegrationTest {
 				org.mockito.ArgumentCaptor.forClass(org.springframework.ai.chat.prompt.Prompt.class);
 		verify(chatModel).call(sent.capture());
 		assertThat(sent.getValue().getOptions()).isInstanceOfSatisfying(
-				org.springframework.ai.openai.OpenAiChatOptions.class, o -> assertThat(o.getParallelToolCalls()).isFalse());
+				org.springframework.ai.openai.OpenAiChatOptions.class, o -> {
+					assertThat(o.getParallelToolCalls()).isFalse();
+					// Eval 12-31: khoảng 1 trên 15 câu OpenAI treo tới mốc 60 s rồi báo gián đoạn. Có trần thì lần sinh dài
+					// không dừng kết thúc sớm, đối số hỏng đi đường JSON hỏng như mọi lần khác.
+					assertThat(o.getMaxTokens()).isEqualTo(2000);
+				});
 	}
 
 	@Test

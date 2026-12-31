@@ -549,7 +549,7 @@ class MealPlanServiceIntegrationTest extends PostgresIntegrationTest {
 
 	/** Id các món gợi ý trong câu lỗi ("ví dụ <id> <tên>, <id> <tên>", "đổi sang <id> <tên>", "thêm <id> <tên>"); tên món thử của bài khác có thể chứa UUID. */
 	private static List<UUID> idsIn(String text) {
-		return java.util.regex.Pattern.compile("(?:ví dụ |, |: |đổi sang |nền |thêm )([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})")
+		return java.util.regex.Pattern.compile("(?:ví dụ |, |: |đổi sang |nền |thêm |bằng )([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})")
 				.matcher(text).results().map(r -> UUID.fromString(r.group(1))).toList();
 	}
 
@@ -590,7 +590,11 @@ class MealPlanServiceIntegrationTest extends PostgresIntegrationTest {
 				() -> plans.propose(user, draft(TODAY, "LUNCH", List.of(banhMi.getId()), List.of()), TODAY));
 
 		assertThat(e.partial()).isTrue();
-		assertThat(e.getMessage()).contains("Thịt heo");
+		assertThat(e.getMessage()).contains("Thịt heo")
+				// Eval 12-31 vòng 33: câu lỗi chỉ ghi tên món thì mô hình thay nhầm bữa phụ, bữa sáng giữ Bánh cuốn tới hết
+				// lượt. Ghi id (thành mã M…) để mô hình biết thay đúng mã nào.
+				// Soát 12-31: chữ "bỏ M5" dễ làm mô hình đưa mã món vào drop (chỗ bỏ dòng), nên ghi "thay ... bằng".
+				.contains("Bữa LUNCH ngày " + TODAY + " thay " + banhMi.getId() + " " + banhMi.getNameVi());
 		assertThat(idsIn(e.getMessage())).isNotEmpty().doesNotContain(banhMi.getId()).allSatisfy(id -> {
 			Food f = foods.findById(id).orElseThrow();
 			assertThat(f.getKind()).isEqualTo("MAIN");
@@ -690,8 +694,8 @@ class MealPlanServiceIntegrationTest extends PostgresIntegrationTest {
 		UUID user = user();
 		Food soup = food("Canh rau", "52", "7", "SIDE", "rau");
 
-		assertThat(errorOf(user, draft(TODAY, "SNACK", List.of(soup.getId()), List.of()))).contains(soup.getNameVi())
-				.contains("SNACK");
+		assertThat(errorOf(user, draft(TODAY, "SNACK", List.of(soup.getId()), List.of())))
+				.contains("Bữa SNACK ngày " + TODAY + " thay " + soup.getId() + " " + soup.getNameVi());
 	}
 
 	/**

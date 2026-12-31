@@ -54,6 +54,8 @@ public class ToolCallLog {
 	private final ThreadLocal<String> planError = new ThreadLocal<>();
 	/** Các ngày của thẻ phải lên lại vì có món dính mục vừa ghi; thẻ mới phải đủ các ngày đó. */
 	private final ThreadLocal<List<java.time.LocalDate>> redoDays = new ThreadLocal<>();
+	/** Thẻ phải lên lại đó, làm bản nháp sẵn cho proposeMealPlan (AssistantTools.redoDraft). */
+	private final ThreadLocal<com.fitness.nutrition.dto.MealPlanResponse> redoCard = new ThreadLocal<>();
 
 	/** Nhiều bài hơn thế thì thẻ thành bức tường chữ trong khung chat. */
 	public static final int MAX_EXERCISE_CARDS = 3;
@@ -181,6 +183,15 @@ public class ToolCallLog {
 		redoDays.set(days);
 	}
 
+	/** null khi không còn phải lên lại thẻ (redoDays đã bỏ: thẻ đã lên, hay người dùng xin ngày khác). */
+	public com.fitness.nutrition.dto.MealPlanResponse redoCard() {
+		return redoDays.get() == null ? null : redoCard.get();
+	}
+
+	public void setRedoCard(com.fitness.nutrition.dto.MealPlanResponse card) {
+		redoCard.set(card);
+	}
+
 	public List<String> toolNames() {
 		return List.copyOf(toolNames.get());
 	}
@@ -203,6 +214,7 @@ public class ToolCallLog {
 		failedDraft.remove();
 		lastFailed.remove();
 		redoDays.remove();
+		redoCard.remove();
 		planError.remove();
 	}
 }

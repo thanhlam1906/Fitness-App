@@ -127,8 +127,9 @@ public class AssistantService {
 			FormCheckFacts formCheckFacts, ReviewService reviews, VideoReviewRequestRepository reviewRequests) {
 		// Eval 12-31 vòng 9: mô hình gửi 2-5 lần lên thực đơn song song trong một lượt (mỗi ngày một lần, hay hai lần y
 		// nhau), đốt hết số lần thử. Một lần một công cụ thì mỗi lần gửi đã thấy lỗi của lần trước.
+		// Trần độ dài: eval 12-31 khoảng 1 trên 15 câu treo tới mốc 60 s; thẻ cả tuần chừng 600-1.000 token, 2.000 còn dư.
 		this.chatClient = chatClientBuilder.defaultSystem(SYSTEM_PROMPT).defaultTools(assistantTools)
-				.defaultOptions(OpenAiChatOptions.builder().parallelToolCalls(false).build()).build();
+				.defaultOptions(OpenAiChatOptions.builder().parallelToolCalls(false).maxTokens(2000).build()).build();
 		this.safetyGate = safetyGate;
 		this.retriever = retriever;
 		this.toolCallLog = toolCallLog;
@@ -254,7 +255,7 @@ public class AssistantService {
 			+ "ý. Lỗi:\n%s\nGọi mealPlanContext rồi proposeMealPlan lại, sửa đúng theo lỗi đó, KHÔNG viết thực đơn thành "
 			+ "chữ, KHÔNG hỏi lại người dùng. Xong thì trả lời 1-2 câu.";
 	static final String PLAN_REDO_NUDGE = "Thẻ thực đơn có món dính mục người dùng vừa ghi đã bị bỏ nên người dùng chưa "
-			+ "có thẻ để bấm đồng ý. Gọi mealPlanContext rồi proposeMealPlan lại cho đúng các ngày đó, thay món dính, "
+			+ "có thẻ để bấm đồng ý. Gọi mealPlanContext rồi proposeMealPlan CHỈ với các bữa có món dính, app giữ sẵn các bữa khác, "
 			+ "KHÔNG viết thực đơn thành chữ. Xong thì trả lời 1-2 câu.";
 	/** Một lần lấy bối cảnh và một lần viết lại thực đơn cả tuần, theo eval 12-31 (mỗi lần gửi cả tuần khoảng 11 s). */
 	static final long PLAN_FIX_MARGIN_MS = 20_000;

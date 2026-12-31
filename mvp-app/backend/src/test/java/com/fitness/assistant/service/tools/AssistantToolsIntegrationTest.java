@@ -1061,14 +1061,39 @@ class AssistantToolsIntegrationTest extends PostgresIntegrationTest {
 
 		assertThat(r.instruction()).contains("PHẢI gọi tiếp mealPlanContext");
 		// Kiểm 12-31: mô hình tự xét món nào có thịt heo thì để lọt Bánh mì thịt, Bánh cuốn, Cơm tấm mà vẫn nói đã đổi.
-		// Code xét theo tên và nguyên liệu, đưa đúng các món phải thay.
-		assertThat(r.pendingFoods()).containsExactly(pork.getNameVi());
+		// Code xét theo tên và nguyên liệu, đưa đúng các bữa phải thay.
+		assertThat(r.pendingFoods()).singleElement().asString().startsWith("bữa LUNCH ngày " + LocalDate.now() + ": M")
+				.endsWith(pork.getNameVi() + " (dính)");
 		toolCallLog.clear();
 	}
 
-	/** Eval 12-31 vòng 13: thẻ 7 ngày có món dính thịt heo, mô hình lên lại có 4 ngày, mất 3 ngày của thẻ cũ. */
+	/** Soát 12-31: chỉ nêu món dính thì mô hình gửi bữa chỉ có món thay, mất các món giữ của bữa đó. Nêu cả bữa kèm mã. */
 	@Test
-	void updateFoodPreference_lenLaiTheCho_phaiDuNgayCuaThe() {
+	void updateFoodPreference_dangCoTheCho_neuCaBuaKemMa() {
+		UUID userId = planUser();
+		Food pork = foods.save(new Food("Bánh mì thử " + UUID.randomUUID(), "1 ổ", new BigDecimal("380"),
+				new BigDecimal("18"), new BigDecimal("45"), new BigDecimal("15"), "https://nguon.test"));
+		pork.setIngredients("bột mì, thịt heo");
+		foods.save(pork);
+		Food egg = foods.save(new Food("Trứng luộc thử " + UUID.randomUUID(), "1 quả", new BigDecimal("77"),
+				new BigDecimal("6"), BigDecimal.ONE, new BigDecimal("5"), "https://nguon.test", "SIDE"));
+		tools.proposeMealPlan(List.of(day(LocalDate.now().toString(), "LUNCH", codeOf(pork), codeOf(egg))));
+		toolCallLog.setThreadId(savePendingCard(userId));
+
+		AssistantTools.PreferenceResult r = tools.updateFoodPreference("Thịt heo", "AVOID", null);
+
+		assertThat(r.pendingFoods()).singleElement().asString().contains(pork.getNameVi() + " (dính)")
+				.containsPattern("M\\d+ " + java.util.regex.Pattern.quote(egg.getNameVi()))
+				.doesNotContain(egg.getNameVi() + " (dính)");
+		toolCallLog.clear();
+	}
+
+	/**
+	 * Eval 12-31 vòng 13: thẻ 7 ngày có món dính thịt heo, mô hình lên lại có 4 ngày, mất 3 ngày của thẻ cũ. Vòng 29-34:
+	 * mô hình chép lại cả tuần thì hỏng 10/10 vòng. App giữ sẵn thẻ cũ, mô hình chỉ gửi bữa cần đổi.
+	 */
+	@Test
+	void updateFoodPreference_lenLaiTheCho_chiGuiBuaDoi_giuNgayKhac() {
 		UUID userId = planUser();
 		Food pork = foods.save(new Food("Bánh mì thử " + UUID.randomUUID(), "1 ổ", new BigDecimal("380"),
 				new BigDecimal("18"), new BigDecimal("45"), new BigDecimal("15"), "https://nguon.test"));
@@ -1082,12 +1107,118 @@ class AssistantToolsIntegrationTest extends PostgresIntegrationTest {
 		toolCallLog.setThreadId(savePendingCard(userId));
 		tools.updateFoodPreference("Thịt heo", "AVOID", null);
 
+		// Thẻ cũ không đưa lại trong bối cảnh: có nó thì mô hình chép cả tuần, kèm món dính.
+		assertThat(tools.mealPlanContext(null, null).pending()).isNull();
+
 		AssistantTools.MealPlanResult r = tools.proposeMealPlan(List.of(day(today, "LUNCH", codeOf(second))));
 
-		assertThat(r.error()).contains("còn thiếu ngày " + tomorrow);
-		// Gửi thêm đúng ngày thiếu là đủ: app giữ ngày đã gửi.
-		assertThat(tools.proposeMealPlan(List.of(day(tomorrow, "LUNCH", codeOf(first)))).error()).isNull();
+		assertThat(r.error()).isNull();
+		assertThat(toolCallLog.card().mealPlan().days()).extracting(d -> d.date().toString(), d -> d.added().stream()
+				.map(com.fitness.nutrition.dto.MealPlanResponse.LineResponse::foodId).toList())
+				.containsExactly(org.assertj.core.groups.Tuple.tuple(today, List.of(second.getId())),
+						org.assertj.core.groups.Tuple.tuple(tomorrow, List.of(first.getId())));
 		toolCallLog.clear();
+	}
+
+	/** Mô hình không gửi bữa có món dính: món dính còn trong bản giữ sẵn, câu lỗi chỉ đúng bữa và món thay. */
+	@Test
+	void updateFoodPreference_lenLaiTheCho_quenBuaDinh_loiChiDungBua() {
+		UUID userId = planUser();
+		Food pork = foods.save(new Food("Bánh mì thử " + UUID.randomUUID(), "1 ổ", new BigDecimal("380"),
+				new BigDecimal("18"), new BigDecimal("45"), new BigDecimal("15"), "https://nguon.test"));
+		pork.setIngredients("bột mì, thịt heo");
+		foods.save(pork);
+		Food first = planFood();
+		String today = LocalDate.now().toString();
+		String tomorrow = LocalDate.now().plusDays(1).toString();
+		tools.proposeMealPlan(List.of(day(today, "LUNCH", codeOf(pork)), day(tomorrow, "LUNCH", codeOf(first))));
+		toolCallLog.setThreadId(savePendingCard(userId));
+		tools.updateFoodPreference("Thịt heo", "AVOID", null);
+		tools.mealPlanContext(null, null);
+
+		AssistantTools.MealPlanResult r = tools.proposeMealPlan(List.of(day(tomorrow, "LUNCH", codeOf(first))));
+
+		// Món dính đã bị lọc khỏi foods nên không lấy mã bằng codeOf được: câu lỗi phải có mã M… ngay trước tên món.
+		assertThat(r.error()).containsPattern("Bữa LUNCH ngày " + today + " thay M\\d+ " + java.util.regex.Pattern.quote(
+				pork.getNameVi())).contains("bằng");
+		toolCallLog.clear();
+	}
+
+	/**
+	 * Soát 12-31: thẻ chờ dựng từ lượt trước; trước khi ghi Không ăn, admin tắt một món, người dùng tắt bữa phụ và tích
+	 * đã ăn một dòng thẻ định bỏ. Bản giữ sẵn còn các thứ đó thì mỗi lần gửi lại vẫn lỗi tới lúc dừng.
+	 */
+	@Test
+	void updateFoodPreference_lenLaiTheCho_boThuKhongConDung() {
+		UUID userId = planUser();
+		Food pork = foods.save(new Food("Bánh mì thử " + UUID.randomUUID(), "1 ổ", new BigDecimal("380"),
+				new BigDecimal("18"), new BigDecimal("45"), new BigDecimal("15"), "https://nguon.test"));
+		pork.setIngredients("bột mì, thịt heo");
+		foods.save(pork);
+		Food fruit = foods.save(new Food("Cam thử " + UUID.randomUUID(), "1 quả", new BigDecimal("60"), BigDecimal.ONE,
+				new BigDecimal("15"), BigDecimal.ZERO, "https://nguon.test", "FRUIT"));
+		Food gone = planFood();
+		Food other = planFood();
+		LocalDate tomorrow = LocalDate.now().plusDays(1);
+		UUID entry = mealService.add(userId, tomorrow, List.of(new com.fitness.nutrition.dto.MealAddRequest.ItemRequest(
+				"BREAKFAST", planFood().getId(), BigDecimal.ONE, false))).get(0).id();
+		String entryCode = tools.mealPlanContext(LocalDate.now().toString(), tomorrow.toString()).days().get(1)
+				.entries().get(0).code();
+		String today = LocalDate.now().toString();
+		assertThat(tools.proposeMealPlan(List.of(
+				new AssistantTools.PlanDay(today, List.of(new AssistantTools.PlanMeal("LUNCH", List.of(
+						new AssistantTools.PlanFood(codeOf(pork), null, null))), new AssistantTools.PlanMeal("SNACK",
+								List.of(new AssistantTools.PlanFood(codeOf(fruit), null, null)))), null),
+				new AssistantTools.PlanDay(tomorrow.toString(), List.of(new AssistantTools.PlanMeal("LUNCH", List.of(
+						new AssistantTools.PlanFood(codeOf(other), null, null))), new AssistantTools.PlanMeal("DINNER",
+								List.of(new AssistantTools.PlanFood(codeOf(gone), null, null)))), List.of(entryCode))))
+				.error()).isNull();
+		toolCallLog.setThreadId(savePendingCard(userId));
+		gone.deactivate();
+		foods.save(gone);
+		nutritionSettings.patch(userId, new com.fitness.nutrition.dto.NutritionPrefsRequest(
+				List.of("BREAKFAST", "LUNCH", "DINNER"), null, null));
+		mealService.patch(userId, entry, new com.fitness.nutrition.dto.MealPatchRequest(null, null, true));
+		tools.updateFoodPreference("Thịt heo", "AVOID", null);
+
+		AssistantTools.MealPlanResult r = tools.proposeMealPlan(List.of(day(today, "LUNCH", codeOf(planFood()))));
+
+		assertThat(r.error()).isNull();
+		toolCallLog.clear();
+	}
+
+	/** Soát 12-31: thẻ vừa dựng trong lượt có đồ ngọt người dùng xin, bị bỏ vì món dính: lên lại không bắt bỏ đồ ngọt. */
+	@Test
+	void updateFoodPreference_theVuaDungCoDoNgotXin_lenLaiGiuDoNgot() {
+		planUser();
+		Food pork = foods.save(new Food("Cơm chiên thịt heo thử " + UUID.randomUUID(), "1 đĩa", new BigDecimal("650"),
+				new BigDecimal("25"), new BigDecimal("80"), new BigDecimal("22"), "https://nguon.test"));
+		Food tea = foods.save(new Food("Trà sữa thử " + UUID.randomUUID(), "1 ly", new BigDecimal("300"),
+				new BigDecimal("2"), new BigDecimal("50"), new BigDecimal("9"), "https://nguon.test", "SWEET"));
+		// Nói rõ hai bữa: không thì luật cả ngày đủ calo đòi thêm bữa, ngoài điều test này xét.
+		toolCallLog.setQuestion("bữa trưa với bữa phụ hôm nay có trà sữa nhé, à mình không ăn thịt heo");
+		String today = LocalDate.now().toString();
+		assertThat(tools.proposeMealPlan(List.of(new AssistantTools.PlanDay(today, List.of(
+				new AssistantTools.PlanMeal("LUNCH", List.of(new AssistantTools.PlanFood(codeOf(pork), null, null))),
+				new AssistantTools.PlanMeal("SNACK", List.of(new AssistantTools.PlanFood(codeOf(tea), true, null)))),
+				null))).error()).isNull();
+		tools.updateFoodPreference("Thịt heo", "AVOID", null);
+
+		AssistantTools.MealPlanResult r = tools.proposeMealPlan(List.of(day(today, "LUNCH", codeOf(planFood()))));
+
+		assertThat(r.error()).isNull();
+		toolCallLog.clear();
+	}
+
+	/** Soát 12-31: mô hình hay gửi "drop": [] khi gửi lại một bữa; mảng rỗng không xoá các dòng bỏ của bản nháp. */
+	@Test
+	void merge_dropRong_giuDropCu() {
+		List<AssistantTools.PlanDay> before = List.of(new AssistantTools.PlanDay("2027-01-01", List.of(),
+				List.of("D1")));
+		List<AssistantTools.PlanDay> now = List.of(new AssistantTools.PlanDay("2027-01-01",
+				List.of(new AssistantTools.PlanMeal("LUNCH", List.of())), List.of()));
+
+		assertThat(AssistantTools.merge(before, now).get(0).drop()).containsExactly("D1");
 	}
 
 	/** Soát 12-31: ghi Không ăn rồi xin tuần khác thì không bắt đủ ngày của thẻ cũ, không thì không lên được thẻ nào. */
@@ -1181,7 +1312,7 @@ class AssistantToolsIntegrationTest extends PostgresIntegrationTest {
 		AssistantTools.PreferenceResult r = tools.updateFoodPreference("Thịt heo", "AVOID", null);
 
 		assertThat(toolCallLog.card()).isNull();
-		assertThat(r.pendingFoods()).containsExactly(pork.getNameVi());
+		assertThat(r.pendingFoods()).singleElement().asString().endsWith(pork.getNameVi() + " (dính)");
 		toolCallLog.clear();
 	}
 

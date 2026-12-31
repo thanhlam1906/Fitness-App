@@ -256,11 +256,12 @@ public class MealPlanService {
 							+ ": món đang có giữ nguyên thì không gửi lại, muốn đổi thì đưa id dòng vào drop");
 				}
 				// Eval 12-31 vòng 9: lỗi riêng "chọn món khác" thì mô hình gửi lại y nguyên 4 lần. Gom với lỗi khác, nêu sẵn
-				// món cùng loại không dính.
+				// món cùng loại không dính. Vòng 33: chỉ ghi tên món thì mô hình thay nhầm bữa khác; ghi id (thành mã M…).
+				// "thay", không "bỏ": "bỏ M5" dễ làm mô hình đưa mã món vào drop, chỗ bỏ dòng (soát 12-31).
 				pool.blocked().stream().filter(t -> FoodTerms.blocks(t, food)).findFirst().ifPresent(t -> problems.add(
-						"Món " + food.getNameVi() + " bữa " + m.meal() + " ngày " + date + " dính mục " + t
-								+ " của người dùng: " + (MAIN.equals(food.getKind()) ? "đổi sang " + swapFor(date, m.meal(), pool)
-										: "đổi sang món khác trong foods" + pool.examples(other -> other.getKind()
+						"Bữa " + m.meal() + " ngày " + date + " thay " + food.getId() + " " + food.getNameVi() + " (dính mục "
+								+ t + " của người dùng) bằng " + (MAIN.equals(food.getKind()) ? swapFor(date, m.meal(), pool)
+										: "món khác trong foods" + pool.examples(other -> other.getKind()
 												.equals(food.getKind()) && !SWEET.equals(other.getKind()), date + m.meal()))));
 				if (f.fixedServings() != null) {
 					try {
@@ -282,8 +283,8 @@ public class MealPlanService {
 					// Kiểm 12-31: Canh rau xanh nấu thịt làm bữa phụ. ponytail: nhận canh theo chữ đầu tên; admin thêm
 					// súp, lẩu thì cần loại món riêng.
 					if ("SNACK".equals(m.meal()) && soup(food.getNameVi())) {
-						problems.add("Món " + food.getNameVi() + " là canh, ăn với cơm ở bữa chính, không làm bữa SNACK ngày "
-								+ date + ": đổi sang trái cây, sữa chua hay đồ uống trong foods");
+						problems.add("Bữa SNACK ngày " + date + " thay " + food.getId() + " " + food.getNameVi()
+								+ " (canh ăn với cơm ở bữa chính) bằng trái cây, sữa chua hay đồ uống trong foods");
 					}
 				}
 				BigDecimal fixed = f.fixedServings() == null && DRINK.equals(food.getKind()) ? BigDecimal.ONE
