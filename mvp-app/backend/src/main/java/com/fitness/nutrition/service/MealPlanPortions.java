@@ -19,14 +19,21 @@ public final class MealPlanPortions {
 	public record Nutrients(double kcal, double proteinG, double carbG, double fatG) {
 	}
 
-	/** fixedServings khác null: món người dùng gọi đích danh, code không chỉnh. */
-	public record NewFood(String meal, Nutrients perServing, BigDecimal fixedServings) {
+	/**
+	 * fixedServings khác null: code không chỉnh (món người dùng gọi đích danh, đồ uống trợ lý tự chọn). maxServings:
+	 * trần khẩu phần của món, trái cây 2 phần (kiểm 12-31: 300 g sầu riêng, 3 quả chuối).
+	 */
+	public record NewFood(String meal, Nutrients perServing, BigDecimal fixedServings, double maxServings) {
+
+		public NewFood(String meal, Nutrients perServing, BigDecimal fixedServings) {
+			this(meal, perServing, fixedServings, MAX);
+		}
 	}
 
 	static final Map<String, Double> SHARE = Map.of("BREAKFAST", 0.25, "LUNCH", 0.35, "DINNER", 0.30, "SNACK", 0.10);
 
 	private static final double MIN = 0.5;
-	private static final double MAX = 3;
+	static final double MAX = 3;
 	private static final double STEP = 0.5;
 	private static final int MAX_ROUNDS = 200;
 	private static final Nutrients NONE = new Nutrients(0, 0, 0, 0);
@@ -64,7 +71,7 @@ public final class MealPlanPortions {
 	}
 
 	/**
-	 * Bắt đầu 1 phần, mỗi vòng thử mọi bước ±0,5 trên mọi món chỉnh được (giữ trong 0,5–3), lấy bước làm cost giảm
+	 * Bắt đầu 1 phần, mỗi vòng thử mọi bước ±0,5 trên mọi món chỉnh được (giữ từ 0,5 tới trần của món), lấy bước làm cost giảm
 	 * nhiều nhất; hoà thì món đứng trước, bước trừ trước bước cộng. Dừng khi không bước nào giảm cost. Món giữ lại đã
 	 * vượt phần của bữa thì món mới ở mức thấp nhất.
 	 */
@@ -85,7 +92,7 @@ public final class MealPlanPortions {
 			for (int i : free) {
 				for (double step : new double[] { -STEP, STEP }) {
 					double next = s[i] + step;
-					if (next < MIN || next > MAX) {
+					if (next < MIN || next > foods.get(i).maxServings()) {
 						continue;
 					}
 					s[i] = next;

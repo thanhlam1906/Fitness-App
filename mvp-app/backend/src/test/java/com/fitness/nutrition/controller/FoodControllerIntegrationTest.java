@@ -26,7 +26,7 @@ class FoodControllerIntegrationTest extends PostgresIntegrationTest {
 
 	static FoodRequest request(String name) {
 		return new FoodRequest(name, "1 tô", new BigDecimal("450"), new BigDecimal("27"), new BigDecimal("54"),
-				new BigDecimal("13"), "https://nguon.test/" + name);
+				new BigDecimal("13"), "https://nguon.test/" + name, "MAIN");
 	}
 
 	private HttpHeaders adminHeaders() {
@@ -63,7 +63,7 @@ class FoodControllerIntegrationTest extends PostgresIntegrationTest {
 		assertThat(created.active()).isTrue();
 
 		FoodRequest changed = new FoodRequest(created.nameVi(), "1 đĩa", new BigDecimal("630"), new BigDecimal("29"),
-				new BigDecimal("78"), new BigDecimal("22"), "https://nguon.test/com-tam");
+				new BigDecimal("78"), new BigDecimal("22"), "https://nguon.test/com-tam", "MAIN");
 		var updated = rest.exchange("/api/v1/admin/foods/" + created.id(), HttpMethod.PUT,
 				new HttpEntity<>(changed, admin), FoodResponse.class);
 		assertThat(updated.getStatusCode()).isEqualTo(HttpStatus.OK);
@@ -89,7 +89,7 @@ class FoodControllerIntegrationTest extends PostgresIntegrationTest {
 		rest.exchange("/api/v1/admin/foods/" + first.id(), HttpMethod.DELETE, new HttpEntity<>(admin), FoodResponse.class);
 
 		FoodRequest again = new FoodRequest(name, "1 tô", new BigDecimal("480"), BigDecimal.TEN, BigDecimal.TEN,
-				BigDecimal.ONE, "https://nguon.test/moi");
+				BigDecimal.ONE, "https://nguon.test/moi", "MAIN");
 		FoodResponse back = create(admin, again);
 
 		assertThat(back.id()).isEqualTo(first.id());
@@ -120,7 +120,7 @@ class FoodControllerIntegrationTest extends PostgresIntegrationTest {
 	@Test
 	void soAm_bi400() {
 		FoodRequest bad = new FoodRequest("Xôi " + UUID.randomUUID(), "1 gói", new BigDecimal("-1"), BigDecimal.ONE,
-				BigDecimal.ONE, BigDecimal.ONE, "https://nguon.test/xoi");
+				BigDecimal.ONE, BigDecimal.ONE, "https://nguon.test/xoi", "MAIN");
 
 		var response = rest.exchange("/api/v1/admin/foods", HttpMethod.POST, new HttpEntity<>(bad, adminHeaders()),
 				Map.class);
@@ -131,11 +131,30 @@ class FoodControllerIntegrationTest extends PostgresIntegrationTest {
 	@Test
 	void thieuNguon_bi400() {
 		FoodRequest bad = new FoodRequest("Bún bò " + UUID.randomUUID(), "1 tô", BigDecimal.TEN, BigDecimal.ONE,
-				BigDecimal.ONE, BigDecimal.ONE, " ");
+				BigDecimal.ONE, BigDecimal.ONE, " ", "MAIN");
 
 		var response = rest.exchange("/api/v1/admin/foods", HttpMethod.POST, new HttpEntity<>(bad, adminHeaders()),
 				Map.class);
 
 		assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+	}
+
+	@Test
+	void loaiMon_luuVaSua_loaiLa_bi400() {
+		HttpHeaders admin = adminHeaders();
+		String name = "Sinh tố bơ " + UUID.randomUUID();
+		FoodResponse created = create(admin, new FoodRequest(name, "1 ly", new BigDecimal("250"), BigDecimal.ONE,
+				BigDecimal.TEN, BigDecimal.ONE, "https://nguon.test/sinh-to", "DRINK"));
+		assertThat(created.kind()).isEqualTo("DRINK");
+
+		var updated = rest.exchange("/api/v1/admin/foods/" + created.id(), HttpMethod.PUT, new HttpEntity<>(
+				new FoodRequest(name, "1 ly", new BigDecimal("250"), BigDecimal.ONE, BigDecimal.TEN, BigDecimal.ONE,
+						"https://nguon.test/sinh-to", "SWEET"), admin), FoodResponse.class);
+		assertThat(updated.getBody().kind()).isEqualTo("SWEET");
+
+		var bad = rest.exchange("/api/v1/admin/foods", HttpMethod.POST, new HttpEntity<>(new FoodRequest(
+				"Nước ngọt " + UUID.randomUUID(), "1 lon", BigDecimal.TEN, BigDecimal.ONE, BigDecimal.ONE, BigDecimal.ONE,
+				"https://nguon.test/nuoc-ngot", "SODA"), admin), Map.class);
+		assertThat(bad.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
 	}
 }

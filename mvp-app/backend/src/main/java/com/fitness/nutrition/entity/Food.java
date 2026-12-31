@@ -42,6 +42,13 @@ public class Food {
 	@Column(nullable = false)
 	private boolean active = true;
 
+	/**
+	 * MAIN, SIDE, FRUIT, DRINK, SWEET (V31). Trợ lý lên thực đơn dựa vào loại: không tự chọn đồ ngọt, bữa chính có món
+	 * chính, đồ uống giữ 1 ly. Mặc định MAIN là cách app làm trước khi có loại.
+	 */
+	@Column(nullable = false)
+	private String kind = "MAIN";
+
 	@Column(name = "created_at", nullable = false, updatable = false)
 	private Instant createdAt = Instant.now();
 
@@ -54,6 +61,20 @@ public class Food {
 	public Food(String nameVi, String portionLabel, BigDecimal kcal, BigDecimal proteinG, BigDecimal carbG,
 			BigDecimal fatG, String source) {
 		apply(nameVi, portionLabel, kcal, proteinG, carbG, fatG, source);
+	}
+
+	public Food(String nameVi, String portionLabel, BigDecimal kcal, BigDecimal proteinG, BigDecimal carbG,
+			BigDecimal fatG, String source, String kind) {
+		this(nameVi, portionLabel, kcal, proteinG, carbG, fatG, source);
+		this.kind = kind;
+	}
+
+	public void setKind(String kind) {
+		this.kind = kind;
+	}
+
+	public String getKind() {
+		return kind;
 	}
 
 	public void apply(String nameVi, String portionLabel, BigDecimal kcal, BigDecimal proteinG, BigDecimal carbG,

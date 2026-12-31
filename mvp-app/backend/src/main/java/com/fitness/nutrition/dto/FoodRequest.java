@@ -4,6 +4,7 @@ import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 
@@ -15,5 +16,6 @@ public record FoodRequest(
 		@NotNull @DecimalMin("0") @DecimalMax("9999") BigDecimal proteinG,
 		@NotNull @DecimalMin("0") @DecimalMax("9999") BigDecimal carbG,
 		@NotNull @DecimalMin("0") @DecimalMax("9999") BigDecimal fatG,
-		@NotBlank @Size(max = 500) String source) {
+		@NotBlank @Size(max = 500) String source,
+		@NotNull @Pattern(regexp = "MAIN|SIDE|FRUIT|DRINK|SWEET") String kind) {
 }

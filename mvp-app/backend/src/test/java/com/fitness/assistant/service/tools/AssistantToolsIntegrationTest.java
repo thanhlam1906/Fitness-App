@@ -461,7 +461,7 @@ class AssistantToolsIntegrationTest extends PostgresIntegrationTest {
 	@Test
 	void proposeMealPlan_monTuChon_danhDauGoiTen_vanTinhKhauPhan() {
 		planUser();
-		toolCallLog.setQuestion("lên thực đơn hôm nay cho mình");
+		toolCallLog.setQuestion("lên bữa trưa hôm nay cho mình");
 		tools.proposeMealPlan(today(codeOf(planFood()), true, 1.0));
 
 		assertThat(toolCallLog.card().mealPlan().days().get(0).added()).singleElement()
@@ -537,7 +537,308 @@ class AssistantToolsIntegrationTest extends PostgresIntegrationTest {
 		planUser();
 		toolCallLog.setQuestion("lên thực đơn ngày mai, mỗi bữa tối đa hai món");
 
-		assertThat(tools.proposeMealPlan(tomorrowAt("LUNCH", codeOf(planFood()))).error()).isNull();
+		assertThat(String.valueOf(tools.proposeMealPlan(tomorrowAt("LUNCH", codeOf(planFood()))).error()))
+				.doesNotContain("chỉ hỏi bữa");
+		toolCallLog.clear();
+	}
+
+	// ── Người dùng 12-31: "lên plan dinh dưỡng cả tuần cho tôi" ra thẻ một ngày, 810 trên 3.020 calo ──
+
+	/** Ba bữa chính cùng một món: đủ mức ăn để qua luật "lên cả ngày phải gần đủ mức ăn". */
+	private static AssistantTools.PlanDay fullDay(LocalDate date, String code) {
+		return new AssistantTools.PlanDay(date.toString(), java.util.stream.Stream.of("BREAKFAST", "LUNCH", "DINNER")
+				.map(m -> new AssistantTools.PlanMeal(m, List.of(new AssistantTools.PlanFood(code, null, null)))).toList(),
+				null);
+	}
+
+	@Test
+	void mealPlanContext_xinCaTuan_du7Ngay() {
+		planUser();
+		toolCallLog.setQuestion("lên plan dinh dưỡng cả tuần cho tôi");
+
+		assertThat(tools.mealPlanContext(null, null).days()).hasSize(7);
+		toolCallLog.clear();
+	}
+
+	/** "thứ Ba tuần này" là một ngày, không phải cả tuần. */
+	@Test
+	void mealPlanContext_thuBaTuanNay_motNgay() {
+		planUser();
+		toolCallLog.setQuestion("đổi bữa tối thứ Ba tuần này thành phở");
+
+		assertThat(tools.mealPlanContext(LocalDate.now().toString(), null).days()).hasSize(1);
+		toolCallLog.clear();
+	}
+
+	/** Eval 12-31: dặn không tự chọn đồ ngọt mà mô hình vẫn chọn rồi bỏ cuộc. Đồ ngọt chỉ có khi câu gọi tên. */
+	@Test
+	void mealPlanContext_doNgot_chiCoKhiCauGoiTen() {
+		planUser();
+		Food tea = foods.save(new Food("Trà sữa thử " + UUID.randomUUID(), "1 ly", new BigDecimal("300"),
+				new BigDecimal("2"), new BigDecimal("50"), new BigDecimal("10"), "https://nguon.test", "SWEET"));
+
+		toolCallLog.setQuestion("lên thực đơn hôm nay cho mình");
+		assertThat(tools.mealPlanContext(null, null).foods()).extracting(AssistantTools.PlanFoodLine::nameVi)
+				.doesNotContain(tea.getNameVi());
+
+		toolCallLog.setQuestion("thêm trà sữa vào bữa phụ hôm nay");
+		assertThat(tools.mealPlanContext(null, null).foods()).extracting(AssistantTools.PlanFoodLine::nameVi)
+				.contains(tea.getNameVi());
+		toolCallLog.clear();
+	}
+
+	@Test
+	void proposeMealPlan_xinCaTuan_thieuNgay_loi_guiTiepPhanThieu_du7Ngay() {
+		planUser();
+		toolCallLog.setQuestion("lên thực đơn cả tuần cho mình");
+		String a = codeOf(planFood());
+		String b = codeOf(planFood());
+		LocalDate today = LocalDate.now();
+
+		AssistantTools.MealPlanResult r = tools.proposeMealPlan(
+				java.util.stream.IntStream.range(0, 4).mapToObj(i -> fullDay(today.plusDays(i), a)).toList());
+
+		// Eval 12-31 vòng 6: chỉ nêu khoảng ngày thì mô hình gửi lại y nguyên 4 ngày tới lúc dừng; nêu từng ngày thiếu.
+		assertThat(r.error()).contains("7 ngày")
+				.contains("còn thiếu ngày " + today.plusDays(4) + ", " + today.plusDays(5) + ", " + today.plusDays(6));
+		assertThat(toolCallLog.card()).isNull();
+
+		AssistantTools.MealPlanResult r2 = tools.proposeMealPlan(
+				java.util.stream.IntStream.range(4, 7).mapToObj(i -> fullDay(today.plusDays(i), b)).toList());
+
+		assertThat(r2.error()).isNull();
+		assertThat(toolCallLog.card().mealPlan().days()).hasSize(7);
+		toolCallLog.clear();
+	}
+
+	@Test
+	void proposeMealPlan_lenCaNgay_chiCoBuaTrua_loi_guiThemBua_duoc() {
+		planUser();
+		toolCallLog.setQuestion("lên thực đơn hôm nay cho mình");
+		String code = codeOf(planFood());
+
+		AssistantTools.MealPlanResult r = tools.proposeMealPlan(today(code, null, null));
+
+		assertThat(r.error()).contains("BREAKFAST").contains("DINNER").doesNotContain("LUNCH");
+		assertThat(toolCallLog.card()).isNull();
+
+		String date = LocalDate.now().toString();
+		AssistantTools.MealPlanResult r2 = tools.proposeMealPlan(List.of(new AssistantTools.PlanDay(date, List.of(
+				new AssistantTools.PlanMeal("BREAKFAST", List.of(new AssistantTools.PlanFood(code, null, null))),
+				new AssistantTools.PlanMeal("DINNER", List.of(new AssistantTools.PlanFood(code, null, null)))), null)));
+
+		assertThat(r2.error()).isNull();
+		assertThat(toolCallLog.card().mealPlan().days().get(0).added()).hasSize(3);
+		toolCallLog.clear();
+	}
+
+	// ── Soát code 12-31 ──
+
+	/** Món có sẵn trong danh sách (seed V26), mã như mô hình thấy. */
+	private String seedCode(String nameVi) {
+		return tools.mealPlanContext(null, null).foods().stream().filter(l -> l.nameVi().equals(nameVi)).findFirst()
+				.orElseThrow().code();
+	}
+
+	/** Lượt 1 "sáng mai ăn gì" ra thẻ một bữa; lượt 2 "đổi món khác" sửa thẻ đó, không bị ép lên cả ngày. */
+	@Test
+	void proposeMealPlan_suaTheChoMotBua_khongEpCaNgay() {
+		UUID userId = planUser();
+		toolCallLog.setThreadId(pendingCard(userId));
+		toolCallLog.setQuestion("đổi món khác giúp mình");
+
+		assertThat(tools.proposeMealPlan(today(codeOf(planFood()), null, null)).error()).isNull();
+		toolCallLog.clear();
+	}
+
+	/** Bữa sáng đã ghi ít calo: code không chỉnh được bữa đó, đủ ba bữa chính rồi thì không bắt mô hình bù mãi. */
+	@Test
+	void proposeMealPlan_buaDaGhiItCalo_duBaBua_duoc() {
+		UUID userId = planUser();
+		Food egg = foods.save(new Food("Trứng thử " + UUID.randomUUID(), "1 quả", new BigDecimal("70"),
+				new BigDecimal("6"), new BigDecimal("1"), new BigDecimal("5"), "https://nguon.test", "SIDE"));
+		mealService.add(userId, LocalDate.now(), List.of(new com.fitness.nutrition.dto.MealAddRequest.ItemRequest(
+				"BREAKFAST", egg.getId(), BigDecimal.ONE, false)));
+		toolCallLog.setQuestion("lên thực đơn hôm nay cho mình");
+		String code = codeOf(planFood());
+
+		AssistantTools.MealPlanResult r = tools.proposeMealPlan(List.of(new AssistantTools.PlanDay(
+				LocalDate.now().toString(), List.of(
+						new AssistantTools.PlanMeal("LUNCH", List.of(new AssistantTools.PlanFood(code, null, null))),
+						new AssistantTools.PlanMeal("DINNER", List.of(new AssistantTools.PlanFood(code, null, null)))),
+				null)));
+
+		assertThat(r.error()).isNull();
+		toolCallLog.clear();
+	}
+
+	/** Gõ không dấu hay tên rút gọn ("coca") vẫn là gọi tên đồ ngọt. */
+	@Test
+	void mealPlanContext_doNgot_goiTenKhongDauHayRutGon_coMat() {
+		planUser();
+		toolCallLog.setQuestion("them tra sua vao bua phu hom nay");
+		assertThat(tools.mealPlanContext(null, null).foods()).extracting(AssistantTools.PlanFoodLine::nameVi)
+				.contains("Trà sữa trân châu");
+
+		toolCallLog.setQuestion("thêm 1 lon coca vào bữa phụ hôm nay");
+		assertThat(tools.mealPlanContext(null, null).foods()).extracting(AssistantTools.PlanFoodLine::nameVi)
+				.contains("Coca-Cola");
+		toolCallLog.clear();
+	}
+
+	/** "thêm 1 quả trứng": số 1 và chữ đầu tên món có trong câu là món gọi tên, giữ 1 phần, không bắt lên cả ngày. */
+	@Test
+	void proposeMealPlan_them1QuaTrung_giuMotPhan() {
+		planUser();
+		toolCallLog.setQuestion("thêm 1 quả trứng vào thực đơn hôm nay");
+
+		AssistantTools.MealPlanResult r = tools.proposeMealPlan(today(seedCode("Trứng gà luộc"), true, 1.0));
+
+		assertThat(r.error()).isNull();
+		assertThat(toolCallLog.card().mealPlan().days().get(0).added()).singleElement()
+				.satisfies(l -> assertThat(l.servings()).isEqualByComparingTo("1"));
+		toolCallLog.clear();
+	}
+
+	/** Số 1 có trong câu mà tên món không có thì không phải món gọi tên: "cho 1 người" không khoá khẩu phần. */
+	@Test
+	void proposeMealPlan_so1KhongKemTenMon_vanLaMonTuChon() {
+		planUser();
+		toolCallLog.setQuestion("lên thực đơn hôm nay cho 1 người");
+
+		assertThat(tools.proposeMealPlan(today(codeOf(planFood()), true, 1.0)).error()).contains("thiếu xa mức ăn");
+		toolCallLog.clear();
+	}
+
+	/** Lượt 1 gọi tên trà sữa; lượt 2 sửa bữa khác, mô hình gửi lại cả thẻ: trà sữa người dùng đã xin vẫn giữ. */
+	@Test
+	void proposeMealPlan_doNgotTrongTheCho_suaLuotSau_giu() {
+		UUID userId = planUser();
+		toolCallLog.setQuestion("thêm trà sữa vào bữa phụ hôm nay");
+		String tea = seedCode("Trà sữa trân châu");
+		String date = LocalDate.now().toString();
+		tools.proposeMealPlan(List.of(new AssistantTools.PlanDay(date, List.of(new AssistantTools.PlanMeal("SNACK",
+				List.of(new AssistantTools.PlanFood(tea, true, null)))), null)));
+		UUID thread = threads.save(new com.fitness.assistant.entity.AssistantThread(UUID.randomUUID(), userId, "thực đơn"))
+				.getId();
+		com.fitness.assistant.entity.AssistantMessage m = new com.fitness.assistant.entity.AssistantMessage(userId, thread,
+				"ASSISTANT", "Mình đã lên thực đơn.");
+		m.setCards(cards.keyOf(toolCallLog.card(), null));
+		messages.save(m);
+		toolCallLog.clear();
+
+		toolCallLog.setThreadId(thread);
+		toolCallLog.setQuestion("đổi bữa trưa sang cơm gà");
+		// Thẻ chờ như mô hình thấy: "SNACK M5 Trà sữa trân châu".
+		String teaAgain = tools.mealPlanContext(null, null).pending().get(0).foods().stream()
+				.filter(l -> l.endsWith("Trà sữa trân châu")).findFirst().orElseThrow().split(" ")[1];
+		AssistantTools.MealPlanResult r = tools.proposeMealPlan(List.of(new AssistantTools.PlanDay(date, List.of(
+				new AssistantTools.PlanMeal("SNACK", List.of(new AssistantTools.PlanFood(teaAgain, null, null))),
+				new AssistantTools.PlanMeal("LUNCH", List.of(new AssistantTools.PlanFood(codeOf(planFood()), null, null)))),
+				null)));
+
+		assertThat(r.error()).isNull();
+		assertThat(toolCallLog.card().mealPlan().days().get(0).added())
+				.anySatisfy(l -> assertThat(l.nameVi()).isEqualTo("Trà sữa trân châu"));
+		toolCallLog.clear();
+	}
+
+	/** Thẻ chờ có trà sữa × 1; lượt sau "cho mình 2 ly trà sữa": số mới của câu này thắng khẩu phần trên thẻ chờ. */
+	@Test
+	void proposeMealPlan_doNgotTrongTheCho_noiSoMoi_theoSoMoi() {
+		UUID userId = planUser();
+		toolCallLog.setQuestion("thêm trà sữa vào bữa phụ hôm nay");
+		String date = LocalDate.now().toString();
+		tools.proposeMealPlan(List.of(new AssistantTools.PlanDay(date, List.of(new AssistantTools.PlanMeal("SNACK",
+				List.of(new AssistantTools.PlanFood(seedCode("Trà sữa trân châu"), true, null)))), null)));
+		UUID thread = threads.save(new com.fitness.assistant.entity.AssistantThread(UUID.randomUUID(), userId, "thực đơn"))
+				.getId();
+		com.fitness.assistant.entity.AssistantMessage m = new com.fitness.assistant.entity.AssistantMessage(userId, thread,
+				"ASSISTANT", "Mình đã lên thực đơn.");
+		m.setCards(cards.keyOf(toolCallLog.card(), null));
+		messages.save(m);
+		toolCallLog.clear();
+
+		toolCallLog.setThreadId(thread);
+		toolCallLog.setQuestion("cho mình 2 ly trà sữa luôn");
+		String tea = tools.mealPlanContext(null, null).pending().get(0).foods().stream()
+				.filter(l -> l.endsWith("Trà sữa trân châu")).findFirst().orElseThrow().split(" ")[1];
+		AssistantTools.MealPlanResult r = tools.proposeMealPlan(List.of(new AssistantTools.PlanDay(date, List.of(
+				new AssistantTools.PlanMeal("SNACK", List.of(new AssistantTools.PlanFood(tea, true, 2.0)))), null)));
+
+		assertThat(r.error()).isNull();
+		assertThat(toolCallLog.card().mealPlan().days().get(0).added()).singleElement()
+				.satisfies(l -> assertThat(l.servings()).isEqualByComparingTo("2"));
+		toolCallLog.clear();
+	}
+
+	/** Thẻ chờ chỉ có bữa trưa; "lên luôn cả ngày hôm nay đi", mô hình thêm bữa sáng mà bỏ bữa tối: phải đòi bữa tối. */
+	@Test
+	void proposeMealPlan_moTheChoThanhCaNgay_thieuBua_loi() {
+		UUID userId = planUser();
+		toolCallLog.setThreadId(pendingCard(userId));
+		toolCallLog.setQuestion("lên luôn cả ngày hôm nay đi");
+		String code = codeOf(planFood());
+
+		AssistantTools.MealPlanResult r = tools.proposeMealPlan(List.of(new AssistantTools.PlanDay(
+				LocalDate.now().toString(), List.of(
+						new AssistantTools.PlanMeal("BREAKFAST", List.of(new AssistantTools.PlanFood(code, null, null))),
+						new AssistantTools.PlanMeal("LUNCH", List.of(new AssistantTools.PlanFood(code, null, null)))),
+				null)));
+
+		assertThat(r.error()).contains("DINNER");
+		toolCallLog.clear();
+	}
+
+	/** "từ mai ... cả tuần": chữ "mai" chỉ ngày bắt đầu, "cả tuần" vẫn là 7 ngày. */
+	@Test
+	void mealPlanContext_tuMaiCaTuan_du7Ngay() {
+		planUser();
+		toolCallLog.setQuestion("từ mai lên thực đơn cả tuần cho mình");
+
+		assertThat(tools.mealPlanContext(LocalDate.now().plusDays(1).toString(), null).days()).hasSize(7);
+		toolCallLog.clear();
+	}
+
+	/** Thẻ cả tuần đủ 7 ngày mà có ngày trống thì chưa phải thực đơn cả tuần. */
+	@Test
+	void proposeMealPlan_caTuan_coNgayTrong_loi() {
+		planUser();
+		toolCallLog.setQuestion("lên thực đơn cả tuần cho mình");
+		List<String> codes = java.util.stream.IntStream.range(0, 4).mapToObj(i -> codeOf(planFood())).toList();
+		LocalDate today = LocalDate.now();
+		List<AssistantTools.PlanDay> days = new java.util.ArrayList<>();
+		for (int i = 0; i < 7; i++) {
+			days.add(i < 4 ? fullDay(today.plusDays(i), codes.get(i))
+					: new AssistantTools.PlanDay(today.plusDays(i).toString(), List.of(), null));
+		}
+
+		assertThat(tools.proposeMealPlan(days).error()).contains(today.plusDays(4).toString()).contains("chưa có món");
+		toolCallLog.clear();
+	}
+
+	/** "lên bữa sáng cho cả tuần": câu lỗi thiếu ngày chỉ đòi bữa sáng, không đòi mọi bữa (checkAskedMeals chặn). */
+	@Test
+	void proposeMealPlan_buaSangCaTuan_thieuNgay_chiDoiBuaSang() {
+		planUser();
+		toolCallLog.setQuestion("lên bữa sáng cho cả tuần");
+		String code = codeOf(planFood());
+
+		String error = tools.proposeMealPlan(List.of(new AssistantTools.PlanDay(LocalDate.now().toString(), List.of(
+				new AssistantTools.PlanMeal("BREAKFAST", List.of(new AssistantTools.PlanFood(code, null, null)))), null)))
+				.error();
+
+		assertThat(error).contains("7 ngày").contains("BREAKFAST").doesNotContain("các bữa trong meals");
+		toolCallLog.clear();
+	}
+
+	/** "thêm cơm gà vào thực đơn hôm nay": chỉ món gọi tên thì không bắt lên đủ cả ngày. */
+	@Test
+	void proposeMealPlan_chiMonGoiTen_khongXetCaNgay() {
+		planUser();
+		toolCallLog.setQuestion("thêm cơm gà vào thực đơn hôm nay");
+
+		assertThat(tools.proposeMealPlan(today(codeOf(planFood()), true, null)).error()).isNull();
 		toolCallLog.clear();
 	}
 
@@ -557,7 +858,8 @@ class AssistantToolsIntegrationTest extends PostgresIntegrationTest {
 	void proposeMealPlan_thuQuaNhieuLan_dung() {
 		planUser();
 		String code = codeOf(planFood());
-		for (int i = 0; i < 4; i++) {
+		// Eval 12-31 vòng 4: một lượt mô hình gửi 2-3 bản sửa cùng lúc, 4 lần thì hết lượt khi chỉ còn thiếu một bữa.
+		for (int i = 0; i < 8; i++) {
 			assertThat(tools.proposeMealPlan(today("M9999", null, null)).error()).doesNotContain("Dừng");
 		}
 

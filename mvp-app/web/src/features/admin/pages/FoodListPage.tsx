@@ -10,10 +10,24 @@ import { formatNumber } from "@/lib/format"
 import { filterFoods } from "@/lib/food"
 import { useAdminFoods, useDeleteFood, useSaveFood } from "@/features/admin/api/useAdminFoods"
 import { AdminHeader } from "@/features/admin/components/AdminShell"
-import { foodSchema, type FoodFormInput, type FoodFormValues } from "@/features/admin/types/foodSchema"
-import type { Food } from "@/features/nutrition/types"
+import {
+  FOOD_KINDS,
+  foodSchema,
+  type AdminFood,
+  type FoodFormInput,
+  type FoodFormValues,
+} from "@/features/admin/types/foodSchema"
 
-const EMPTY: FoodFormInput = { nameVi: "", portionLabel: "", kcal: "", proteinG: "", carbG: "", fatG: "", source: "" }
+const EMPTY: FoodFormInput = {
+  nameVi: "",
+  portionLabel: "",
+  kcal: "",
+  proteinG: "",
+  carbG: "",
+  fatG: "",
+  source: "",
+  kind: "",
+}
 
 /**
  * Admin quản lý danh sách món (design-thuc-don-v1 §5.3, mockup doc/mockup-thuc-don khung 4). Danh sách bên trái, form
@@ -22,7 +36,7 @@ const EMPTY: FoodFormInput = { nameVi: "", portionLabel: "", kcal: "", proteinG:
 export function FoodListPage() {
   const foods = useAdminFoods()
   const [query, setQuery] = useState("")
-  const [selected, setSelected] = useState<Food | null>(null)
+  const [selected, setSelected] = useState<AdminFood | null>(null)
   const rows = foods.data ? filterFoods(foods.data, query) : []
 
   return (
@@ -84,7 +98,7 @@ export function FoodListPage() {
   )
 }
 
-function FoodForm({ food, onSaved }: { food: Food | null; onSaved: (food: Food | null) => void }) {
+function FoodForm({ food, onSaved }: { food: AdminFood | null; onSaved: (food: AdminFood | null) => void }) {
   const save = useSaveFood()
   const remove = useDeleteFood()
   const {
@@ -102,6 +116,7 @@ function FoodForm({ food, onSaved }: { food: Food | null; onSaved: (food: Food |
           carbG: food.carbG,
           fatG: food.fatG,
           source: food.source,
+          kind: food.kind,
         }
       : EMPTY,
   })
@@ -118,6 +133,25 @@ function FoodForm({ food, onSaved }: { food: Food | null; onSaved: (food: Food |
       </Field>
       <Field label="Một khẩu phần là" error={errors.portionLabel?.message} help="Người tập chọn theo bội số của khẩu phần này (0,5; 1; 1,5…).">
         {(id) => <Input id={id} placeholder="1 tô, 1 đĩa, 1 ly 500 ml" {...register("portionLabel")} aria-invalid={!!errors.portionLabel} />}
+      </Field>
+      <Field label="Loại món" error={errors.kind?.message}>
+        {(id) => (
+          <select
+            id={id}
+            {...register("kind")}
+            aria-invalid={!!errors.kind}
+            className="h-12 w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3.5 text-base text-[var(--color-text)] focus:border-[var(--color-accent)] focus-visible:outline-2 focus-visible:outline-[var(--color-accent)] aria-invalid:border-[var(--color-danger)]"
+          >
+            <option value="" disabled>
+              Chọn loại
+            </option>
+            {FOOD_KINDS.map((k) => (
+              <option key={k.value} value={k.value}>
+                {k.label}
+              </option>
+            ))}
+          </select>
+        )}
       </Field>
       <div className="grid grid-cols-4 items-end gap-2.5">
         {(

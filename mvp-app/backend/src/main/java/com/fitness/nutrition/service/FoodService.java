@@ -45,11 +45,12 @@ public class FoodService {
 		if (existing != null) {
 			// Tên là UNIQUE: món đã xoá mềm mà tạo lại cùng tên thì bật lại với số mới, không thì xoá nhầm là mất hẳn.
 			existing.apply(name, r.portionLabel().strip(), r.kcal(), r.proteinG(), r.carbG(), r.fatG(), r.source().strip());
+			existing.setKind(r.kind());
 			existing.activate();
 			return FoodResponse.from(existing);
 		}
 		return FoodResponse.from(foods.save(new Food(name, r.portionLabel().strip(), r.kcal(), r.proteinG(), r.carbG(),
-				r.fatG(), r.source().strip())));
+				r.fatG(), r.source().strip(), r.kind())));
 	}
 
 	@Transactional
@@ -60,6 +61,7 @@ public class FoodService {
 			throw new ResponseStatusException(HttpStatus.CONFLICT, "Đã có món tên này");
 		}
 		food.apply(name, r.portionLabel().strip(), r.kcal(), r.proteinG(), r.carbG(), r.fatG(), r.source().strip());
+		food.setKind(r.kind());
 		return FoodResponse.from(food);
 	}
 

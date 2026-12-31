@@ -584,7 +584,10 @@ class AssistantServiceIntegrationTest extends PostgresIntegrationTest {
 		return userId;
 	}
 
-	/** Việc mô hình làm trong một lượt: lấy mã món trong mealPlanContext rồi đề xuất món đó cho bữa trưa hôm nay. */
+	/**
+	 * Việc mô hình làm trong một lượt: lấy mã món trong mealPlanContext rồi đề xuất món đó cho ba bữa chính hôm nay. Câu
+	 * "lên thực đơn hôm nay" không nói bữa nào nên ngày phải gần đủ mức ăn (AssistantTools.checkWholeDays).
+	 */
 	private Runnable planToday() {
 		String name = "Cơm gà thử " + UUID.randomUUID();
 		jdbc.update("INSERT INTO foods (name_vi, portion_label, kcal, protein_g, carb_g, fat_g, source) "
@@ -593,7 +596,8 @@ class AssistantServiceIntegrationTest extends PostgresIntegrationTest {
 			String code = assistantTools.mealPlanContext(null, null).foods().stream()
 					.filter(l -> l.nameVi().equals(name)).findFirst().orElseThrow().code();
 			assistantTools.proposeMealPlan(List.of(new AssistantTools.PlanDay(LocalDate.now().toString(),
-					List.of(new AssistantTools.PlanMeal("LUNCH", List.of(new AssistantTools.PlanFood(code, null, null)))),
+					java.util.stream.Stream.of("BREAKFAST", "LUNCH", "DINNER").map(m -> new AssistantTools.PlanMeal(m,
+							List.of(new AssistantTools.PlanFood(code, null, null)))).toList(),
 					null)));
 		};
 	}

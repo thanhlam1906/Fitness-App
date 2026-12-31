@@ -1,4 +1,17 @@
 import { z } from "@/lib/zodSetup"
+import type { Food } from "@/features/nutrition/types"
+
+/** Loại món (V31): trợ lý lên thực đơn không tự chọn đồ ngọt, bữa chính phải có món chính, đồ uống giữ 1 ly. */
+export const FOOD_KINDS = [
+  { value: "MAIN", label: "Món chính" },
+  { value: "SIDE", label: "Món kèm" },
+  { value: "FRUIT", label: "Trái cây" },
+  { value: "DRINK", label: "Đồ uống" },
+  { value: "SWEET", label: "Đồ ngọt" },
+] as const
+
+export type FoodKind = (typeof FOOD_KINDS)[number]["value"]
+export type AdminFood = Food & { kind: FoodKind }
 
 const amount = z.coerce
   .number({ message: "Nhập một số" })
@@ -14,6 +27,8 @@ export const foodSchema = z.object({
   carbG: amount,
   fatG: amount,
   source: z.string().trim().min(1, "Cần ghi nguồn số liệu").max(500, "Tối đa 500 ký tự"),
+  // Món mới để trống cho admin tự chọn: đoán sẵn một loại thì dễ lưu nhầm đồ ngọt thành món chính.
+  kind: z.string().refine((v) => FOOD_KINDS.some((k) => k.value === v), "Chọn loại món"),
 })
 
 export type FoodFormInput = z.input<typeof foodSchema>

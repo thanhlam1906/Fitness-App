@@ -121,7 +121,7 @@ class MealControllerIntegrationTest extends PostgresIntegrationTest {
 		HttpHeaders admin = newAuthedUser(Role.ADMIN).headers();
 		rest.exchange("/api/v1/admin/foods/" + id, HttpMethod.PUT, new HttpEntity<>(new FoodRequest("Phở đổi tên "
 				+ UUID.randomUUID(), "1 tô", new BigDecimal("500"), BigDecimal.TEN, BigDecimal.TEN, BigDecimal.ONE,
-				"https://nguon.test"), admin), Map.class);
+				"https://nguon.test", "MAIN"), admin), Map.class);
 		rest.exchange("/api/v1/admin/foods/" + id, HttpMethod.DELETE, new HttpEntity<>(admin), Map.class);
 
 		MealDayResponse d = day(user, DAY);

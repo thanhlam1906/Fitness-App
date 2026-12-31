@@ -38,6 +38,8 @@ public class ToolCallLog {
 	private final ThreadLocal<UUID> threadId = new ThreadLocal<>();
 	// Câu người dùng vừa gõ: proposeMealPlan xét món nào người dùng gọi tên bằng câu này, không tin cờ của model.
 	private final ThreadLocal<String> question = new ThreadLocal<>();
+	// Lúc có câu hỏi (System.nanoTime): proposeMealPlan thôi gửi lại khi lượt sắp chạm mốc 100 giây của proxy.
+	private final ThreadLocal<Long> startedAt = new ThreadLocal<>();
 	// Mã ngắn thay id trong bối cảnh thực đơn, proposeMealPlan đổi ngược. Kiểm 12-29: chép id 36 ký tự cho mỗi món
 	// làm cả tuần chờ 45 s và quá giờ đọc 20 s.
 	// mealPlanContext đã trả bối cảnh có mức ăn: lượt này phải ra thẻ thực đơn.
@@ -89,6 +91,13 @@ public class ToolCallLog {
 
 	public void setQuestion(String q) {
 		question.set(q);
+		startedAt.set(System.nanoTime());
+	}
+
+	/** Số mili giây từ lúc có câu hỏi của lượt này; chưa có câu hỏi thì 0. */
+	public long turnMillis() {
+		Long start = startedAt.get();
+		return start == null ? 0 : (System.nanoTime() - start) / 1_000_000;
 	}
 
 	public String question() {
@@ -150,6 +159,7 @@ public class ToolCallLog {
 		card.remove();
 		threadId.remove();
 		question.remove();
+		startedAt.remove();
 		planContext.remove();
 		codeOf.remove();
 		idOf.remove();

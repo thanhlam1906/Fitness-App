@@ -12,7 +12,8 @@ import java.util.UUID;
 public record MealPlanContextResponse(LocalDate from, LocalDate to, String note, MealTotalsResponse target,
 		List<String> meals, List<String> avoid, List<String> allergies, List<FoodLineResponse> foods, List<DayLineResponse> days) {
 
-	public record FoodLineResponse(UUID id, String nameVi, String portionLabel, int kcal, int proteinG, int carbG, int fatG) {
+	public record FoodLineResponse(UUID id, String nameVi, String portionLabel, int kcal, int proteinG, int carbG, int fatG,
+			String kind) {
 	}
 
 	public record DayLineResponse(LocalDate date, List<EntryLineResponse> entries) {

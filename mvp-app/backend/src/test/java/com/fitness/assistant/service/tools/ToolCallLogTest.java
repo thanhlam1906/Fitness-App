@@ -15,4 +15,21 @@ class ToolCallLogTest {
 		assertThat(log.contextText()).contains("450").doesNotContain("4567").doesNotContain("426614174000");
 		log.clear();
 	}
+
+	/**
+	 * proposeMealPlan thôi gửi lại khi lượt đã quá giờ (soát hiệu năng 12-31). Tomcat dùng lại luồng, nên dọn lượt xong
+	 * mà còn giờ cũ thì lượt sau trên cùng luồng bị dừng ngay.
+	 */
+	@Test
+	void turnMillis_tinhTuLucCoCauHoi_veKhongSauKhiDon() throws InterruptedException {
+		ToolCallLog log = new ToolCallLog();
+		assertThat(log.turnMillis()).isZero();
+
+		log.setQuestion("lên thực đơn cả tuần");
+		Thread.sleep(30);
+		assertThat(log.turnMillis()).isGreaterThanOrEqualTo(30);
+
+		log.clear();
+		assertThat(log.turnMillis()).isZero();
+	}
 }
