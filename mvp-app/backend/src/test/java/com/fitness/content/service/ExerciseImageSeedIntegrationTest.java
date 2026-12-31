@@ -8,6 +8,7 @@ import java.io.InputStream;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -26,6 +27,10 @@ class ExerciseImageSeedIntegrationTest extends PostgresIntegrationTest {
 			String name = file.getFilename();
 			String slug = name.substring(0, name.lastIndexOf('.'));
 			String kind = name.endsWith(".gif") ? "ANIMATED" : "STILL";
+			// V30 thay ảnh tĩnh bài có GIF bằng khung đầu của GIF (StillFromGifIntegrationTest).
+			if (kind.equals("STILL") && new ClassPathResource("exercise-images/" + slug + ".gif").exists()) {
+				continue;
+			}
 			Map<String, Object> row = jdbc.queryForMap(
 					"SELECT content_type, bytes FROM exercise_images WHERE slug = ? AND kind = ?", slug, kind);
 			assertThat(row.get("content_type")).isEqualTo(kind.equals("ANIMATED") ? "image/gif" : "image/jpeg");
