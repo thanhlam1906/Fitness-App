@@ -249,8 +249,10 @@ class FoodPhotoServiceIntegrationTest extends PostgresIntegrationTest {
 		String text = sentToModel().getText();
 		assertThat(text).contains(pho.getNameVi()).contains("phở gà chứ không phải bò");
 		// Danh sách gửi model chỉ có tên: không calo, không gram, không khẩu phần của món nào. Bỏ mã ngẫu nhiên trong tên
-		// món thử của các test khác (DB dùng chung) trước khi tìm số: mã có thể tình cờ chứa "457".
-		String withoutIds = text.replaceAll("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", "");
+		// món thử của các test khác (DB dùng chung) trước khi tìm số: mã có thể tình cờ chứa "457". Có test đặt đuôi 8 ký
+		// tự ("Cơm gà 3784576a", 12-31 làm test này đỏ) nên bỏ cả đuôi đó.
+		String withoutIds = text.replaceAll("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", "")
+				.replaceAll("\\b[0-9a-f]{8}\\b", "");
 		assertThat(withoutIds).doesNotContain("457").doesNotContain("1 tô");
 	}
 
