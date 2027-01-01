@@ -8,6 +8,7 @@ import com.fitness.nutrition.dto.MealAddRequest;
 import com.fitness.nutrition.dto.MealCopyRequest;
 import com.fitness.nutrition.dto.MealDayResponse;
 import com.fitness.nutrition.dto.MealEntryResponse;
+import com.fitness.nutrition.dto.MealHistoryResponse;
 import com.fitness.nutrition.dto.MealPatchRequest;
 import com.fitness.support.PostgresIntegrationTest;
 import java.math.BigDecimal;
@@ -26,6 +27,9 @@ import org.springframework.jdbc.core.JdbcTemplate;
 
 /** Thực đơn theo ngày (design-thuc-don-v1 §7). */
 class MealControllerIntegrationTest extends PostgresIntegrationTest {
+
+	/** Luôn 30 tuổi, để số mong đợi không đổi theo năm chạy test. */
+	private static final int BIRTH_YEAR = java.time.LocalDate.now().getYear() - 30;
 
 	private static final LocalDate DAY = LocalDate.of(2026, 12, 1);
 
@@ -207,11 +211,51 @@ class MealControllerIntegrationTest extends PostgresIntegrationTest {
 		assertThat(day(me.headers(), DAY).entries()).hasSize(60);
 	}
 
+	private MealHistoryResponse history(HttpHeaders user, int days) {
+		var response = rest.exchange("/api/v1/meals/history?days=" + days, HttpMethod.GET, new HttpEntity<>(user),
+				MealHistoryResponse.class);
+		assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+		return response.getBody();
+	}
+
+	/** Biểu đồ mức ăn: chỉ tính món đã tích của chính mình; ngày chưa tích gì là null, không phải 0. */
+	@Test
+	void lichSuAn_tungNgayDenHomNay_ngayChuaTichTraNull() {
+		AuthedUser me = newAuthedUser(Role.USER);
+		fullProfile(me.userId());
+		customTarget(me.userId(), 2200, 150, 60);
+		LocalDate today = LocalDate.now();
+		UUID pho = food("Phở bò", "450");
+		add(me.headers(), today, item("LUNCH", pho, "2", true), item("DINNER", pho, "1", false));
+		add(me.headers(), today.minusDays(6), item("LUNCH", pho, "1", true));
+		add(me.headers(), today.minusDays(7), item("LUNCH", pho, "1", true));
+		add(me.headers(), today.minusDays(3), item("LUNCH", pho, "1", false));
+		add(newAuthedUser(Role.USER).headers(), today.minusDays(1), item("LUNCH", pho, "1", true));
+
+		MealHistoryResponse week = history(me.headers(), 7);
+
+		assertThat(week.targetKcal()).isEqualTo(2200);
+		assertThat(week.days()).extracting(MealHistoryResponse.DayResponse::date)
+				.containsExactlyElementsOf(today.minusDays(6).datesUntil(today.plusDays(1)).toList());
+		assertThat(week.days()).extracting(MealHistoryResponse.DayResponse::eatenKcal)
+				.containsExactly(450, null, null, null, null, null, 900);
+		assertThat(history(me.headers(), 30).days()).hasSize(30).filteredOn(d -> d.eatenKcal() != null).hasSize(3);
+	}
+
+	@Test
+	void lichSuAn_thieuHoSo_khongCoMuc_soNgayLaBi400() {
+		HttpHeaders user = newAuthedUser(Role.USER).headers();
+
+		assertThat(history(user, 7).targetKcal()).isNull();
+		assertThat(rest.exchange("/api/v1/meals/history?days=14", HttpMethod.GET, new HttpEntity<>(user), Map.class)
+				.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+	}
+
 	/** Cân nặng lấy lần đo mới nhất có ghi cân nặng, chiều cao lấy lần mới nhất có ghi chiều cao. */
 	@Test
 	void canNangMoiNhat_chieuCaoLanGanNhatCoGhi() {
 		AuthedUser me = newAuthedUser(Role.USER);
-		jdbc.update("INSERT INTO profiles (user_id, goal, sessions_per_week, birth_year, gender) VALUES (?, 'GENERAL', 3, 1996, 'M')",
+		jdbc.update("INSERT INTO profiles (user_id, goal, sessions_per_week, birth_year, gender) VALUES (?, 'GENERAL', 3, " + BIRTH_YEAR + ", 'M')",
 				me.userId());
 		jdbc.update("INSERT INTO body_metrics (user_id, height_cm, weight_kg, measured_on) VALUES (?, 175, 80, ?)",
 				me.userId(), DAY.minusDays(30));
@@ -225,7 +269,7 @@ class MealControllerIntegrationTest extends PostgresIntegrationTest {
 	}
 
 	private void fullProfile(UUID userId) {
-		jdbc.update("INSERT INTO profiles (user_id, goal, sessions_per_week, birth_year, gender) VALUES (?, 'MUSCLE', 4, 1996, 'M')",
+		jdbc.update("INSERT INTO profiles (user_id, goal, sessions_per_week, birth_year, gender) VALUES (?, 'MUSCLE', 4, " + BIRTH_YEAR + ", 'M')",
 				userId);
 		jdbc.update("INSERT INTO body_metrics (user_id, height_cm, weight_kg, measured_on) VALUES (?, 175, 70, ?)",
 				userId, DAY.minusDays(1));

@@ -9,8 +9,18 @@ import {
 import { api } from "@/api/client"
 import { addTotals } from "@/lib/food"
 import type { Food, Meal, MealAddItem, MealDay, MealEntry, Totals } from "@/features/nutrition/types"
+import type { HistoryRange, MealHistory } from "@/features/nutrition/utils/history"
 
 const dayKey = (date: string) => ["meals", date] as const
+const HISTORY_KEY = ["meals", "history"] as const
+
+/** Calo đã ăn từng ngày cho biểu đồ, tính đến hôm nay. */
+export function useMealHistory(days: HistoryRange) {
+  return useQuery({
+    queryKey: [...HISTORY_KEY, days],
+    queryFn: () => api.get<MealHistory>(`/meals/history?days=${days}`),
+  })
+}
 
 export const mealDayQuery = (date: string) =>
   queryOptions({ queryKey: dayKey(date), queryFn: () => api.get<MealDay>(`/meals?date=${date}`) })
@@ -58,7 +68,10 @@ function editDay(client: QueryClient, date: string, edit: (entries: MealEntry[])
  * đang chạy mới tải: tích liền mấy món thì bản tải giữa chừng chưa có món bấm sau, dấu tích sẽ nháy tắt.
  */
 function refetchDay(client: QueryClient, date: string) {
-  if (client.isMutating({ mutationKey: dayKey(date) }) === 1) void client.invalidateQueries({ queryKey: dayKey(date) })
+  if (client.isMutating({ mutationKey: dayKey(date) }) !== 1) return
+  void client.invalidateQueries({ queryKey: dayKey(date) })
+  // Tích, sửa, xoá món đổi biểu đồ mức ăn.
+  void client.invalidateQueries({ queryKey: HISTORY_KEY })
 }
 
 /** Đổi trên màn ngay khi bấm rồi mới gửi; server từ chối thì trả lại như trước lúc bấm. */

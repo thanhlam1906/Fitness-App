@@ -23,6 +23,9 @@ import org.springframework.jdbc.core.JdbcTemplate;
 /** Mục Dinh dưỡng trong Hồ sơ: mức ăn tự đặt, bữa ăn, Không ăn, Dị ứng (design-dinh-duong-v1 §7.1, §7.2). */
 class NutritionSettingsControllerIntegrationTest extends PostgresIntegrationTest {
 
+	/** Luôn 30 tuổi, để số mong đợi không đổi theo năm chạy test. */
+	private static final int BIRTH_YEAR = java.time.LocalDate.now().getYear() - 30;
+
 	private static final String URL = "/api/v1/nutrition/settings";
 
 	@Autowired
@@ -31,7 +34,7 @@ class NutritionSettingsControllerIntegrationTest extends PostgresIntegrationTest
 	private JdbcTemplate jdbc;
 
 	private void profile(UUID userId, String gender) {
-		jdbc.update("INSERT INTO profiles (user_id, goal, sessions_per_week, birth_year, gender) VALUES (?, 'MUSCLE', 4, 1996, ?)",
+		jdbc.update("INSERT INTO profiles (user_id, goal, sessions_per_week, birth_year, gender) VALUES (?, 'MUSCLE', 4, " + BIRTH_YEAR + ", ?)",
 				userId, gender);
 		jdbc.update("INSERT INTO body_metrics (user_id, height_cm, weight_kg, measured_on) VALUES (?, 175, 70, ?)",
 				userId, LocalDate.now().minusDays(1));

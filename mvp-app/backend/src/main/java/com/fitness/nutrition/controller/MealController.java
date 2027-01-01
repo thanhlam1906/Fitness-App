@@ -5,6 +5,7 @@ import com.fitness.nutrition.dto.MealAddRequest;
 import com.fitness.nutrition.dto.MealCopyRequest;
 import com.fitness.nutrition.dto.MealDayResponse;
 import com.fitness.nutrition.dto.MealEntryResponse;
+import com.fitness.nutrition.dto.MealHistoryResponse;
 import com.fitness.nutrition.dto.MealPatchRequest;
 import com.fitness.nutrition.service.MealService;
 import jakarta.validation.Valid;
@@ -40,6 +41,11 @@ public class MealController {
 	@GetMapping
 	public MealDayResponse day(@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
 		return mealService.day(currentUser.id(), date);
+	}
+
+	@GetMapping("/history")
+	public MealHistoryResponse history(@RequestParam int days) {
+		return mealService.history(currentUser.id(), days, LocalDate.now());
 	}
 
 	@PostMapping

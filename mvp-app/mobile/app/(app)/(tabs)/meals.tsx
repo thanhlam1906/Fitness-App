@@ -19,6 +19,7 @@ import {
 } from "~/features/nutrition/api/useMeals"
 import { CopyDaySheet } from "~/features/nutrition/components/CopyDaySheet"
 import { DayStrip } from "~/features/nutrition/components/DayStrip"
+import { EatenChart } from "~/features/nutrition/components/EatenChart"
 import { MealSection } from "~/features/nutrition/components/MealSection"
 import { ServingsSheet } from "~/features/nutrition/components/ServingsSheet"
 import { TotalsPanel } from "~/features/nutrition/components/TotalsPanel"
@@ -127,6 +128,8 @@ export default function MealsScreen() {
           </Pressable>
         </View>
       )}
+
+      <EatenChart />
 
       {pickFor && (
         <FoodPicker

@@ -3,8 +3,10 @@ package com.fitness.nutrition.service;
 import com.fitness.nutrition.dto.MealAddRequest;
 import com.fitness.nutrition.dto.MealDayResponse;
 import com.fitness.nutrition.dto.MealEntryResponse;
+import com.fitness.nutrition.dto.MealHistoryResponse;
 import com.fitness.nutrition.dto.MealPatchRequest;
 import com.fitness.nutrition.dto.MealTotalsResponse;
+import com.fitness.nutrition.dto.NutritionTargetResponse;
 import com.fitness.nutrition.entity.Food;
 import com.fitness.nutrition.entity.MealEntry;
 import com.fitness.nutrition.repository.MealEntryRepository;
@@ -12,8 +14,10 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -43,6 +47,19 @@ public class MealService {
 		List<MealEntry> list = entries.findByUserIdAndEatDateOrderByCreatedAt(userId, date);
 		return new MealDayResponse(date, list.stream().map(MealEntryResponse::from).toList(), sum(list),
 				sum(list.stream().filter(MealEntry::isEaten).toList()), nutrition.target(userId).orElse(null));
+	}
+
+	/** `days` ngày tính đến `today`, mỗi ngày tổng calo các món đã tích. */
+	public MealHistoryResponse history(UUID userId, int days, LocalDate today) {
+		if (days != 7 && days != 30) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Chỉ xem 7 hoặc 30 ngày");
+		}
+		LocalDate from = today.minusDays(days - 1L);
+		Map<LocalDate, List<MealEntry>> eaten = entries.findByUserIdAndEatenTrueAndEatDateBetween(userId, from, today)
+				.stream().collect(Collectors.groupingBy(MealEntry::getEatDate));
+		return new MealHistoryResponse(nutrition.target(userId).map(NutritionTargetResponse::kcal).orElse(null),
+				from.datesUntil(today.plusDays(1)).map(date -> new MealHistoryResponse.DayResponse(date,
+						eaten.containsKey(date) ? sum(eaten.get(date)).kcal() : null)).toList());
 	}
 
 	/** Dự kiến cả ngày (mọi món) của một ngày: thẻ ảnh hưởng của trợ lý lấy làm số "trước". */

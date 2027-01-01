@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { BrowserRouter } from "react-router"
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 import type { MealDay } from "@/features/nutrition/types"
+import type { MealHistory } from "@/features/nutrition/utils/history"
 import { MealsPage } from "./MealsPage"
 
 const api = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), patch: vi.fn(), del: vi.fn() }))
@@ -55,6 +56,17 @@ function day(overrides: Partial<MealDay> = {}): MealDay {
   }
 }
 
+const chartDays = (eaten: (number | null)[]) =>
+  eaten.map((eatenKcal, i) => ({ date: `2026-11-${String(30 - eaten.length + 1 + i).padStart(2, "0")}`, eatenKcal }))
+let history: MealHistory
+
+/** api.get giả: lịch sử ăn trả `history`, đường dẫn khác theo từng bài. */
+function serve(other: (path: string) => unknown) {
+  api.get.mockImplementation((path: string) =>
+    path.startsWith("/meals/history") ? Promise.resolve(history) : other(path),
+  )
+}
+
 function renderPage() {
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
@@ -66,6 +78,7 @@ function renderPage() {
 }
 
 beforeEach(() => {
+  history = { targetKcal: 2810, days: chartDays([2400, null, 2650]) }
   vi.resetAllMocks()
   vi.useFakeTimers({ toFake: ["Date"] })
   vi.setSystemTime(new Date(2026, 11, 1, 12, 0))
@@ -78,7 +91,7 @@ afterEach(() => {
 describe("MealsPage", () => {
   // "Xem thực đơn" trên thẻ trợ lý mở /meals?date=<ngày đầu của thẻ> (design-dinh-duong-v1 §7.3).
   it("có ?date= thì mở đúng ngày đó", async () => {
-    api.get.mockImplementation((path: string) => Promise.resolve(path.startsWith("/meals") ? day({ date: "2026-12-20" }) : []))
+    serve((path) => Promise.resolve(path.startsWith("/meals") ? day({ date: "2026-12-20" }) : []))
     window.history.pushState({}, "", "/meals?date=2026-12-20")
     renderPage()
 
@@ -88,7 +101,7 @@ describe("MealsPage", () => {
 
   // Người dùng góp ý UI 12-02: khung tổng chỉ còn số / mức nên ăn, bỏ "còn N", dòng "Tính từ…" và nút báo sai.
   it("có mức nên ăn: hai tổng so với mức, không còn chữ còn N, dòng tính từ, nút báo sai", async () => {
-    api.get.mockImplementation((path: string) => Promise.resolve(path.startsWith("/meals") ? day() : []))
+    serve((path) => Promise.resolve(path.startsWith("/meals") ? day() : []))
     renderPage()
 
     expect(await screen.findByText("2.150")).toBeTruthy()
@@ -103,7 +116,7 @@ describe("MealsPage", () => {
   })
 
   it("thiếu hồ sơ: vẫn cộng tổng, nhắc điền Hồ sơ", async () => {
-    api.get.mockImplementation((path: string) =>
+    serve((path) =>
       Promise.resolve(path.startsWith("/meals") ? day({ target: null }) : []),
     )
     renderPage()
@@ -114,7 +127,7 @@ describe("MealsPage", () => {
   })
 
   it("bấm khung tổng mở tấm sửa mức ăn", async () => {
-    api.get.mockImplementation((path: string) =>
+    serve((path) =>
       Promise.resolve(
         path.startsWith("/meals")
           ? day()
@@ -134,7 +147,7 @@ describe("MealsPage", () => {
   })
 
   it("thiếu hồ sơ: khung tổng vẫn mở được tấm sửa để tự đặt", async () => {
-    api.get.mockImplementation((path: string) =>
+    serve((path) =>
       Promise.resolve(path.startsWith("/meals") ? day({ target: null }) : []),
     )
     renderPage()
@@ -150,8 +163,44 @@ describe("MealsPage", () => {
     expect(screen.queryByText(/Đang tải/)).toBeNull()
   })
 
+  it("biểu đồ mức ăn: mặc định 7 ngày, bấm chấm hiện ngày và calo, đổi sang 30 ngày", async () => {
+    serve((path) => Promise.resolve(path.startsWith("/meals?") ? day() : []))
+    renderPage()
+
+    fireEvent.click(await screen.findByRole("button", { name: "30/11: 2.650 calo" }))
+    expect(screen.getByRole("status").textContent).toBe("30/11: 2.650 calo")
+    expect(screen.getByRole("img", { name: /mức 2.810 calo/ })).toBeTruthy()
+    // Ngày chưa tích không có chấm.
+    expect(screen.queryByRole("button", { name: /^29\/11/ })).toBeNull()
+
+    fireEvent.click(screen.getByRole("button", { name: "30 ngày" }))
+    await waitFor(() => expect(api.get).toHaveBeenCalledWith("/meals/history?days=30"))
+  })
+
+  it("chưa tích ngày nào: một dòng nhắc thay biểu đồ", async () => {
+    history = { targetKcal: 2810, days: chartDays([null, null]) }
+    serve((path) => Promise.resolve(path.startsWith("/meals?") ? day() : []))
+    renderPage()
+
+    expect(await screen.findByText("Tích món đã ăn để xem biểu đồ")).toBeTruthy()
+    expect(screen.queryByRole("img", { name: /Calo đã ăn/ })).toBeNull()
+  })
+
+  it("tích đã ăn thì tải lại biểu đồ", async () => {
+    serve((path) => Promise.resolve(path.startsWith("/meals?") ? day() : []))
+    api.patch.mockResolvedValue({ ...entry, eaten: true })
+    renderPage()
+    await screen.findByRole("button", { name: "30/11: 2.650 calo" })
+    const calls = () => api.get.mock.calls.filter(([p]) => String(p).startsWith("/meals/history")).length
+    expect(calls()).toBe(1)
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Đã ăn Phở bò" }))
+
+    await waitFor(() => expect(calls()).toBe(2))
+  })
+
   it("tích đã ăn gửi PATCH eaten", async () => {
-    api.get.mockImplementation((path: string) => Promise.resolve(path.startsWith("/meals") ? day() : []))
+    serve((path) => Promise.resolve(path.startsWith("/meals") ? day() : []))
     api.patch.mockResolvedValue({ ...entry, eaten: true })
     renderPage()
 
@@ -161,7 +210,7 @@ describe("MealsPage", () => {
   })
 
   it("tích đã ăn: dấu tích và tổng đổi ngay, server từ chối thì trả lại", async () => {
-    api.get.mockImplementation((path: string) =>
+    serve((path) =>
       Promise.resolve(path.startsWith("/meals") ? day({ eaten: { kcal: 0, proteinG: 0, carbG: 0, fatG: 0 } }) : []),
     )
     let reject!: (e: Error) => void
@@ -182,7 +231,7 @@ describe("MealsPage", () => {
 
   it("tích hai món liền nhau mà món đầu hỏng: chỉ món đầu trở lại, món sau còn nguyên", async () => {
     const rice = { ...entry, id: "e2", foodId: "f2", foodName: "Cơm tấm" }
-    api.get.mockImplementation((path: string) =>
+    serve((path) =>
       Promise.resolve(path.startsWith("/meals") ? day({ entries: [entry, rice] }) : []),
     )
     let reject!: (e: Error) => void
@@ -200,7 +249,7 @@ describe("MealsPage", () => {
   })
 
   it("tích rồi bỏ tích liền tay: màn đổi ngay, hai lời gọi đi lần lượt để máy chủ không nhận ngược thứ tự", async () => {
-    api.get.mockImplementation((path: string) => Promise.resolve(path.startsWith("/meals") ? day() : []))
+    serve((path) => Promise.resolve(path.startsWith("/meals") ? day() : []))
     let first!: () => void
     api.patch.mockReturnValueOnce(new Promise((ok) => (first = () => ok(entry)))).mockResolvedValue(entry)
     renderPage()
