@@ -8,6 +8,7 @@ export const FOOD_KINDS = [
   { value: "FRUIT", label: "Trái cây" },
   { value: "DRINK", label: "Đồ uống" },
   { value: "SWEET", label: "Đồ ngọt" },
+  { value: "VEG", label: "Rau" },
 ] as const
 
 export type FoodKind = (typeof FOOD_KINDS)[number]["value"]

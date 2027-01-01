@@ -6,10 +6,13 @@ import com.fitness.nutrition.entity.Food;
 import com.fitness.nutrition.repository.FoodRepository;
 import java.text.Normalizer;
 import java.util.Comparator;
+import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -33,6 +36,12 @@ public class FoodService {
 
 	public List<FoodResponse> listAll() {
 		return foods.findAllByOrderByNameVi().stream().map(FoodResponse::from).toList();
+	}
+
+	/** Trong các món này, món đang bật và là đồ ngọt: một truy vấn cho cả thẻ thực đơn. */
+	public Set<UUID> activeSweets(Collection<UUID> ids) {
+		return foods.findAllById(ids).stream().filter(f -> f.isActive() && "SWEET".equals(f.getKind()))
+				.map(Food::getId).collect(Collectors.toSet());
 	}
 
 	@Transactional

@@ -252,32 +252,36 @@ class MealPlanServiceIntegrationTest extends PostgresIntegrationTest {
 		assertThat(plans.propose(user, d, TODAY).days()).hasSize(1);
 	}
 
-	/** Eval 12-30 M01: bữa tối chỉ có Nước cam ép, code tăng lên 3 ly cho đủ calo. */
-	@Test
-	void propose_buaChiMonNhe_loi() {
-		UUID user = user();
-		Food juice = food("Nước cam ép", "110");
-
-		assertThatThrownBy(() -> plans.propose(user, draft(TODAY, "LUNCH", List.of(juice.getId()), List.of()), TODAY))
-				.isInstanceOf(MealPlanInvalidException.class).hasMessageContaining(juice.getNameVi())
-				.hasMessageContaining("quá ít");
+	/** Món trong bữa của thẻ một ngày. */
+	private List<Food> inMeal(MealPlanResponse p, String meal) {
+		return p.days().get(0).added().stream().filter(l -> l.meal().equals(meal))
+				.map(l -> foods.findById(l.foodId()).orElseThrow()).toList();
 	}
 
-	/** Eval 12-30 vòng 5: mỗi lần báo một lỗi, mô hình sửa chỗ này vấp chỗ khác, gọi lại mấy chục lần. */
+	/** Eval 12-30 M01: bữa tối chỉ có Nước cam ép, code tăng lên 3 ly. Giờ code ghép thêm cho đủ bữa. */
+	@Test
+	void propose_buaChiMonNhe_duocGhepThem() {
+		UUID user = user();
+		Food juice = food("Nước cam ép", "110", "DRINK");
+
+		MealPlanResponse p = plans.propose(user, draft(TODAY, "LUNCH", List.of(juice.getId()), List.of()), TODAY);
+
+		assertThat(inMeal(p, "LUNCH")).anyMatch(f -> "MAIN".equals(f.getKind()));
+	}
+
 	@Test
 	void propose_nhieuLoi_baoMotLan() {
 		UUID user = user();
-		Food juice = food("Nước cam ép", "110");
+		Food soda = food("Nước ngọt", "150", "SWEET");
 		Food pho = food("Phở bò", "450");
-		// Hai ngày đầu bữa trưa chỉ có nước cam, ngày thứ ba có thêm phở: nước cam ở cả 3 ngày, quá 2.
-		MealPlanRequest d = new MealPlanRequest(List.of(lunch(TODAY, juice.getId(), null),
-				lunch(TODAY.plusDays(1), juice.getId(), null),
-				new MealPlanRequest.DayRequest(TODAY.plusDays(2), List.of(new MealPlanRequest.MealRequest("LUNCH",
-						List.of(new MealPlanRequest.ItemRequest(juice.getId(), null),
-								new MealPlanRequest.ItemRequest(pho.getId(), null)))), List.of())));
+		// Hai lỗi khác loại: đồ ngọt tự chọn (hai ngày đầu) và phở ở cả 3 ngày, quá 2.
+		MealPlanRequest d = new MealPlanRequest(List.of(
+				new MealPlanRequest.DayRequest(TODAY, List.of(meal("LUNCH", pho, soda)), List.of()),
+				new MealPlanRequest.DayRequest(TODAY.plusDays(1), List.of(meal("LUNCH", pho, soda)), List.of()),
+				new MealPlanRequest.DayRequest(TODAY.plusDays(2), List.of(meal("LUNCH", pho)), List.of())));
 
 		assertThatThrownBy(() -> plans.propose(user, d, TODAY)).isInstanceOf(MealPlanInvalidException.class)
-				.hasMessageContaining(TODAY.toString()).hasMessageContaining(TODAY.plusDays(1).toString())
+				.hasMessageContaining("đồ ngọt").hasMessageContaining(TODAY.toString())
 				.hasMessageContaining("tối đa 2 ngày")
 				// Trợ lý ghép phần gửi lại với lần trước nên dặn chỉ gửi bữa cần sửa (bớt chữ mô hình phải viết).
 				.hasMessageContaining("Chỉ gửi lại các bữa cần sửa");
@@ -389,7 +393,8 @@ class MealPlanServiceIntegrationTest extends PostgresIntegrationTest {
 		MealPlanResponse.DayResponse d = p.days().get(0);
 		assertThat(d.kept()).hasSize(1);
 		assertThat(d.removed()).singleElement().satisfies(l -> assertThat(l.entryId()).isEqualTo(drop));
-		assertThat(d.added()).hasSize(3).allSatisfy(l -> assertThat(l.entryId()).isNull());
+		assertThat(d.added()).extracting(MealPlanResponse.LineResponse::foodId).containsAll(add);
+		assertThat(d.added()).allSatisfy(l -> assertThat(l.entryId()).isNull());
 		// Cộng đủ phần lẻ rồi mới làm tròn, như NutrientSum: 1,5 × 165 = 247,5 không bị cắt còn 247 trước khi cộng.
 		BigDecimal addedKcal = d.added().stream().map(l -> l.servings().multiply(l.kcal()))
 				.reduce(new BigDecimal("100"), BigDecimal::add);
@@ -422,8 +427,8 @@ class MealPlanServiceIntegrationTest extends PostgresIntegrationTest {
 		plans.apply(user, p);
 
 		assertThat(entries.findById(drop)).isEmpty();
-		assertThat(meals.day(user, TODAY).entries()).singleElement().satisfies(e -> {
-			assertThat(e.foodId()).isEqualTo(rice.getId());
+		assertThat(meals.day(user, TODAY).entries()).extracting(MealEntryResponse::foodId).contains(rice.getId());
+		assertThat(meals.day(user, TODAY).entries()).allSatisfy(e -> {
 			assertThat(e.meal()).isEqualTo("DINNER");
 			assertThat(e.eaten()).isFalse();
 		});
@@ -442,7 +447,346 @@ class MealPlanServiceIntegrationTest extends PostgresIntegrationTest {
 		plans.apply(user, p);
 
 		assertThat(entries.findById(later)).hasValueSatisfying(e -> assertThat(e.isEaten()).isTrue());
-		assertThat(meals.day(user, TODAY).entries()).hasSize(2);
+		assertThat(meals.day(user, TODAY).entries()).hasSize(1 + p.days().get(0).added().size());
+	}
+
+	// ── Ghép bữa nhiều món (design-ghep-bua-v1): thẻ tuần 2.180–2.539 trên mức 3.010 vì mỗi bữa một món ──
+
+	@Autowired
+	private org.springframework.jdbc.core.JdbcTemplate jdbc;
+
+	private void onlySeedFoods() {
+		jdbc.update("UPDATE foods SET active = false WHERE source LIKE 'https://nguon.test%'");
+	}
+
+	/** Món seed thật (V26, V33): ghép trên số thật, không phải món thử. */
+	private Food seed(String name) {
+		return foods.findByActiveTrueOrderByNameVi().stream().filter(f -> f.getNameVi().equals(name)).findFirst()
+				.orElseThrow();
+	}
+
+	private static MealPlanRequest.MealRequest meal(String meal, Food... picks) {
+		return new MealPlanRequest.MealRequest(meal, java.util.Arrays.stream(picks)
+				.map(f -> new MealPlanRequest.ItemRequest(f.getId(), null)).toList());
+	}
+
+	private static Set<LocalDate> dates(List<MealPlanRequest.DayRequest> days) {
+		return days.stream().map(MealPlanRequest.DayRequest::date).collect(Collectors.toSet());
+	}
+
+	/** Người dùng xin cả ngày: mỗi bữa chính một món chính, bữa phụ để trống. */
+	private MealPlanResponse week(UUID user, List<String> enabled) {
+		List<String> dishes = List.of("Phở bò", "Cơm gà", "Phở gà", "Bún riêu", "Bún chả", "Bánh xèo", "Bún bò Huế");
+		List<MealPlanRequest.DayRequest> list = new ArrayList<>();
+		for (int i = 0; i < 7; i++) {
+			List<MealPlanRequest.MealRequest> ms = new ArrayList<>();
+			for (int m = 0; m < enabled.size(); m++) {
+				ms.add("SNACK".equals(enabled.get(m)) ? meal("SNACK")
+						: meal(enabled.get(m), seed(dishes.get((i * 3 + m) % dishes.size()))));
+			}
+			list.add(new MealPlanRequest.DayRequest(TODAY.plusDays(i), ms, List.of()));
+		}
+		return plans.propose(user, new MealPlanRequest(list), TODAY, new MealPlanService.Fill(dates(list), Map.of(), Set.of()));
+	}
+
+	@org.junit.jupiter.params.ParameterizedTest
+	@org.junit.jupiter.params.provider.CsvSource({ "3010,135,84,4", "3010,135,84,3", "2200,110,61,4", "1700,130,47,3" })
+	void ghep_caTuan_caloTrong10PhanTram(int kcal, int protein, int fat, int mealCount) {
+		onlySeedFoods();
+		UUID user = newAuthedUser(Role.USER).userId();
+		settings.setTarget(user, new NutritionTargetRequest(kcal, protein, fat));
+		List<String> enabled = mealCount == 4 ? List.of("BREAKFAST", "LUNCH", "DINNER", "SNACK")
+				: List.of("BREAKFAST", "LUNCH", "DINNER");
+		settings.patch(user, new NutritionPrefsRequest(enabled, null, null));
+
+		assertThat(week(user, enabled).days()).hasSize(7).allSatisfy(d -> {
+			assertThat(d.total().kcal()).as("calo ngày " + d.date()).isBetween((int) (kcal * 0.9), (int) (kcal * 1.1));
+			// Đạm không cam kết (spec), chỉ chặn lệch hẳn: 1.700 calo mà 130 g đạm thì khó đủ.
+			assertThat(d.total().proteinG()).as("đạm ngày " + d.date()).isBetween((int) (protein * 0.7), (int) (protein * 1.6));
+		});
+	}
+
+	@Test
+	void ghep_buaTrua_coMonChinhRauTraiCay() {
+		onlySeedFoods();
+		Food rice = seed("Cơm gà");
+
+		List<MealPlanResponse.LineResponse> lunch = plans
+				.propose(user(), draft(TODAY, "LUNCH", List.of(rice.getId()), List.of()), TODAY).days().get(0).added();
+
+		List<Food> in = lunch.stream().map(l -> foods.findById(l.foodId()).orElseThrow()).toList();
+		assertThat(in).extracting(Food::getNameVi).contains("Cơm gà");
+		assertThat(in).anyMatch(f -> "VEG".equals(f.getKind()) || MealPlanService.soup(f.getNameVi()));
+		assertThat(in).anyMatch(f -> "FRUIT".equals(f.getKind()));
+		assertThat(lunch).allMatch(l -> l.meal().equals("LUNCH"));
+	}
+
+	@Test
+	void ghep_khongDinhKhongAn_khongDoNgot() {
+		onlySeedFoods();
+		UUID user = newAuthedUser(Role.USER).userId();
+		settings.setTarget(user, new NutritionTargetRequest(3010, 135, 84));
+		settings.patch(user, new NutritionPrefsRequest(null, List.of("Thịt heo", "Gà"), List.of("Sữa")));
+		List<MealPlanRequest.DayRequest> list = java.util.stream.IntStream.range(0, 7)
+				.mapToObj(i -> new MealPlanRequest.DayRequest(TODAY.plusDays(i),
+						List.of(meal("BREAKFAST"), meal("LUNCH"), meal("DINNER"), meal("SNACK")), List.of()))
+				.toList();
+
+		MealPlanResponse p = plans.propose(user, new MealPlanRequest(list), TODAY,
+				new MealPlanService.Fill(dates(list), Map.of(), Set.of()));
+
+		assertThat(p.days()).flatExtracting(MealPlanResponse.DayResponse::added).isNotEmpty().allSatisfy(o -> {
+			MealPlanResponse.LineResponse l = (MealPlanResponse.LineResponse) o;
+			Food f = foods.findById(l.foodId()).orElseThrow();
+			assertThat(FoodTerms.blocksAny(List.of("Thịt heo", "Gà", "Sữa"), f)).as(f.getNameVi()).isFalse();
+			assertThat(f.getKind()).as(f.getNameVi()).isNotEqualTo("SWEET");
+		});
+	}
+
+	@Test
+	void ghep_monChinhCodeChon_khongQuaNuaSoNgay() {
+		onlySeedFoods();
+		UUID user = newAuthedUser(Role.USER).userId();
+		settings.setTarget(user, new NutritionTargetRequest(2400, 150, 67));
+		List<MealPlanRequest.DayRequest> list = java.util.stream.IntStream.range(0, 7).mapToObj(
+				i -> new MealPlanRequest.DayRequest(TODAY.plusDays(i), List.of(meal("LUNCH")), List.of())).toList();
+
+		MealPlanResponse p = plans.propose(user, new MealPlanRequest(list), TODAY,
+				new MealPlanService.Fill(dates(list), Map.of(), Set.of()));
+
+		Map<UUID, Long> days = p.days().stream()
+				.flatMap(d -> d.added().stream().map(MealPlanResponse.LineResponse::foodId).distinct())
+				.filter(id -> {
+					Food f = foods.findById(id).orElseThrow();
+					return "MAIN".equals(f.getKind()) && !MealPlanService.staple(f);
+				}).collect(Collectors.groupingBy(id -> id, Collectors.counting()));
+		assertThat(days).isNotEmpty();
+		assertThat(days.values()).allSatisfy(n -> assertThat(n).isLessThanOrEqualTo(4L));
+	}
+
+	@Test
+	void ghep_motBua_khongDungBuaKhac() {
+		onlySeedFoods();
+		MealPlanResponse p = plans.propose(user(),
+				draft(TODAY, "BREAKFAST", List.of(seed("Phở bò").getId()), List.of()), TODAY);
+
+		assertThat(p.days().get(0).added()).hasSizeGreaterThan(1).allMatch(l -> l.meal().equals("BREAKFAST"));
+	}
+
+	@Test
+	void ghep_buaChiMonGoiTen_khongThem() {
+		MealPlanResponse p = plans.propose(user(), new MealPlanRequest(
+				List.of(lunch(TODAY, seed("Trứng gà luộc").getId(), new BigDecimal("2")))), TODAY);
+
+		assertThat(p.days().get(0).added()).singleElement()
+				.satisfies(l -> assertThat(l.servings()).isEqualByComparingTo("2"));
+	}
+
+	@Test
+	void ghep_chiBoDong_khongThem() {
+		UUID user = user();
+		UUID line = entry(user, TODAY, seed("Phở bò"), false).id();
+
+		MealPlanResponse p = plans.propose(user,
+				new MealPlanRequest(List.of(new MealPlanRequest.DayRequest(TODAY, List.of(), List.of(line)))), TODAY);
+
+		assertThat(p.days().get(0).added()).isEmpty();
+	}
+
+	@Test
+	void ghep_monDaBo_khongThemLai() {
+		onlySeedFoods();
+		UUID user = user();
+		UUID rice = seed("Cơm gà").getId();
+		MealPlanRequest d = draft(TODAY, "LUNCH", List.of(rice), List.of());
+		Set<UUID> first = plans.propose(user, d, TODAY).days().get(0).added().stream()
+				.map(MealPlanResponse.LineResponse::foodId).filter(id -> !id.equals(rice)).collect(Collectors.toSet());
+
+		MealPlanResponse p = plans.propose(user, d, TODAY,
+				new MealPlanService.Fill(Set.of(), Map.of(TODAY + " LUNCH", first), Set.of()));
+
+		assertThat(first).isNotEmpty();
+		assertThat(p.days().get(0).added()).extracting(MealPlanResponse.LineResponse::foodId)
+				.doesNotContainAnyElementsOf(first);
+	}
+
+	private static final List<String> FOUR = List.of("BREAKFAST", "LUNCH", "DINNER", "SNACK");
+
+	/** Soát code 01-01: món bù lấy mọi món nền nên bữa phụ có miến, bữa trưa bún bò kèm bún gạo. Thiết kế: cơm hay khoai. */
+	@Test
+	void ghep_monBu_chiComHayKhoai_buaPhuChiKhoai() {
+		onlySeedFoods();
+		UUID user = newAuthedUser(Role.USER).userId();
+		settings.setTarget(user, new NutritionTargetRequest(3400, 150, 95));
+		settings.patch(user, new NutritionPrefsRequest(FOUR, null, null));
+
+		assertThat(week(user, FOUR).days()).allSatisfy(d -> d.added().forEach(l -> {
+			Food f = foods.findById(l.foodId()).orElseThrow();
+			if (MealPlanService.staple(f)) {
+				assertThat(f.getNameVi()).as(l.meal()).matches("SNACK".equals(l.meal()) ? "Khoai .*" : "(Khoai|Cơm) .*");
+			}
+		}));
+	}
+
+	/** Lời dặn cho để trống bữa phụ: xin riêng bữa phụ thì mô hình gửi danh sách rỗng, thẻ không được rỗng. */
+	@Test
+	void ghep_buaGuiRong_vanGhep() {
+		onlySeedFoods();
+
+		MealPlanResponse p = plans.propose(user(), draft(TODAY, "SNACK", List.of(), List.of()), TODAY);
+
+		assertThat(p.days().get(0).added()).isNotEmpty().allMatch(l -> l.meal().equals("SNACK"));
+	}
+
+	/** Thử trên app 01-01: bữa phụ ra nửa bánh mì thịt với nửa chả giò, không sữa không trái cây. */
+	@Test
+	void ghep_buaPhu_boMonChinhTroLyTuChon_giuMonGoiTen() {
+		onlySeedFoods();
+		UUID rice = seed("Cơm gà").getId();
+
+		assertThat(inMeal(plans.propose(user(), draft(TODAY, "SNACK", List.of(rice), List.of()), TODAY), "SNACK"))
+				.isNotEmpty().extracting(Food::getId).doesNotContain(rice);
+		var named = new MealPlanRequest(List.of(new MealPlanRequest.DayRequest(TODAY, List.of(new MealPlanRequest.MealRequest(
+				"SNACK", List.of(new MealPlanRequest.ItemRequest(rice, java.math.BigDecimal.ONE)))), List.of())));
+		assertThat(inMeal(plans.propose(user(), named, TODAY), "SNACK")).extracting(Food::getId).contains(rice);
+	}
+
+	/** Thử mô hình thật 01-01: đổi bữa trưa sang phở gà thì bữa còn mỗi phở, ngày tụt 500 calo. */
+	@Test
+	void ghep_doiBuaTrenThe_sangMonGoiTen_vanGhep() {
+		onlySeedFoods();
+		UUID rice = seed("Cơm gà").getId();
+		var named = new MealPlanRequest(List.of(new MealPlanRequest.DayRequest(TODAY, List.of(new MealPlanRequest.MealRequest(
+				"LUNCH", List.of(new MealPlanRequest.ItemRequest(rice, java.math.BigDecimal.ONE)))), List.of())));
+
+		MealPlanResponse p = plans.propose(user(), named, TODAY,
+				new MealPlanService.Fill(Set.of(), Map.of(TODAY + " LUNCH", Set.of(UUID.randomUUID())), Set.of()));
+
+		assertThat(inMeal(p, "LUNCH")).hasSizeGreaterThan(1);
+		assertThat(inMeal(plans.propose(user(), named, TODAY), "LUNCH")).hasSize(1);
+	}
+
+	/** Eval 01-01: "Cơm chiên gà" còn được kèm "Cơm trắng". Món chính đã là cơm thì bù bằng khoai. */
+	@Test
+	void ghep_monChinhLaCom_khongThemComTrang() {
+		onlySeedFoods();
+		UUID user = newAuthedUser(Role.USER).userId();
+		settings.setTarget(user, new NutritionTargetRequest(3400, 150, 95));
+		UUID rice = seed("Cơm gà").getId();
+
+		MealPlanResponse p = plans.propose(user, draft(TODAY, "LUNCH", List.of(rice), List.of()), TODAY);
+
+		assertThat(inMeal(p, "LUNCH")).extracting(Food::getNameVi).doesNotContain("Cơm trắng", "Cơm gạo lứt");
+	}
+
+	/** Soát vòng 2: lời dặn bảo để trống bữa phụ, code ghép thêm vào bữa phụ đã ăn. */
+	@Test
+	void ghep_caNgay_buaDaAnGuiRong_khongBu() {
+		onlySeedFoods();
+		UUID user = user();
+		settings.setTarget(user, new NutritionTargetRequest(3400, 150, 95));
+		entry(user, TODAY, seed("Chuối"), true);
+		jdbc.update("UPDATE meal_entries SET meal = 'SNACK' WHERE user_id = ?", user);
+
+		MealPlanResponse p = plans.propose(user, draft(TODAY, "SNACK", List.of(), List.of()), TODAY,
+				new MealPlanService.Fill(Set.of(TODAY), Map.of(), Set.of()));
+
+		assertThat(inMeal(p, "SNACK")).isEmpty();
+	}
+
+	/** Soát vòng 2: món chính ở bữa phụ đã bỏ qua vẫn bị đếm vào luật "một món tối đa nửa số ngày". */
+	@Test
+	void ghep_monChinhBuaPhu_khongTinhLapMon() {
+		onlySeedFoods();
+		Food rice = seed("Cơm gà");
+		Food pho = seed("Phở bò");
+		var list = List.of(
+				new MealPlanRequest.DayRequest(TODAY, List.of(meal("LUNCH", rice)), List.of()),
+				new MealPlanRequest.DayRequest(TODAY.plusDays(1), List.of(meal("LUNCH", pho), meal("SNACK", rice)),
+						List.of()));
+
+		assertThat(plans.propose(user(), new MealPlanRequest(list), TODAY).days()).hasSize(2);
+	}
+
+	@Test
+	void ghep_boDongKemBuaRong_khongThem() {
+		UUID user = user();
+		UUID line = entry(user, TODAY, seed("Phở bò"), false).id();
+
+		MealPlanResponse p = plans.propose(user, draft(TODAY, "SNACK", List.of(), List.of(line)), TODAY);
+
+		assertThat(p.days().get(0).added()).isEmpty();
+	}
+
+	/** Soát code 01-01: ăn chay chỉ còn món nền, đậu hũ dưới 6 g đạm nên không được ghép và bữa bị trả lại. */
+	@Test
+	void ghep_anChay_khongTraLoi() {
+		onlySeedFoods();
+		UUID user = newAuthedUser(Role.USER).userId();
+		settings.setTarget(user, new NutritionTargetRequest(2200, 110, 61));
+		settings.patch(user, new NutritionPrefsRequest(null,
+				List.of("Thịt heo", "Thịt bò", "Gà", "Tôm", "Cua", "Cá", "Trứng"), null));
+		List<MealPlanRequest.DayRequest> list = java.util.stream.IntStream.range(0, 7)
+				.mapToObj(i -> new MealPlanRequest.DayRequest(TODAY.plusDays(i),
+						List.of(meal("BREAKFAST"), meal("LUNCH"), meal("DINNER")), List.of()))
+				.toList();
+
+		assertThat(plans.propose(user, new MealPlanRequest(list), TODAY,
+				new MealPlanService.Fill(dates(list), Map.of(), Set.of())).days()).hasSize(7)
+				.allSatisfy(d -> assertThat(d.added()).isNotEmpty());
+	}
+
+	/** Xin cả ngày thắng "giữ nguyên": bữa trưa một món trên thẻ vẫn được bù khi người dùng mở ra cả ngày. */
+	@Test
+	void ghep_caNgay_buaGiuNguyenVanDuocBu() {
+		onlySeedFoods();
+		UUID rice = seed("Cơm gà").getId();
+
+		MealPlanResponse p = plans.propose(user(), draft(TODAY, "LUNCH", List.of(rice), List.of()), TODAY,
+				new MealPlanService.Fill(Set.of(TODAY), Map.of(), Set.of(TODAY + " LUNCH")));
+
+		assertThat(inMeal(p, "LUNCH")).hasSizeGreaterThan(1);
+	}
+
+	/** Thiết kế: món đang có giữ nguyên, code bù phần thiếu. Bữa đã ăn thì thôi. */
+	@Test
+	void ghep_caNgay_buBuaDaCoMonChuaAn() {
+		onlySeedFoods();
+		UUID user = user();
+		entry(user, TODAY, seed("Phở bò"), false);
+		entry(user, TODAY, seed("Bánh cuốn"), true);
+		jdbc.update("UPDATE meal_entries SET meal = 'DINNER' WHERE user_id = ? AND eaten", user);
+		MealPlanRequest d = new MealPlanRequest(
+				List.of(new MealPlanRequest.DayRequest(TODAY, List.of(), List.of())));
+
+		MealPlanResponse p = plans.propose(user, d, TODAY, new MealPlanService.Fill(Set.of(TODAY), Map.of(), Set.of()));
+
+		assertThat(inMeal(p, "LUNCH")).isNotEmpty();
+		assertThat(inMeal(p, "DINNER")).isEmpty();
+	}
+
+	/** Bữa giữ nguyên như thẻ đang chờ thì không ghép thêm: lên lại thẻ không tự đổi ngày người dùng đã xem. */
+	@Test
+	void ghep_buaGiuNguyen_khongThem() {
+		UUID rice = seed("Cơm gà").getId();
+		MealPlanRequest d = draft(TODAY, "LUNCH", List.of(rice), List.of());
+
+		MealPlanResponse p = plans.propose(user(), d, TODAY,
+				new MealPlanService.Fill(Set.of(), Map.of(), Set.of(TODAY + " LUNCH")));
+
+		assertThat(p.days().get(0).added()).extracting(MealPlanResponse.LineResponse::foodId).containsExactly(rice);
+	}
+
+	/** Lên lại thẻ: cơm trắng code ghép mỗi ngày được gửi lại như món mô hình chọn, không được vấp luật đa dạng. */
+	@Test
+	void ghep_comTrangHangNgay_khongVapDaDang() {
+		Food rice = seed("Cơm trắng");
+		Food chicken = seed("Ức gà hầm bỏ da");
+		List<MealPlanRequest.DayRequest> list = java.util.stream.IntStream.range(0, 7).mapToObj(
+				i -> new MealPlanRequest.DayRequest(TODAY.plusDays(i), List.of(meal("LUNCH", rice, chicken)), List.of()))
+				.toList();
+
+		assertThat(plans.propose(user(), new MealPlanRequest(list), TODAY).days()).hasSize(7);
 	}
 
 	// ── Loại món (12-31): thẻ tuần có bữa tối 3 lon Pepsi, bữa trưa 3 ly trà sữa, bữa sáng chỉ chuối với dưa hấu ──
@@ -485,17 +829,21 @@ class MealPlanServiceIntegrationTest extends PostgresIntegrationTest {
 				new MealPlanRequest.MealRequest("LUNCH", List.of(new MealPlanRequest.ItemRequest(rice.getId(), null),
 						new MealPlanRequest.ItemRequest(tea.getId(), BigDecimal.ONE)))), List.of())));
 
-		assertThat(plans.propose(user, d, TODAY).days().get(0).added()).hasSize(2);
+		assertThat(plans.propose(user, d, TODAY).days().get(0).added()).extracting(MealPlanResponse.LineResponse::foodId)
+				.contains(rice.getId(), tea.getId());
 	}
 
 	@Test
-	void propose_buaChinhKhongCoMonChinh_loi() {
+	void propose_buaChinhKhongCoMonChinh_duocGhepMonChinh() {
 		UUID user = user();
 		Food chicken = food("Ức gà", "165", "SIDE");
 		Food egg = food("Trứng", "70", "SIDE");
 
-		assertThatThrownBy(() -> plans.propose(user, draft(TODAY, "BREAKFAST", List.of(chicken.getId(), egg.getId()),
-				List.of()), TODAY)).isInstanceOf(MealPlanInvalidException.class).hasMessageContaining("món chính");
+		MealPlanResponse p = plans.propose(user,
+				draft(TODAY, "BREAKFAST", List.of(chicken.getId(), egg.getId()), List.of()), TODAY);
+
+		assertThat(inMeal(p, "BREAKFAST")).anyMatch(f -> "MAIN".equals(f.getKind()))
+				.allMatch(f -> !FoodTerms.blocks("Thịt heo", f));
 	}
 
 	/** Bữa đã có cơm trắng thì thêm ức gà là đủ bữa: món chính tính cả món đang có. */
@@ -535,7 +883,8 @@ class MealPlanServiceIntegrationTest extends PostgresIntegrationTest {
 		Food banana = food("Chuối", "90", "FRUIT");
 
 		assertThat(plans.propose(user, draft(TODAY, "SNACK", List.of(banana.getId()), List.of()), TODAY).days().get(0)
-				.added().get(0).servings()).isEqualByComparingTo("2");
+				.added()).filteredOn(l -> l.foodId().equals(banana.getId())).singleElement()
+				.satisfies(l -> assertThat(l.servings()).isLessThanOrEqualTo(new BigDecimal("2")));
 	}
 
 	// ── Kiểm lại 12-31: món có thịt heo mà tên không ghi, mì gói 3 gói, cơm trắng ăn một mình, canh làm bữa phụ ──
@@ -638,7 +987,8 @@ class MealPlanServiceIntegrationTest extends PostgresIntegrationTest {
 		MealPlanResponse plan = plans.propose(user, draft(TODAY, "LUNCH", List.of(banhMi.getId(), egg.getId()), List.of()),
 				TODAY);
 
-		assertThat(plans.blockedNames(plan, List.of("Thịt heo"))).containsExactly(banhMi.getNameVi());
+		assertThat(plans.blockedNames(plan, List.of("Thịt heo"))).contains(banhMi.getNameVi())
+				.doesNotContain(egg.getNameVi());
 		assertThat(plans.blockedNames(plan, List.of("Tôm"))).isEmpty();
 	}
 
@@ -649,23 +999,19 @@ class MealPlanServiceIntegrationTest extends PostgresIntegrationTest {
 		Food rice = food("Cơm gà", "200", "MAIN");
 
 		assertThat(plans.propose(user, draft(TODAY, "LUNCH", List.of(rice.getId()), List.of()), TODAY).days().get(0)
-				.added().get(0).servings()).isEqualByComparingTo("2");
+				.added()).filteredOn(l -> l.foodId().equals(rice.getId())).singleElement()
+				.satisfies(l -> assertThat(l.servings()).isLessThanOrEqualTo(new BigDecimal("2")));
 	}
 
-	/**
-	 * Kiểm 12-31: Cơm trắng, Miến, Bún gạo × 3 ăn một mình. Món chính ít đạm (dưới một phần mười calo) là món nền: bữa
-	 * chính có món nền mà không có món chính khác thì phải có món kèm, và lỗi nêu sẵn vài món kèm có đạm để chọn.
-	 */
+	/** Kiểm 12-31: Cơm trắng, Miến, Bún gạo × 3 ăn một mình. Bữa chỉ có món nền thì code ghép thêm món đạm. */
 	@Test
-	void propose_buaChiMonNenItDam_loi_goiYMonKem() {
+	void propose_buaChiMonNenItDam_duocGhepMonDam() {
 		UUID user = user();
 		Food rice = food("Cơm trắng", "204", "4.2", "MAIN", "gạo");
 
-		String error = errorOf(user, draft(TODAY, "LUNCH", List.of(rice.getId()), List.of()));
+		MealPlanResponse p = plans.propose(user, draft(TODAY, "LUNCH", List.of(rice.getId()), List.of()), TODAY);
 
-		assertThat(error).contains(rice.getNameVi()).contains("món kèm");
-		assertThat(idsIn(error)).isNotEmpty().allSatisfy(id -> assertThat(foods.findById(id).orElseThrow().getKind())
-				.isEqualTo("SIDE"));
+		assertThat(inMeal(p, "LUNCH")).anyMatch(f -> "SIDE".equals(f.getKind()) && f.getProteinG().doubleValue() >= 6);
 	}
 
 	@Test
@@ -698,36 +1044,7 @@ class MealPlanServiceIntegrationTest extends PostgresIntegrationTest {
 				.contains("Bữa SNACK ngày " + TODAY + " thay " + soup.getId() + " " + soup.getNameVi());
 	}
 
-	/**
-	 * Eval 12-31: lỗi chỉ nói "thêm một món chính" thì mô hình gửi lại y nguyên tới lúc hết giờ. Lỗi nêu sẵn vài món
-	 * chính có đạm, không dính Không ăn (kể cả theo nguyên liệu).
-	 */
-	@Test
-	void propose_buaChuaCoMonChinh_goiYMonChinh() {
-		UUID user = user();
-		food("Bánh mì", "380", "18", "MAIN", "bột mì, thịt heo");
-		Food chicken = food("Ức gà", "150", "28", "SIDE", "thịt gà");
 
-		String error = errorOf(user, draft(TODAY, "BREAKFAST", List.of(chicken.getId()), List.of()));
-
-		assertThat(idsIn(error)).isNotEmpty().allSatisfy(id -> {
-			Food f = foods.findById(id).orElseThrow();
-			assertThat(f.getKind()).isEqualTo("MAIN");
-			assertThat(MealPlanService.staple(f)).as(f.getNameVi()).isFalse();
-			assertThat(FoodTerms.blocks("Thịt heo", f)).as(f.getNameVi()).isFalse();
-		});
-	}
-
-	/** Eval 12-31 vòng 14: bữa chỉ có trái cây bị báo hai lần (chưa có món chính, quá ít), câu lỗi dài gấp đôi. */
-	@Test
-	void propose_buaChiTraiCay_baoMotLan() {
-		UUID user = user();
-		Food orange = food("Cam thử", "60", "1", "FRUIT", "");
-
-		String error = errorOf(user, draft(TODAY, "BREAKFAST", List.of(orange.getId()), List.of()));
-
-		assertThat(error).contains("chưa có món chính").doesNotContain("quá ít");
-	}
 
 	/**
 	 * Eval 12-31 vòng 14: kiêng thịt heo chỉ còn 5 món chính có đạm, đủ số ngày hết thì câu lỗi không còn món gợi ý,

@@ -17,7 +17,7 @@ public record FoodRequest(
 		@NotNull @DecimalMin("0") @DecimalMax("9999") BigDecimal carbG,
 		@NotNull @DecimalMin("0") @DecimalMax("9999") BigDecimal fatG,
 		@NotBlank @Size(max = 500) String source,
-		@NotNull @Pattern(regexp = "MAIN|SIDE|FRUIT|DRINK|SWEET") String kind,
+		@NotNull @Pattern(regexp = "MAIN|SIDE|FRUIT|DRINK|SWEET|VEG") String kind,
 		@Size(max = 300) String ingredients) {
 
 	/** Món không ghi nguyên liệu. */

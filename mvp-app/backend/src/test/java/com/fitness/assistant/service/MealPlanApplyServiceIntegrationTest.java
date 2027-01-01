@@ -113,10 +113,8 @@ class MealPlanApplyServiceIntegrationTest extends PostgresIntegrationTest {
 
 		assertThat(r.getStatusCode()).isEqualTo(HttpStatus.OK);
 		assertThat(r.getBody().mealPlan().status()).isEqualTo("APPLIED");
-		assertThat(meals.day(user, TODAY).entries()).singleElement().satisfies(e -> {
-			assertThat(e.foodId()).isEqualTo(rice.getId());
-			assertThat(e.eaten()).isFalse();
-		});
+		assertThat(meals.day(user, TODAY).entries()).extracting(e -> e.foodId()).contains(rice.getId());
+		assertThat(meals.day(user, TODAY).entries()).allSatisfy(e -> assertThat(e.eaten()).isFalse());
 		// Mở lại cuộc trò chuyện vẫn thấy đã thêm.
 		assertThat(cards.build(messages.findById(message).orElseThrow().getCards(), user).mealPlan().status())
 				.isEqualTo("APPLIED");
@@ -127,9 +125,10 @@ class MealPlanApplyServiceIntegrationTest extends PostgresIntegrationTest {
 		UUID user = user(newAuthedUser(Role.USER).userId());
 		UUID message = planToday(user, food("Cơm gà"));
 		apply.apply(user, message);
+		int added = meals.day(user, TODAY).entries().size();
 
 		assertStatus(() -> apply.apply(user, message), HttpStatus.CONFLICT, "Đã thêm vào thực đơn rồi");
-		assertThat(meals.day(user, TODAY).entries()).hasSize(1);
+		assertThat(meals.day(user, TODAY).entries()).hasSize(added);
 	}
 
 	/** Review Focus: lên ở cuộc A, sang cuộc B lên tiếp, quay lại A bấm đồng ý thì không ghi gì. */

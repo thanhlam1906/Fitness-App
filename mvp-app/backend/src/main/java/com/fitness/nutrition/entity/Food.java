@@ -43,7 +43,7 @@ public class Food {
 	private boolean active = true;
 
 	/**
-	 * MAIN, SIDE, FRUIT, DRINK, SWEET (V31). Trợ lý lên thực đơn dựa vào loại: không tự chọn đồ ngọt, bữa chính có món
+	 * MAIN, SIDE, FRUIT, DRINK, SWEET (V31), VEG rau (V33). Trợ lý lên thực đơn dựa vào loại: không tự chọn đồ ngọt, bữa chính có món
 	 * chính, đồ uống giữ 1 ly. Mặc định MAIN là cách app làm trước khi có loại.
 	 */
 	@Column(nullable = false)
